@@ -16,8 +16,10 @@ struct DocumentView: View {
     var body: some View {
         Group {
             if let reader {
-                WebView(reader.page)
-                    .findNavigator(isPresented: $isFinding)
+                FindKeyCommand(find: { isFinding = true }) {
+                    WebView(reader.page)
+                        .findNavigator(isPresented: $isFinding)
+                }
             } else {
                 Color(.systemBackground)
             }
@@ -30,14 +32,6 @@ struct DocumentView: View {
                     Button("Find", systemImage: "magnifyingglass") { isFinding = true }
                 }
             }
-        }
-        // ⌘F on a hardware keyboard. A shortcut on the menu's Find button fires only while the
-        // menu is open, so this one sits on a button of its own that nobody sees.
-        .background {
-            Button("Find") { isFinding = true }
-                .keyboardShortcut("f")
-                .opacity(0)
-                .accessibilityHidden(true)
         }
         .safeAreaInset(edge: .bottom) {
             if let folder = reader?.folderToOffer {
