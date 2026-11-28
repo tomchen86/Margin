@@ -63,7 +63,7 @@ WHEN the owner chooses Find in the `More` menu, or presses ⌘F on a hardware ke
 
 #### Scenario: with the keyboard
 
-- **WHEN** the owner presses ⌘F and types `Mango`, which the document holds once
+- **WHEN** the reader has keyboard focus, and the owner presses ⌘F and types `Mango`, which the document holds once
 - **THEN** the find bar shows `1 of 1`
 
 ### Requirement: READING-6.1 View Source
@@ -108,4 +108,3 @@ WHEN the owner chooses Share in the `More` menu, the app SHALL open the system s
 
 - **WHEN** the owner shares `Page.html`
 - **THEN** the share sheet names `Page` and shows the file's size in bytes
-
