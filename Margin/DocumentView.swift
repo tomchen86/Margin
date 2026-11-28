@@ -19,7 +19,20 @@ struct DocumentView: View {
                 FindKeyCommand(find: { isFinding = true }) {
                     WebView(reader.page)
                         .findNavigator(isPresented: $isFinding)
+                        .safeAreaInset(edge: .bottom) {
+                            if let folder = reader.folderToOffer {
+                                Button("Allow Access to “\(folder.lastPathComponent)”") {
+                                    offeredFolder = folder
+                                    isPickingFolder = true
+                                }
+                                .buttonStyle(.borderedProminent)
+                                .padding(.bottom, 8)
+                            }
+                        }
                 }
+                // The page runs under the bars, as on its own. The controller inside passes the safe
+                // area, the offer below included, on to the web view.
+                .ignoresSafeArea()
             } else {
                 Color(.systemBackground)
             }
@@ -31,16 +44,6 @@ struct DocumentView: View {
                 Menu("More", systemImage: "ellipsis") {
                     Button("Find", systemImage: "magnifyingglass") { isFinding = true }
                 }
-            }
-        }
-        .safeAreaInset(edge: .bottom) {
-            if let folder = reader?.folderToOffer {
-                Button("Allow Access to “\(folder.lastPathComponent)”") {
-                    offeredFolder = folder
-                    isPickingFolder = true
-                }
-                .buttonStyle(.borderedProminent)
-                .padding(.bottom, 8)
             }
         }
         .fileImporter(isPresented: $isPickingFolder, allowedContentTypes: [.folder]) { result in
