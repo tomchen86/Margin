@@ -8,8 +8,8 @@ final class SourceUITests: XCTestCase {
     }
 
     func test_READING_6_1_showsMarkdownSourceAndSwitchesBack() throws {
-        let browser = try DocumentBrowser.launch(with: ["Notes.md": "# Title\n\nSome **bold** words.\n"])
-        browser.open("Notes")
+        let browser = try DocumentBrowser.files(["Notes.md": "# Title\n\nSome **bold** words.\n"])
+        browser.launchOpening("Notes.md")
         XCTAssertTrue(browser.readerShows("Some"))
         try choose("View Source", in: browser)
         XCTAssertTrue(browser.readerShows("**bold**"), "the source shows the Markdown as typed")
@@ -25,8 +25,8 @@ final class SourceUITests: XCTestCase {
 
     func test_READING_6_1_showsHTMLSourceWithoutRunningIt() throws {
         let html = #"<!doctype html><p>Kumquat</p><script>document.body.append("Pom" + "elo")</script>"#
-        let browser = try DocumentBrowser.launch(with: ["Page.html": html])
-        browser.open("Page")
+        let browser = try DocumentBrowser.files(["Page.html": html])
+        browser.launchOpening("Page.html")
         XCTAssertTrue(browser.readerShows("Kumquat"))
         try choose("View Source", in: browser)
         XCTAssertTrue(browser.readerShows("<p>Kumquat</p>"), "the source shows the markup as typed")
@@ -35,8 +35,8 @@ final class SourceUITests: XCTestCase {
     }
 
     func test_READING_6_1_offersNoSourceForPlainText() throws {
-        let browser = try DocumentBrowser.launch(with: ["Notes.txt": "Lychee orchard"])
-        browser.open("Notes")
+        let browser = try DocumentBrowser.files(["Notes.txt": "Lychee orchard"])
+        browser.launchOpening("Notes.txt")
         XCTAssertTrue(browser.readerShows("Lychee orchard"))
         let more = browser.app.buttons["More"].firstMatch
         XCTAssertTrue(more.waitForExistence(timeout: 10), "the toolbar has a More menu")
@@ -47,8 +47,8 @@ final class SourceUITests: XCTestCase {
 
     func test_READING_6_1_switchesToTheTopOfThePage() throws {
         let paragraphs = (1...80).map { "Paragraph \($0) of a long document." }.joined(separator: "\n\n")
-        let browser = try DocumentBrowser.launch(with: ["Long.md": "# Long\n\n" + paragraphs + "\n"])
-        browser.open("Long")
+        let browser = try DocumentBrowser.files(["Long.md": "# Long\n\n" + paragraphs + "\n"])
+        browser.launchOpening("Long.md")
         XCTAssertTrue(browser.readerShows("Paragraph 1 of"))
         let page = browser.app.webViews.firstMatch
         for _ in 0..<6 { page.swipeUp() }
@@ -63,8 +63,8 @@ final class SourceUITests: XCTestCase {
     }
 
     func test_READING_6_1_findSearchesTheSource() throws {
-        let browser = try DocumentBrowser.launch(with: ["Notes.md": "Some **Lychee** words.\n"])
-        browser.open("Notes")
+        let browser = try DocumentBrowser.files(["Notes.md": "Some **Lychee** words.\n"])
+        browser.launchOpening("Notes.md")
         XCTAssertTrue(browser.readerShows("Lychee"))
         try choose("View Source", in: browser)
         XCTAssertTrue(browser.readerShows("**Lychee**"))
