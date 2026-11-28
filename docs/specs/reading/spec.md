@@ -63,5 +63,5 @@ WHEN the owner chooses Find in the `More` menu, or presses ⌘F on a hardware ke
 
 #### Scenario: with the keyboard
 
-- **WHEN** the owner presses ⌘F and types `Mango`, which the document holds once
+- **WHEN** the reader has keyboard focus, and the owner presses ⌘F and types `Mango`, which the document holds once
 - **THEN** the find bar shows `1 of 1`
