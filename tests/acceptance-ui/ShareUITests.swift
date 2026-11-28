@@ -23,9 +23,9 @@ final class ShareUITests: XCTestCase {
         named name: String, contents: String, showing text: String, file: StaticString = #filePath,
         line: UInt = #line
     ) throws {
-        let browser = try DocumentBrowser.launch(with: [name: contents])
+        let browser = try DocumentBrowser.files([name: contents])
+        browser.launchOpening(name)
         let base = String(name.prefix { $0 != "." })
-        browser.open(base, file: file, line: line)
         XCTAssertTrue(browser.readerShows(text), "the reader shows \(name)", file: file, line: line)
         let more = browser.app.buttons["More"].firstMatch
         XCTAssertTrue(more.waitForExistence(timeout: 10), "the toolbar has a More menu", file: file, line: line)
