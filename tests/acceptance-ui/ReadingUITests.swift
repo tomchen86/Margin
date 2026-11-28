@@ -27,8 +27,9 @@ final class ReadingUITests: XCTestCase {
             arguments: arguments)
         defer { browser.app.terminate() }
         var heights: [String: CGFloat] = [:]
-        for (name, text) in texts.sorted(by: { $0.key < $1.key }) {
-            browser.launchOpening(paths[name]!)
+        let sorted = texts.sorted(by: { $0.key < $1.key })
+        browser.launchOpening(sorted.map { paths[$0.key]! })
+        for (name, text) in sorted {
             XCTAssertTrue(browser.readerShows(text), "the reader shows \(name)")
             heights[name] =
                 browser.app.webViews.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch

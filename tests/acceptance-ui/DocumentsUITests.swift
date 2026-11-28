@@ -96,9 +96,10 @@ final class DocumentsUITests: XCTestCase {
     /// Opens each file from one folder and checks that the reader shows its words.
     private func opensEach(_ files: [String: String], file: StaticString = #filePath, line: UInt = #line) throws {
         let browser = try DocumentBrowser.files(files)
-        for (name, contents) in files.sorted(by: { $0.key < $1.key }) {
+        let sorted = files.sorted(by: { $0.key < $1.key })
+        browser.launchOpening(sorted.map(\.key))
+        for (name, contents) in sorted {
             let word = try XCTUnwrap(contents.firstMatch(of: /[A-Z][a-z]+ orchard/)).output
-            browser.launchOpening(name)
             XCTAssertTrue(browser.readerShows(String(word)), "the reader shows \(name)", file: file, line: line)
             browser.close(file: file, line: line)
         }

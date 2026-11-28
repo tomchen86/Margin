@@ -61,12 +61,11 @@ final class LocalFilesUITests: XCTestCase {
             browser.anyAccessOffer.waitForExistence(timeout: 10),
             "the offer is gone, though images/missing.png does not exist")
 
-        browser.launchOpening("Notes/Trip.md")
+        browser.launchOpening("Notes/Trip.md", "Notes/Days/Day 1.md")
         XCTAssertTrue(browser.readerShowsImage("photo"), "the grant lasts across launches")
         XCTAssertFalse(browser.anyAccessOffer.waitForExistence(timeout: 10), "no offer after relaunching")
         browser.close()
 
-        browser.launchOpening("Notes/Days/Day 1.md")
         XCTAssertTrue(browser.readerShowsImage("day"), "the grant covers another document in the folder")
         XCTAssertFalse(browser.anyAccessOffer.waitForExistence(timeout: 10), "no offer for it")
     }

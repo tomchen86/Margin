@@ -54,17 +54,22 @@ struct DocumentBrowser {
         try Self.files(files.mapValues { Data($0.utf8) }, arguments: arguments)
     }
 
-    /// Launches the app, closing it first if it runs, with the file at `path` in the test's folder
-    /// open in the reader. The app hands the file to the document browser's delegate, as the browser
-    /// does when the owner taps it (`-OpenDocument`, Debug builds only), so the test does not walk
-    /// the browser, which takes a minute on a slow runner. For tests whose requirement is not about
-    /// opening from the document browser; those that are use ``launch(with:arguments:file:line:)``
-    /// and ``open(_:file:line:)``.
-    func launchOpening(_ path: String) {
+    /// Launches the app, closing it first if it runs, with the file at the first of `paths` in the
+    /// test's folder open in the reader; each time the test closes a document, the next one opens.
+    /// The app hands each file to the document browser's delegate, as the browser does when the
+    /// owner taps it (`-OpenDocument`, Debug builds only), so the test does not walk the browser,
+    /// which takes a minute on a slow runner. For tests whose requirement is not about opening from
+    /// the document browser; those that are use ``launch(with:arguments:file:line:)`` and
+    /// ``open(_:file:line:)``.
+    func launchOpening(_ paths: String...) {
+        launchOpening(paths)
+    }
+
+    func launchOpening(_ paths: [String]) {
         if app.state != .notRunning { app.terminate() }
         var arguments = app.launchArguments
-        if let flag = arguments.firstIndex(of: "-OpenDocument") { arguments.removeSubrange(flag...flag + 1) }
-        app.launchArguments = arguments + ["-OpenDocument", folder.appending(path: path).path]
+        while let flag = arguments.firstIndex(of: "-OpenDocument") { arguments.removeSubrange(flag...flag + 1) }
+        app.launchArguments = arguments + paths.flatMap { ["-OpenDocument", folder.appending(path: $0).path] }
         app.launch()
     }
 
