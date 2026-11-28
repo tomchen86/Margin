@@ -94,4 +94,3 @@ WHEN the owner chooses View Source in the `More` menu for a Markdown or HTML doc
 
 - **WHEN** the source of a document holding `**Lychee**` is shown and the owner finds `**`
 - **THEN** the find bar shows `1 of 2`, finding the source's characters
-
