@@ -4,32 +4,46 @@ import UniformTypeIdentifiers
 import WebKit
 
 /// An open document, shown by the reader, with an offer of folder access when its page tries to
-/// load files iOS keeps out of reach.
+/// load files iOS keeps out of reach, and a `More` menu in the toolbar.
 struct DocumentView: View {
     let fileURL: URL?
 
     @State private var reader: Reader?
     @State private var isPickingFolder = false
     @State private var offeredFolder: URL?
+    @State private var isFinding = false
 
     var body: some View {
         Group {
             if let reader {
-                WebView(reader.page)
+                FindKeyCommand(find: { isFinding = true }) {
+                    WebView(reader.page)
+                        .findNavigator(isPresented: $isFinding)
+                        .safeAreaInset(edge: .bottom) {
+                            if let folder = reader.folderToOffer {
+                                Button("Allow Access to “\(folder.lastPathComponent)”") {
+                                    offeredFolder = folder
+                                    isPickingFolder = true
+                                }
+                                .buttonStyle(.borderedProminent)
+                                .padding(.bottom, 8)
+                            }
+                        }
+                }
+                // The page runs under the bars, as on its own. The controller inside passes the safe
+                // area, the offer below included, on to the web view.
+                .ignoresSafeArea()
             } else {
                 Color(.systemBackground)
             }
         }
         // The system's title menu offers Rename, and Margin never changes a file.
         .toolbarTitleMenu { EmptyView() }
-        .safeAreaInset(edge: .bottom) {
-            if let folder = reader?.folderToOffer {
-                Button("Allow Access to “\(folder.lastPathComponent)”") {
-                    offeredFolder = folder
-                    isPickingFolder = true
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Menu("More", systemImage: "ellipsis") {
+                    Button("Find", systemImage: "magnifyingglass") { isFinding = true }
                 }
-                .buttonStyle(.borderedProminent)
-                .padding(.bottom, 8)
             }
         }
         .fileImporter(isPresented: $isPickingFolder, allowedContentTypes: [.folder]) { result in
