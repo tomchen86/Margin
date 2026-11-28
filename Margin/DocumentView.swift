@@ -4,7 +4,8 @@ import UniformTypeIdentifiers
 import WebKit
 
 /// An open document, shown by the reader, with an offer of folder access when its page tries to
-/// load files iOS keeps out of reach, and a `More` menu in the toolbar.
+/// load files iOS keeps out of reach, and a `More` menu in the toolbar that finds in the page and
+/// switches a Markdown or HTML document between its rendered page and its source.
 struct DocumentView: View {
     let fileURL: URL?
 
@@ -43,13 +44,22 @@ struct DocumentView: View {
             ToolbarItem(placement: .topBarTrailing) {
                 Menu("More", systemImage: "ellipsis") {
                     Button("Find", systemImage: "magnifyingglass") { isFinding = true }
+                    if let reader, reader.hasSource {
+                        if reader.isShowingSource {
+                            Button("View Rendered", systemImage: "doc.richtext") { show(source: false, of: reader) }
+                        } else {
+                            Button("View Source", systemImage: "chevron.left.forwardslash.chevron.right") {
+                                show(source: true, of: reader)
+                            }
+                        }
+                    }
                 }
             }
         }
         .fileImporter(isPresented: $isPickingFolder, allowedContentTypes: [.folder]) { result in
             guard case .success(let folder) = result, let reader else { return }
             try? FolderGrants.shared.grant(folder)
-            Task { try? await reader.load() }
+            Task { try? await reader.load(showingSource: reader.isShowingSource) }
         }
         .fileDialogDefaultDirectory(offeredFolder)
         .task {
@@ -58,5 +68,12 @@ struct DocumentView: View {
             self.reader = reader
             try? await reader.load()
         }
+    }
+
+    /// Shows the document's source, or its rendered page, from the top. The find bar closes, as
+    /// what it found is on the other page.
+    private func show(source: Bool, of reader: Reader) {
+        isFinding = false
+        Task { try? await reader.load(showingSource: source) }
     }
 }

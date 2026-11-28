@@ -5,18 +5,22 @@ import WebKit
 /// The `margin://` URLs a reader's page loads (ADR-0004).
 ///
 /// - `margin://file/<absolute path>`: the document's page, rendered Markdown, the HTML as written,
-///   or the text as written; or a file next to it that the page loads, as it is on disk.
+///   or the text as written; with the query `source`, its source; or a file next to it that the
+///   page loads, as it is on disk.
 /// - `margin://app/<name>`: a file bundled in `Web/`, such as a stylesheet or the Markdown renderer.
 enum ReaderScheme {
     static let name = "margin"
     static let fileHost = "file"
     static let appHost = "app"
 
-    static func pageURL(for documentURL: URL) -> URL {
+    static let sourceQuery = "source"
+
+    static func pageURL(for documentURL: URL, showingSource: Bool = false) -> URL {
         var components = URLComponents()
         components.scheme = name
         components.host = fileHost
         components.path = documentURL.standardizedFileURL.path(percentEncoded: false)
+        if showingSource { components.query = sourceQuery }
         return components.url!
     }
 
@@ -89,7 +93,12 @@ struct ReaderSchemeHandler: URLSchemeHandler {
         case ReaderScheme.fileHost where ReaderScheme.isPage(url, of: documentURL):
             let document = try FileReading.data(of: documentURL, document: documentURL, grants: grants)
             let title = documentURL.lastPathComponent
-            switch DocumentKind(documentURL: documentURL) {
+            let kind = DocumentKind(documentURL: documentURL)
+            if url.query() == ReaderScheme.sourceQuery, kind != .text {
+                let page = SourcePage.html(document, kind: kind, title: title)
+                return Resource(data: Data(page.utf8), mimeType: "text/html", textEncoding: "utf-8")
+            }
+            switch kind {
             case .markdown:
                 let page = MarkdownPage.html(TextDecoding.string(from: document), title: title)
                 return Resource(data: Data(page.utf8), mimeType: "text/html", textEncoding: "utf-8")
