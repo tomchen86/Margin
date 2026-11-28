@@ -70,6 +70,16 @@ final class SourceUITests: XCTestCase {
         XCTAssertTrue(browser.readerShows("Lychee"))
         try choose("View Source", in: browser)
         XCTAssertTrue(browser.readerShows("**Lychee**"))
+        // The reader does not have keyboard focus yet: right after a document opens, the system's
+        // keyboard focus is still with the document browser, which runs in a process of its own, and
+        // the More menu's taps do not bring it back. Escape, then a tap on the page, gives the reader
+        // keyboard focus, as in FindUITests.
+        browser.app.typeKey(XCUIKeyboardKey.escape.rawValue, modifierFlags: [])
+        browser.app.webViews.firstMatch.tap()
+        // The system hands keyboard focus back to Margin a moment after the tap, and keys pressed
+        // before then are lost. Nothing in Margin's interface shows when that happens, so the test
+        // waits.
+        Thread.sleep(forTimeInterval: 2)
         browser.app.typeKey("f", modifierFlags: .command)
         let field = browser.app.searchFields["find.searchField"].firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 10), "the system find bar opens")
