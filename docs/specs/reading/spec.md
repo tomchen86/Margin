@@ -54,7 +54,7 @@ The reader SHALL show Markdown documents and documents shown as their text with 
 
 ### Requirement: READING-6.1 View Source
 
-WHEN the owner chooses View Source in the `More` menu for a Markdown or HTML document, the reader SHALL show the file's text unrendered, as written, in the system's monospaced font at the owner's text size, with long lines wrapped, starting at the top of the page, and the menu SHALL offer View Rendered, which switches back to the top of the rendered page.
+WHEN the owner chooses View Source in the `More` menu for a Markdown or HTML document, the reader SHALL show the file's text unrendered, as written, decoded exactly as its rendered page is (an HTML document's declared charset wins, as in HTML-6.1; otherwise DOCUMENTS-8.1–11.1 apply), in the system's monospaced font at the owner's text size, with long lines wrapped, starting at the top of the page, and the menu SHALL offer View Rendered, which switches back to the top of the rendered page.
 
 #### Scenario: Markdown
 
@@ -65,6 +65,11 @@ WHEN the owner chooses View Source in the `More` menu for a Markdown or HTML doc
 
 - **WHEN** the owner chooses View Source for an HTML document whose script would add `Pomelo` to the page
 - **THEN** the reader shows the markup and the script as typed, and `Pomelo` does not appear
+
+#### Scenario: a declared charset
+
+- **WHEN** the owner chooses View Source for an HTML document that declares `windows-1252` and holds `Café au lait` in Windows-1252 bytes
+- **THEN** the source shows `Café au lait`, as the rendered page does
 
 #### Scenario: plain text
 

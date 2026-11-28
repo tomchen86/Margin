@@ -30,4 +30,15 @@ struct SourceTests {
             try await shown.evaluate("return [innerWidth, document.documentElement.scrollWidth]") as? [Int])
         #expect(page[1] <= page[0], "long lines wrap; the page does not scroll sideways")
     }
+
+    @Test("[READING-6.1] decodes the source as the rendered page does: in the charset an HTML document declares")
+    func decodesTheDeclaredCharset() async throws {
+        let html =
+            #"<!doctype html><html><head><meta charset="windows-1252"></head><body><p>Café au lait</p></body></html>"#
+        let bytes = try #require(html.data(using: .windowsCP1252, allowLossyConversion: false))
+        let shown = try await ShownDocument.show(bytes, named: "Declared.html")
+        defer { shown.close() }
+        try await shown.reader.load(showingSource: true)
+        #expect(try await shown.visibleText() == html, "decoded as windows-1252, as HTML-6.1 decodes the page")
+    }
 }

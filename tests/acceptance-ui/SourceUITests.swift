@@ -58,6 +58,8 @@ final class SourceUITests: XCTestCase {
         try choose("View Source", in: browser)
         try assertAtTop("# Long", of: page, in: browser)
         for _ in 0..<6 { page.swipeUp() }
+        let source = browser.app.webViews.staticTexts.matching(NSPredicate(format: "label BEGINSWITH '# Long'"))
+        XCTAssertLessThan(source.firstMatch.frame.minY, page.frame.minY, "the source scrolled far down")
         try choose("View Rendered", in: browser)
         try assertAtTop("Long", of: page, in: browser)
     }
