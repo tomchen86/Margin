@@ -25,6 +25,10 @@ final class FindUITests: XCTestCase {
         // on the page, gives the reader keyboard focus.
         browser.app.typeKey(XCUIKeyboardKey.escape.rawValue, modifierFlags: [])
         browser.app.webViews.firstMatch.tap()
+        // The system hands keyboard focus back to Margin a moment after the tap, and keys pressed
+        // before then are lost. Nothing in Margin's interface shows when that happens, so the test
+        // waits.
+        Thread.sleep(forTimeInterval: 2)
         browser.app.typeKey("f", modifierFlags: .command)
         try assertFinds("Mango", count: "1 of 1", in: browser)
     }
