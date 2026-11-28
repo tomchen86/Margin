@@ -79,8 +79,8 @@ final class DocumentsUITests: XCTestCase {
     }
 
     func test_DOCUMENTS_5_1_titleOffersNoFileActions() throws {
-        let browser = try DocumentBrowser.launch(with: ["Notes.txt": "Quince orchard"])
-        browser.open("Notes")
+        let browser = try DocumentBrowser.files(["Notes.txt": "Quince orchard"])
+        browser.launchOpening("Notes.txt")
         XCTAssertTrue(browser.readerShows("Quince orchard"))
         let title = browser.app.navigationBars.descendants(matching: .any)
             .matching(NSPredicate(format: "label BEGINSWITH 'Notes'")).firstMatch
@@ -95,10 +95,10 @@ final class DocumentsUITests: XCTestCase {
 
     /// Opens each file from one folder and checks that the reader shows its words.
     private func opensEach(_ files: [String: String], file: StaticString = #filePath, line: UInt = #line) throws {
-        let browser = try DocumentBrowser.launch(with: files, file: file, line: line)
+        let browser = try DocumentBrowser.files(files)
         for (name, contents) in files.sorted(by: { $0.key < $1.key }) {
             let word = try XCTUnwrap(contents.firstMatch(of: /[A-Z][a-z]+ orchard/)).output
-            browser.open(String(name.prefix { $0 != "." }), file: file, line: line)
+            browser.launchOpening(name)
             XCTAssertTrue(browser.readerShows(String(word)), "the reader shows \(name)", file: file, line: line)
             browser.close(file: file, line: line)
         }

@@ -16,6 +16,22 @@ struct DocumentBrowser {
     static func launch(
         with files: [String: Data], arguments: [String] = [], file: StaticString = #filePath, line: UInt = #line
     ) throws -> DocumentBrowser {
+        let browser = try Self.files(files, arguments: arguments)
+        browser.app.launch()
+        try browser.showFolder(named: browser.folder.lastPathComponent, file: file, line: line)
+        return browser
+    }
+
+    static func launch(with files: [String: String], file: StaticString = #filePath, line: UInt = #line) throws
+        -> DocumentBrowser
+    {
+        try launch(with: files.mapValues { Data($0.utf8) }, file: file, line: line)
+    }
+
+    /// Puts `files` (path in the folder → contents) into a new folder in On My iPhone, as
+    /// ``launch(with:arguments:file:line:)`` does, without launching the app: ``launchOpening(_:)``
+    /// launches it, in English with `arguments` added, with one of the files open.
+    static func files(_ files: [String: Data], arguments: [String] = []) throws -> DocumentBrowser {
         let app = XCUIApplication()
         app.launchArguments += ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"] + arguments
         let storage = try onMyIPhone()
@@ -24,24 +40,32 @@ struct DocumentBrowser {
         where old.lastPathComponent.hasPrefix(folderPrefix) {
             try? FileManager.default.removeItem(at: old)
         }
-        let name = folderPrefix + UUID().uuidString.prefix(8)
-        let folder = storage.appending(path: name, directoryHint: .isDirectory)
+        let folder = storage.appending(path: folderPrefix + UUID().uuidString.prefix(8), directoryHint: .isDirectory)
         for (path, contents) in files {
             let url = folder.appending(path: path)
             try FileManager.default.createDirectory(
                 at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
             try contents.write(to: url)
         }
-        app.launch()
-        let browser = DocumentBrowser(app: app, folder: folder)
-        try browser.showFolder(named: name, file: file, line: line)
-        return browser
+        return DocumentBrowser(app: app, folder: folder)
     }
 
-    static func launch(with files: [String: String], file: StaticString = #filePath, line: UInt = #line) throws
-        -> DocumentBrowser
-    {
-        try launch(with: files.mapValues { Data($0.utf8) }, file: file, line: line)
+    static func files(_ files: [String: String], arguments: [String] = []) throws -> DocumentBrowser {
+        try Self.files(files.mapValues { Data($0.utf8) }, arguments: arguments)
+    }
+
+    /// Launches the app, closing it first if it runs, with the file at `path` in the test's folder
+    /// open in the reader. The app hands the file to the document browser's delegate, as the browser
+    /// does when the owner taps it (`-OpenDocument`, Debug builds only), so the test does not walk
+    /// the browser, which takes a minute on a slow runner. For tests whose requirement is not about
+    /// opening from the document browser; those that are use ``launch(with:arguments:file:line:)``
+    /// and ``open(_:file:line:)``.
+    func launchOpening(_ path: String) {
+        if app.state != .notRunning { app.terminate() }
+        var arguments = app.launchArguments
+        if let flag = arguments.firstIndex(of: "-OpenDocument") { arguments.removeSubrange(flag...flag + 1) }
+        app.launchArguments = arguments + ["-OpenDocument", folder.appending(path: path).path]
+        app.launch()
     }
 
     /// The browser's cell for the file or folder whose name starts with `name`.

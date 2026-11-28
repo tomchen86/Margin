@@ -21,13 +21,14 @@ final class ReadingUITests: XCTestCase {
     /// tall each one's line of text is.
     private func heights(arguments: [String] = []) throws -> [String: CGFloat] {
         let texts = ["Prose": "Lychee orchard", "Plain": "Mango orchard"]
-        let browser = try DocumentBrowser.launch(
-            with: ["Prose.md": Data("# Prose\n\nLychee orchard\n".utf8), "Plain.txt": Data("Mango orchard".utf8)],
+        let paths = ["Prose": "Prose.md", "Plain": "Plain.txt"]
+        let browser = try DocumentBrowser.files(
+            ["Prose.md": Data("# Prose\n\nLychee orchard\n".utf8), "Plain.txt": Data("Mango orchard".utf8)],
             arguments: arguments)
         defer { browser.app.terminate() }
         var heights: [String: CGFloat] = [:]
         for (name, text) in texts.sorted(by: { $0.key < $1.key }) {
-            browser.open(name)
+            browser.launchOpening(paths[name]!)
             XCTAssertTrue(browser.readerShows(text), "the reader shows \(name)")
             heights[name] =
                 browser.app.webViews.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
