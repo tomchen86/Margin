@@ -2,7 +2,7 @@ import XCTest
 
 /// The system find bar, opened with ⌘F.
 extension DocumentBrowser {
-    /// Presses ⌘F until the system find bar opens, waiting 1.5 s for it after each press, up to 10
+    /// Presses ⌘F until the system find bar opens, waiting 1.5 s for it after each press, up to 20
     /// presses, and returns its search field.
     ///
     /// A ⌘F that XCUITest presses can be lost, and it is no fault of Margin's (#72): UIKit registers
@@ -16,11 +16,11 @@ extension DocumentBrowser {
     /// press with Escape first, and only by the 9th without it.
     func openFindBarWithCommandF(file: StaticString = #filePath, line: UInt = #line) -> XCUIElement {
         let field = app.searchFields["find.searchField"].firstMatch
-        for _ in 1...10 {
+        for _ in 1...20 {
             app.typeKey("f", modifierFlags: .command)
             if field.waitForExistence(timeout: 1.5) { return field }
         }
-        XCTFail("⌘F opens the system find bar, pressed 10 times", file: file, line: line)
+        XCTFail("⌘F opens the system find bar, pressed 20 times", file: file, line: line)
         return field
     }
 }
