@@ -2,7 +2,7 @@
 
 ## Purpose
 
-How the reader's own pages read like system text, the system font at the owner's text size in light and dark mode, and what the owner can do with a document from the `More` menu in the toolbar. The reader's own pages are those of Markdown documents and of documents shown as their text. An HTML document keeps its own fonts, sizes, and colors (HTML-3.1, HTML-4.1).
+How the reader's own pages read like system text, the system font at the owner's text size in light and dark mode, and what the owner can do with a document from the toolbar: the `More` menu and the table of contents. The reader's own pages are those of Markdown documents and of documents shown as their text. An HTML document keeps its own fonts, sizes, and colors (HTML-3.1, HTML-4.1).
 
 ## Requirements
 
@@ -127,3 +127,84 @@ WHILE the system find bar is shown, the reader SHALL run the page down to the bo
 
 - **WHEN** a long document holds `Mango` once, in its last paragraph, and the owner finds `Mango`
 - **THEN** the find bar shows `1 of 1`, and that paragraph shows above the find bar, not under it
+
+### Requirement: READING-9.1 Table of contents
+
+WHEN the reader shows a Markdown document with headings, the app SHALL offer a `Contents` button in the toolbar that opens a list of the page's headings: every heading the page shows, of every level and in page order, each by its text without formatting, with a formula as its TeX source, and indented one step further for each level it is deeper than the shallowest level the document uses.
+
+#### Scenario: levels
+
+- **WHEN** a document's headings are `# Lychees`, `## Limes`, `### Lemons`, `## Loquats`, and `#### Longans`
+- **THEN** the list shows `Lychees`, `Limes`, `Lemons`, `Loquats`, and `Longans` in that order, with `Limes` and `Loquats` one step in, `Lemons` two, and `Longans` three, a step for each level, although no level-3 heading comes between `Loquats` and `Longans`
+
+#### Scenario: the shallowest level
+
+- **WHEN** a document's headings are `## Limes` and `### Lemons`
+- **THEN** `Limes` is not indented, and `Lemons` is one step in
+
+#### Scenario: a heading's text
+
+- **WHEN** headings read ``Use `code` here``, `Hello *world*`, `Energy $E=mc^2$`, and `中文標題`, a raw `<h2>Raw heading</h2>` and a `### Quoted` inside a block quote follow, and a fenced code block holds `# not a heading`
+- **THEN** the list shows `Use code here`, `Hello world`, `Energy E=mc^2`, `中文標題`, `Raw heading`, and `Quoted`, and not `not a heading`
+
+#### Scenario: a linked document
+
+- **WHEN** the owner taps `Contents` on `Notes.md`, then follows its link to `Other.md` (LINKS-3.1) and taps `Contents` again
+- **THEN** the list shows `Notes.md`'s headings, then `Other.md`'s and none of `Notes.md`'s
+
+### Requirement: READING-10.1 Going to a heading
+
+WHEN the owner taps a heading in the table of contents, the app SHALL close the table of contents, and the reader SHALL scroll the page so that the heading is at the top, below the toolbar, as a link to it does (LINKS-4.1), or as far as the page scrolls for a heading too near its end, without adding a page for `Go Back` (LINKS-3.1) to return to.
+
+#### Scenario: far down
+
+- **WHEN** the owner taps `Later`, a heading far down a long document
+- **THEN** the table of contents closes, `Later` sits just below the toolbar, and there is no `Go Back`
+
+#### Scenario: a repeated heading
+
+- **WHEN** a long document has two headings `Notes`, far apart, and the owner taps the second `Notes` in the list
+- **THEN** the second `Notes` sits just below the toolbar, and the first is above the top of the page
+
+#### Scenario: near the end
+
+- **WHEN** the owner taps `End`, a heading with only one line after it, at the end of a long document
+- **THEN** the page scrolls to its end, with `End` and the line after it in view
+
+#### Scenario: on a linked page
+
+- **WHEN** the owner follows a link from `Notes.md` to `Other.md`, taps a heading of `Other.md` in the list, then taps `Go Back`
+- **THEN** the reader shows `Notes.md`, with no `Go Back`, and the list shows `Notes.md`'s headings again
+
+### Requirement: READING-11.1 No table of contents without headings
+
+WHILE the reader shows anything other than a Markdown document with headings, the app SHALL not offer the `Contents` button: not for a Markdown document without headings, an HTML document even with headings, a document shown as its text, the source of a document (READING-6.1), or a page reading `Margin can’t find “<name>”.` (LINKS-6.1).
+
+#### Scenario: a Markdown document without headings
+
+- **WHEN** the owner opens a Markdown document of paragraphs only, then follows its link to `missing.md`
+- **THEN** neither page offers `Contents`
+
+#### Scenario: HTML and plain text
+
+- **WHEN** the owner opens an HTML document holding `<h1>` and `<h2>` headings, then a plain-text file whose lines include `# Heading`
+- **THEN** neither offers `Contents`
+
+#### Scenario: the source
+
+- **WHEN** the owner chooses View Source for a Markdown document with headings, then View Rendered
+- **THEN** `Contents` is gone while the source shows, and back once the rendered page is
+
+### Requirement: READING-12.1 (manual) A sheet or a popover
+
+WHEN the owner taps `Contents`, the app SHALL show the table of contents as a sheet in a compact-width window, as on iPhone or in a narrow iPad Split View, and as a popover from the `Contents` button in a regular-width window on iPad.
+
+#### Scenario: on iPhone
+
+- **WHEN** the owner taps `Contents` on an iPhone
+- **THEN** the list rises from the bottom as a sheet, and swiping it down closes it with the page where it was
+
+#### Scenario: on iPad
+
+- **WHEN** the owner taps `Contents` on an iPad in full screen, then again with Margin in a narrow Split View
+- **THEN** the list shows in a popover pointing at the button, then as a sheet

@@ -32,6 +32,13 @@ public final class Reader {
     public var hasSource: Bool { shownFile.map { DocumentKind(documentURL: $0) != .text } ?? false }
     /// Whether ``page`` shows the source of the page shown.
     public var isShowingSource: Bool { shown.isSource && hasSource }
+    /// The headings of the page shown, h1 to h6 in page order, for the table of contents
+    /// (READING-9.1). Empty for anything but a rendered Markdown page (READING-11.1), and until the
+    /// page shown is read.
+    public private(set) var headings: [Heading] = []
+    /// The page ``headings`` were read from: its ``ReaderScheme/resourceKey(_:)``, which keeps the
+    /// source query.
+    private var headingsPage: String?
 
     private let grants: FolderGrants
     private let outOfReach: OutOfReachFiles
@@ -92,6 +99,15 @@ public final class Reader {
             update()
             if !page.isLoading, shown.isSource == source, ReaderScheme.sameResource(shown.page, target) { return }
         }
+    }
+
+    /// Scrolls the page shown so that `heading` is at its top, below the toolbar, as a link to it
+    /// does (LINKS-4.1), without adding a page to go back to (READING-10.1).
+    public func go(to heading: Heading) async {
+        guard ReaderScheme.resourceKey(page.url ?? shown.page) == headingsPage else { return }
+        _ = try? await page.callJavaScript(
+            "document.querySelectorAll(selector)[index]?.scrollIntoView()",
+            arguments: ["selector": Self.headingSelector, "index": heading.id], contentWorld: .defaultClient)
     }
 
     /// Goes back to the page before the one shown (LINKS-3.1).
@@ -172,9 +188,56 @@ public final class Reader {
             isMessage: !isDocument && navigation.messages.contains(file),
             isSource: url.query() == ReaderScheme.sourceQuery)
         if shown != self.shown { self.shown = shown }
+        readHeadings(of: url)
         let canGoBack = !page.backForwardList.backList.isEmpty
         if canGoBack != self.canGoBack { self.canGoBack = canGoBack }
         if let pending = navigation.pending, ReaderScheme.sameResource(pending, url) { navigation.pending = nil }
+    }
+
+    /// The elements the table of contents lists: a Markdown page's headings, all rendered into its
+    /// article, raw HTML and block quotes included.
+    private static let headingSelector = "article :is(h1, h2, h3, h4, h5, h6)"
+
+    /// Each heading's level and text: without formatting, whitespace as it reads, and a formula as
+    /// its TeX source, which KaTeX keeps in an annotation.
+    private static let headingsScript = """
+        return [...document.querySelectorAll(selector)].map((heading) => {
+          const copy = heading.cloneNode(true);
+          for (const formula of copy.querySelectorAll(".katex")) {
+            const tex = formula.querySelector('annotation[encoding="application/x-tex"]');
+            formula.replaceWith(tex ? tex.textContent : formula.textContent);
+          }
+          return [Number(heading.tagName.slice(1)), copy.textContent.replace(/\\s+/g, " ").trim()];
+        });
+        """
+
+    /// Reads the headings of the page at `url` once it is shown, unless they were read for it.
+    private func readHeadings(of url: URL) {
+        let key = ReaderScheme.resourceKey(url)
+        guard key != headingsPage else { return }
+        headingsPage = key
+        if !headings.isEmpty { headings = [] }
+        guard !shown.isMessage, !shown.isSource, DocumentKind(documentURL: shown.file) == .markdown else { return }
+        Task {
+            let found = try? await page.callJavaScript(
+                Self.headingsScript, arguments: ["selector": Self.headingSelector], contentWorld: .defaultClient)
+            guard headingsPage == key, let rows = found as? [[Any]] else { return }
+            headings = rows.enumerated().compactMap { index, row in
+                guard row.count == 2, let level = (row[0] as? NSNumber)?.intValue, let text = row[1] as? String,
+                    !text.isEmpty
+                else { return nil }
+                return Heading(id: index, level: level, text: text)
+            }
+        }
+    }
+
+    /// A heading of the page shown, as the table of contents lists it.
+    public struct Heading: Identifiable, Equatable, Sendable {
+        /// Its place among the page's headings, counting from 0, which also tells two alike apart.
+        public let id: Int
+        /// 1 for an h1, up to 6 for an h6.
+        public let level: Int
+        public let text: String
     }
 
     /// The page shown.
