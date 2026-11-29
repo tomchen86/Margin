@@ -35,15 +35,26 @@ final class ShareUITests: XCTestCase {
         share.tap()
         let sheet = browser.app.otherElements["ActivityListView"].firstMatch
         XCTAssertTrue(sheet.waitForExistence(timeout: 30), "the system share sheet opens", file: file, line: line)
+        // The sheet can open with a placeholder, the file's name with its extension and no size, and
+        // show its item's name and size only later: after more than 20 s the first time after a fresh
+        // install. So the test waits for the captions themselves.
         let title = sheet.descendants(matching: .any)["LP.CaptionBar.TopCaption"].firstMatch
         let detail = sheet.descendants(matching: .any)["LP.CaptionBar.BottomCaption"].firstMatch
-        XCTAssertTrue(title.waitForExistence(timeout: 10), "the share sheet names its item", file: file, line: line)
-        XCTAssertTrue(
-            detail.waitForExistence(timeout: 10), "the share sheet describes its item", file: file, line: line)
-        XCTAssertEqual(title.label, base, "it names the file", file: file, line: line)
         let size = Data(contents.utf8).count
-        XCTAssertTrue(
-            detail.label.range(of: "\\b\(size) byte", options: .regularExpression) != nil,
-            "it shows the file's size, \(size) bytes: \(detail.label)", file: file, line: line)
+        let named = NSPredicate { _, _ in title.exists && title.label == base }
+        XCTAssertEqual(
+            XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: named, object: nil)], timeout: 60), .completed,
+            "the share sheet names its item, \(base), not \(Self.text(of: title))", file: file, line: line)
+        let sized = NSPredicate { _, _ in
+            detail.exists && detail.label.range(of: "\\b\(size) byte", options: .regularExpression) != nil
+        }
+        XCTAssertEqual(
+            XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: sized, object: nil)], timeout: 60), .completed,
+            "it shows the file's size, \(size) bytes, not \(Self.text(of: detail))", file: file, line: line)
+    }
+
+    /// What a caption of the share sheet says, for a failure message.
+    private static func text(of caption: XCUIElement) -> String {
+        caption.exists ? "“\(caption.label)”" : "no caption"
     }
 }
