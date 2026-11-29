@@ -126,6 +126,20 @@ final class LinksUITests: XCTestCase {
         XCTAssertTrue(goBack(in: browser).waitForExistence(timeout: 10), "with Go Back")
     }
 
+    func test_LINKS_5_1_showsALinkedSVGAsAnImage() throws {
+        let browser = try openNotes([
+            "Notes.md": "# Notes\n\nLychee orchard: [the drawing](diagram.svg)\n",
+            "diagram.svg": #"<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100" role="img" "#
+                + #"aria-label="diagram"><rect width="200" height="100" fill="orange"/></svg>"# + "\n",
+        ])
+        tapLink("the drawing", in: browser)
+        // Without a viewport tag of its own, WebKit lays the drawing out at a desktop width and scales
+        // it down to the page, so it is narrower than its 200 points.
+        let image = browser.app.webViews.images["diagram"].firstMatch
+        XCTAssertTrue(image.waitForExistence(timeout: 30), "the SVG file shows as an image")
+        XCTAssertFalse(browser.readerShows("<svg", timeout: 1), "not as its XML")
+    }
+
     func test_LINKS_6_1_saysWhenALinkedFileIsMissing() throws {
         let browser = try openNotes(["Notes.md": "# Notes\n\nLychee orchard: [nothing](missing.md)\n"])
         tapLink("nothing", in: browser)
@@ -185,6 +199,19 @@ final class LinksUITests: XCTestCase {
         let browser = try followToOther("# Other\n\nMango **orchard**\n")
         choose("View Source", in: browser)
         XCTAssertTrue(browser.readerShows("Mango **orchard**"), "the source is Other.md's")
+    }
+
+    func test_LINKS_11_1_offersNoShareOrSourceOnAMessage() throws {
+        let browser = try openNotes(["Notes.md": "# Notes\n\nLychee orchard: [nothing](missing.md)\n"])
+        tapLink("nothing", in: browser)
+        XCTAssertTrue(browser.readerShows("Margin can’t find “missing.md”."), "the reader says the file is missing")
+        let more = browser.app.buttons["More"].firstMatch
+        XCTAssertTrue(more.waitForExistence(timeout: 10), "the toolbar has a More menu")
+        more.tap()
+        XCTAssertTrue(browser.app.buttons["Find"].waitForExistence(timeout: 5), "the More menu offers Find")
+        let share = browser.app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Share'")).firstMatch
+        XCTAssertFalse(share.exists, "no Share, since the page shows no file")
+        XCTAssertFalse(browser.app.buttons["View Source"].exists, "no View Source")
     }
 
     /// Opens Notes.md and follows its link to Other.md, which holds `other`.

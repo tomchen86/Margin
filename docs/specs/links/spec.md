@@ -64,12 +64,17 @@ WHEN the owner taps a link to a heading's id, on the same page (`#later`) or in 
 
 ### Requirement: LINKS-5.1 Links to other files
 
-WHEN the owner taps a link to a file that is neither Markdown nor HTML, the reader SHALL show a text file as its text, as DOCUMENTS-6.3 and DOCUMENTS-7.3 show it and decoded as DOCUMENTS-8.1–11.1 describe, an image, PDF, audio, or video file as WebKit shows it, and any other file as a page reading `Margin can’t show “<name>”.`, each with `Go Back`.
+WHEN the owner taps a link to a file that is neither Markdown nor HTML, the reader SHALL show a text file as its text, as DOCUMENTS-6.3 and DOCUMENTS-7.3 show it and decoded as DOCUMENTS-8.1–11.1 describe; an image, PDF, audio, or video file as WebKit shows it, an SVG file included, which is shown as an image although DOCUMENTS-1.1 opens it from the document browser as XML text; and any other file as a page reading `Margin can’t show “<name>”.`; each with `Go Back`.
 
 #### Scenario: a text file, an image, and an archive
 
 - **WHEN** the owner taps links to `notes.txt`, `photo.png`, and `archive.zip`
 - **THEN** the reader shows the text, then the image, then `Margin can’t show “archive.zip”.`
+
+#### Scenario: an SVG file
+
+- **WHEN** the owner taps a link to `diagram.svg`, a drawing
+- **THEN** the reader shows the drawing as an image, not its XML
 
 ### Requirement: LINKS-6.1 Missing files
 
@@ -107,3 +112,20 @@ WHILE the reader shows a page the owner reached by a link, a swipe from the left
 - **WHEN** the owner follows a link from `Notes.md` to `Other.md`, then swipes from the left edge
 - **THEN** the reader shows `Notes.md` again, not the document browser
 
+### Requirement: LINKS-10.1 Messages read like the reader's own pages
+
+The reader SHALL show the pages reading `Margin can’t show “<name>”.` and `Margin can’t find “<name>”.` in the system font, with their text at the system's body size for the owner's text size, light in light mode and dark in dark mode, as READING-1.1, READING-2.1, and READING-4.1 describe for Markdown documents.
+
+#### Scenario: in dark mode
+
+- **WHEN** the owner follows a link to `missing.md` in dark mode, at the default text size
+- **THEN** `Margin can’t find “missing.md”.` is light text on a dark background, in the system font, at the system's body size, 17 points
+
+### Requirement: LINKS-11.1 Nothing to share on a message
+
+WHILE the reader shows a page reading `Margin can’t show “<name>”.` or `Margin can’t find “<name>”.`, the `More` menu SHALL offer neither Share nor View Source, since the page shows no file, and SHALL still offer Find (READING-5.1).
+
+#### Scenario: a missing file
+
+- **WHEN** the owner follows a link to `missing.md` and opens the `More` menu
+- **THEN** it offers Find, and neither Share nor View Source

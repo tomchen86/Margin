@@ -69,6 +69,32 @@ struct ReadingTests {
         #expect(dark.dark && dark.background < 0.2 && dark.text > 0.7, "dark without reopening: \(dark)")
     }
 
+    // MARK: Margin's own messages, docs/specs/links/spec.md
+
+    @Test("[LINKS-10.1] shows the can't-find page in the system font, at the body size, and dark in dark mode")
+    func showsItsMessagesLikeItsOwnPages() async throws {
+        let shown = try await Self.show("# Notes\n\n[nothing](missing.md)\n", named: "Notes.md", style: .dark)
+        defer { shown.close() }
+        _ = try await shown.evaluate(#"document.querySelector('a[href="missing.md"]').click(); return true"#)
+        let message = "Margin can’t find “missing.md”."
+        var text = ""
+        for _ in 0..<50 where !text.contains(message) {
+            try await Task.sleep(for: .milliseconds(200))
+            // The page is replaced while the link loads, and asking it then can fail.
+            text = (try? await shown.visibleText()) ?? ""
+        }
+        try #require(text.contains(message), "the reader shows \(message), not: \(text)")
+        let family = try await shown.style("font-family", of: "can’t find") ?? ""
+        let first = family.split(separator: ",").first.map { $0.trimmingCharacters(in: .whitespaces) } ?? ""
+        #expect(["system-ui", "-apple-system", "-apple-system-body"].contains(first), "the system font: \(family)")
+        let body = UIFont.preferredFont(forTextStyle: .body).pointSize
+        let size = try await shown.style("font-size", of: "can’t find")
+        #expect(size == "\(Int(body))px", "the system's body size, \(body): \(String(describing: size))")
+        let colors = try await Self.colors(of: "can’t find", in: shown)
+        #expect(
+            colors.dark && colors.background < 0.2 && colors.text > 0.7, "light text on a dark background: \(colors)")
+    }
+
     // MARK: Fixtures
 
     /// The page's mode, and the luminance (0 black to 1 white) of its background and of `text`.
