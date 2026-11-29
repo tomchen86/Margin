@@ -2,24 +2,40 @@ import Foundation
 import Observation
 import WebKit
 
-/// Shows one document, read from its file, in a `WebPage`.
+/// Shows one document, read from its file, in a `WebPage`, and the files its links lead to.
 ///
 /// The app and the Quick Look extension put ``page`` in a `WebView`.
 @MainActor
 @Observable
 public final class Reader {
-    /// The file this reader shows.
+    /// The file this reader opened.
     public let documentURL: URL
-    /// The page that shows the document.
+    /// The page that shows the document, or the file a link led to.
     public let page: WebPage
 
-    /// Whether the document is Markdown or HTML, which has a source to show apart from its page.
-    public var hasSource: Bool { DocumentKind(documentURL: documentURL) != .text }
-    /// Whether ``page`` shows the document's source, as the last ``load(showingSource:)`` asked.
-    public private(set) var isShowingSource = false
+    /// Called with each web address, or other app's address, the owner taps a link to, to hand it
+    /// to the system (LINKS-1.1). The reader stays on its page.
+    public var openExternally: ((URL) -> Void)?
+
+    /// The page shown, as of the last navigation that finished.
+    private var shown: Shown
+    /// Whether there is a page before the one shown to go back to (LINKS-3.1).
+    public private(set) var canGoBack = false
+
+    /// The file the page shown shows: the document, or a file a link led to. Nil while the page is a
+    /// message in place of a file the reader can't show or can't find (LINKS-11.1).
+    public var shownFile: URL? { shown.isMessage ? nil : shown.file }
+    /// The name of the page shown, for the title: its file's name without the extension (LINKS-3.1).
+    public var shownName: String { shown.file.deletingPathExtension().lastPathComponent }
+    /// Whether the page shown is a Markdown or HTML document, which has a source to show apart from
+    /// its page.
+    public var hasSource: Bool { shownFile.map { DocumentKind(documentURL: $0) != .text } ?? false }
+    /// Whether ``page`` shows the source of the page shown.
+    public var isShowingSource: Bool { shown.isSource && hasSource }
 
     private let grants: FolderGrants
     private let outOfReach: OutOfReachFiles
+    private let navigation: Navigation
 
     public convenience init(documentURL: URL) {
         self.init(documentURL: documentURL, grants: .shared)
@@ -28,41 +44,92 @@ public final class Reader {
     init(documentURL: URL, grants: FolderGrants) {
         self.documentURL = documentURL
         self.grants = grants
+        shown = Shown(page: ReaderScheme.pageURL(for: documentURL), file: documentURL)
         let outOfReach = OutOfReachFiles()
         self.outOfReach = outOfReach
+        let messages = MessagePages()
+        let navigation = Navigation(documentURL: documentURL, messages: messages)
+        self.navigation = navigation
         var configuration = WebPage.Configuration()
         if let scheme = URLScheme(ReaderScheme.name) {
             configuration.urlSchemeHandlers[scheme] = ReaderSchemeHandler(
-                documentURL: documentURL, grants: grants,
-                outOfReach: { file in Task { @MainActor in outOfReach.add(file) } })
+                documentURL: documentURL, grants: grants, messages: messages,
+                outOfReach: { file, page in Task { @MainActor in outOfReach.add(file, page: page) } })
         }
         // A Markdown page runs the app's renderer, and its policy lets nothing else run; an HTML
-        // page runs its own scripts; a page that shows a document's text has nothing to run.
+        // page runs its own scripts; a page that shows a document's text has nothing to run. Each
+        // page a link leads to gets the setting for its kind (``LinkDecider``).
         configuration.defaultNavigationPreferences.allowsContentJavaScript =
             DocumentKind(documentURL: documentURL) != .text
-        page = WebPage(configuration: configuration)
+        page = WebPage(configuration: configuration, navigationDecider: LinkDecider(navigation: navigation))
+        navigation.onPageStart = { [weak outOfReach] page in outOfReach?.files[page] = nil }
+        navigation.openExternally = { [weak self] url in self?.openExternally?(url) }
+        navigation.loadInPlace = { [weak self] url in self?.page.load(URLRequest(url: url)) }
+        watchThePage()
     }
 
     /// Loads the document into ``page`` and returns once the page shows it: its text as written
-    /// when `showingSource` is true and it ``hasSource``, otherwise the document itself.
+    /// when `showingSource` is true and it is Markdown or HTML, otherwise the document itself.
     public func load(showingSource: Bool = false) async throws {
-        outOfReach.files = []
-        isShowingSource = showingSource && hasSource
-        let url = ReaderScheme.pageURL(for: documentURL, showingSource: isShowingSource)
+        let source = showingSource && DocumentKind(documentURL: documentURL) != .text
+        let url = ReaderScheme.pageURL(for: documentURL, showingSource: source)
         for try await event in page.load(URLRequest(url: url)) where event == .finished {
-            return
+            break
+        }
+        update()
+    }
+
+    /// Shows the source of the page shown, or its rendered page, from the top, in place of the page
+    /// shown, so `Go Back` still returns to the page before it. Returns once the page shows it.
+    public func showSource(_ source: Bool) async throws {
+        guard let file = shownFile, hasSource, source != isShowingSource else { return }
+        let target = ReaderScheme.pageURL(for: isPage(file) ? documentURL : file, showingSource: source)
+        // A load would add a page to go back to; the page's own location.replace doesn't.
+        _ = try await page.callJavaScript(
+            "location.replace(url)", arguments: ["url": target.absoluteString], contentWorld: .defaultClient)
+        for _ in 0..<150 {
+            try await Task.sleep(for: .milliseconds(100))
+            update()
+            if !page.isLoading, shown.isSource == source, ReaderScheme.sameResource(shown.page, target) { return }
         }
     }
 
-    /// The files the page tried to load since it last loaded that iOS keeps out of the app's reach.
-    public var filesOutOfReach: [URL] {
-        outOfReach.files.filter { !grants.covers($0) }
+    /// Goes back to the page before the one shown (LINKS-3.1).
+    public func goBack() {
+        guard let item = page.backForwardList.backList.last else { return }
+        page.load(item)
     }
 
-    /// The folder to ask the owner for: the deepest one that holds the document and every file out
+    /// Loads the page shown again, or the page a link led to that failed because its file was out
+    /// of reach, as after the owner grants a folder (LINKS-7.1).
+    public func reload() async throws {
+        if let pending = navigation.pending, !ReaderScheme.sameResource(pending, shown.page),
+            outOfReach.files[ReaderScheme.resourceKey(pending)] != nil
+        {
+            for try await event in page.load(URLRequest(url: pending)) where event == .finished {
+                break
+            }
+        } else {
+            for try await event in page.reload() where event == .finished {
+                break
+            }
+        }
+        update()
+    }
+
+    /// The files the page shown, or a link the owner followed from it, tried to load that iOS keeps
+    /// out of the app's reach.
+    public var filesOutOfReach: [URL] {
+        var pages = [ReaderScheme.resourceKey(shown.page)]
+        if let pending = navigation.pending { pages.append(ReaderScheme.resourceKey(pending)) }
+        let files = pages.flatMap { outOfReach.files[$0] ?? [] }
+        return files.reduce(into: []) { if !$0.contains($1) { $0.append($1) } }.filter { !grants.covers($0) }
+    }
+
+    /// The folder to ask the owner for: the deepest one that holds the file shown and every file out
     /// of reach. Nil while nothing is out of reach.
     public var folderToOffer: URL? {
-        Self.folder(holding: documentURL, and: filesOutOfReach)
+        Self.folder(holding: shown.file, and: filesOutOfReach)
     }
 
     nonisolated static func folder(holding document: URL, and files: [URL]) -> URL? {
@@ -75,15 +142,118 @@ public final class Reader {
         }
         return URL(filePath: NSString.path(withComponents: common), directoryHint: .isDirectory)
     }
+
+    private func isPage(_ file: URL) -> Bool {
+        file.standardizedFileURL == documentURL.standardizedFileURL
+    }
+
+    /// Updates what the reader says about the page shown whenever the page's address changes or a
+    /// load ends. The back list is up to date only once a load ends, so nothing changes mid-load.
+    private func watchThePage() {
+        withObservationTracking {
+            _ = page.url
+            _ = page.isLoading
+        } onChange: { [weak self] in
+            Task { @MainActor in
+                self?.update()
+                self?.watchThePage()
+            }
+        }
+    }
+
+    private func update() {
+        guard !page.isLoading, let url = page.url, url.scheme == ReaderScheme.name,
+            url.host() == ReaderScheme.fileHost
+        else { return }
+        let file = ReaderScheme.file(for: url)
+        let isDocument = isPage(file)
+        let shown = Shown(
+            page: url, file: isDocument ? documentURL : file,
+            isMessage: !isDocument && navigation.messages.contains(file),
+            isSource: url.query() == ReaderScheme.sourceQuery)
+        if shown != self.shown { self.shown = shown }
+        let canGoBack = !page.backForwardList.backList.isEmpty
+        if canGoBack != self.canGoBack { self.canGoBack = canGoBack }
+        if let pending = navigation.pending, ReaderScheme.sameResource(pending, url) { navigation.pending = nil }
+    }
+
+    /// The page shown.
+    private struct Shown: Equatable {
+        /// Its `margin://file/` URL.
+        var page: URL
+        /// The file it shows, or would show if it isn't a message.
+        var file: URL
+        var isMessage = false
+        var isSource = false
+    }
 }
 
-/// The files a page found out of reach, collected on the main actor as the page's requests fail.
+/// What the reader's navigation decider shares with the reader.
+@MainActor
+final class Navigation {
+    let documentURL: URL
+    let messages: MessagePages
+    /// The last page a link led to, while it isn't shown yet, or failed to load.
+    var pending: URL?
+    /// Called when the page starts loading a page other than the one shown, with that page's key.
+    var onPageStart: ((String) -> Void)?
+    var openExternally: ((URL) -> Void)?
+    var loadInPlace: ((URL) -> Void)?
+
+    init(documentURL: URL, messages: MessagePages) {
+        self.documentURL = documentURL
+        self.messages = messages
+    }
+}
+
+/// Decides where each navigation of the page goes: a link to the web or another app's address
+/// leaves Margin through the system (LINKS-1.1); a frame stays in the page (LINKS-2.1); a link to a
+/// file loads in the page, with scripts as its kind of page runs them (LINKS-3.1, LINKS-5.1).
+struct LinkDecider: WebPage.NavigationDeciding {
+    let navigation: Navigation
+
+    func decidePolicy(
+        for action: WebPage.NavigationAction, preferences: inout WebPage.NavigationPreferences
+    ) async -> WKNavigationActionPolicy {
+        guard let url = action.request.url else { return .cancel }
+        // A frame loads what its page's policy lets it load, in the page.
+        if let target = action.target, !target.isMainFrame { return .allow }
+        guard url.scheme == ReaderScheme.name else {
+            if url.scheme == "about" { return .allow }
+            // Only the owner's tap leaves Margin; a page's script, a form, or a redirect doesn't.
+            if action.navigationType == .linkActivated { navigation.openExternally?(url) }
+            return .cancel
+        }
+        guard action.target != nil else {
+            // A link that asks for a new window opens in the page.
+            navigation.loadInPlace?(url)
+            return .cancel
+        }
+        if url.host() == ReaderScheme.fileHost {
+            let file = ReaderScheme.file(for: url)
+            let isDocument = file.standardizedFileURL == navigation.documentURL.standardizedFileURL
+            preferences.allowsContentJavaScript =
+                isDocument ? DocumentKind(documentURL: file) != .text : LinkedFile(file).runsScripts
+            let current = action.source.request.url
+            let isNewPage = current.map { !ReaderScheme.sameResource($0, url) } ?? true
+            if isNewPage, action.navigationType != .backForward {
+                navigation.pending = url
+                navigation.onPageStart?(ReaderScheme.resourceKey(url))
+            }
+        }
+        return .allow
+    }
+}
+
+/// The files pages found out of reach, by the page that tried to load them, collected on the main
+/// actor as the page's requests fail.
 @MainActor
 @Observable
 final class OutOfReachFiles {
-    var files: [URL] = []
+    /// By ``ReaderScheme/resourceKey(_:)`` of the page.
+    var files: [String: [URL]] = [:]
 
-    func add(_ file: URL) {
-        if !files.contains(file) { files.append(file) }
+    func add(_ file: URL, page: String) {
+        if !(files[page] ?? []).contains(file) { files[page, default: []].append(file) }
     }
 }

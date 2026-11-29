@@ -1,12 +1,14 @@
 import Foundation
+import Synchronization
 import UniformTypeIdentifiers
 import WebKit
 
 /// The `margin://` URLs a reader's page loads (ADR-0004).
 ///
 /// - `margin://file/<absolute path>`: the document's page, rendered Markdown, the HTML as written,
-///   or the text as written; with the query `source`, its source; or a file next to it that the
-///   page loads, as it is on disk.
+///   or the text as written; with the query `source`, its source; a file a link leads to, as a
+///   page of its own (LINKS-3.1, LINKS-5.1, LINKS-6.1); or a file next to it that the page loads,
+///   as it is on disk.
 /// - `margin://app/<name>`: a file bundled in `Web/`, such as a stylesheet or the Markdown renderer.
 enum ReaderScheme {
     static let name = "margin"
@@ -33,6 +35,16 @@ enum ReaderScheme {
         URL(filePath: url.path(percentEncoded: false))
     }
 
+    /// A URL without its fragment, which names a page apart from the place on it.
+    static func resourceKey(_ url: URL) -> String {
+        String(url.absoluteString.prefix { $0 != "#" })
+    }
+
+    /// Whether two URLs name the same page, apart from a fragment.
+    static func sameResource(_ first: URL, _ second: URL) -> Bool {
+        resourceKey(first) == resourceKey(second)
+    }
+
     /// The source of every file a page loads from disk, for a page's policy.
     static let fileURL = "\(name)://\(fileHost)/"
 
@@ -46,23 +58,34 @@ enum ReaderScheme {
 struct ReaderSchemeHandler: URLSchemeHandler {
     let documentURL: URL
     let grants: FolderGrants
-    /// Called with each file the page tried to load that iOS keeps out of the app's reach.
-    let outOfReach: @Sendable (URL) -> Void
+    /// The pages served in place of a linked file, which show a message rather than a file.
+    let messages: MessagePages
+    /// Called with each file a page tried to load that iOS keeps out of the app's reach, and the
+    /// ``ReaderScheme/resourceKey(_:)`` of that page.
+    let outOfReach: @Sendable (URL, String) -> Void
 
     func reply(for request: URLRequest) -> AsyncThrowingStream<URLSchemeTaskResult, any Error> {
         let documentURL = documentURL
         let grants = grants
+        let messages = messages
         let outOfReach = outOfReach
         return AsyncThrowingStream { continuation in
             let task = Task.detached {
                 do {
                     guard let url = request.url else { throw URLError(.badURL) }
+                    // A page load, as opposed to a file a page loads, such as an image: a missing
+                    // image stays a broken image, a missing page gets a message.
+                    let asPage = request.mainDocumentURL.map { ReaderScheme.sameResource($0, url) } ?? false
                     let resource: Resource
                     do {
-                        resource = try Self.contents(of: url, documentURL: documentURL, grants: grants)
+                        resource = try Self.contents(of: url, documentURL: documentURL, grants: grants, asPage: asPage)
                     } catch let error where url.host() == ReaderScheme.fileHost && FileReading.isOutOfReach(error) {
-                        outOfReach(ReaderScheme.file(for: url))
+                        outOfReach(
+                            ReaderScheme.file(for: url), ReaderScheme.resourceKey(request.mainDocumentURL ?? url))
                         throw error
+                    }
+                    if asPage, url.host() == ReaderScheme.fileHost {
+                        messages.record(ReaderScheme.file(for: url), isMessage: resource.isMessage)
                     }
                     let response = URLResponse(
                         url: url, mimeType: resource.mimeType, expectedContentLength: resource.data.count,
@@ -84,31 +107,26 @@ struct ReaderSchemeHandler: URLSchemeHandler {
         let mimeType: String
         /// The encoding of a text resource, or nil to let WebKit find it, as a browser does for a file.
         let textEncoding: String?
+        /// Whether this is a message in place of a linked file, rather than the file.
+        var isMessage = false
     }
 
-    static func contents(of url: URL, documentURL: URL, grants: FolderGrants) throws -> Resource {
+    /// What the handler answers for `url`. With `asPage`, a `margin://file/` URL for a file other
+    /// than the document is a link the page follows, answered with a page for that file.
+    static func contents(of url: URL, documentURL: URL, grants: FolderGrants, asPage: Bool = false) throws
+        -> Resource
+    {
         switch url.host() {
         case ReaderScheme.appHost:
             return try bundledFile(url.path(percentEncoded: false))
         case ReaderScheme.fileHost where ReaderScheme.isPage(url, of: documentURL):
             let document = try FileReading.data(of: documentURL, document: documentURL, grants: grants)
-            let title = documentURL.lastPathComponent
-            let kind = DocumentKind(documentURL: documentURL)
-            if url.query() == ReaderScheme.sourceQuery, kind != .text {
-                let page = SourcePage.html(document, kind: kind, title: title)
-                return Resource(data: Data(page.utf8), mimeType: "text/html", textEncoding: "utf-8")
-            }
-            switch kind {
-            case .markdown:
-                let page = MarkdownPage.html(TextDecoding.string(from: document), title: title)
-                return Resource(data: Data(page.utf8), mimeType: "text/html", textEncoding: "utf-8")
-            case .html:
-                let (page, textEncoding) = HTMLPage.page(document)
-                return Resource(data: page, mimeType: "text/html", textEncoding: textEncoding)
-            case .text:
-                let page = TextPage.html(TextDecoding.string(from: document), title: title)
-                return Resource(data: Data(page.utf8), mimeType: "text/html", textEncoding: "utf-8")
-            }
+            return page(
+                for: document, kind: DocumentKind(documentURL: documentURL), title: documentURL.lastPathComponent,
+                showingSource: url.query() == ReaderScheme.sourceQuery)
+        case ReaderScheme.fileHost where asPage:
+            return try linkedPage(
+                ReaderScheme.file(for: url), documentURL: documentURL, grants: grants, query: url.query())
         case ReaderScheme.fileHost:
             // A file the page loads, such as an image, a stylesheet, or data next to the document,
             // read only and served as it is, so WebKit finds a text file's encoding as a browser does.
@@ -118,6 +136,58 @@ struct ReaderSchemeHandler: URLSchemeHandler {
         default:
             throw URLError(.fileDoesNotExist)
         }
+    }
+
+    /// The page that shows `document`'s bytes as a document of `kind`, or its source.
+    private static func page(for document: Data, kind: DocumentKind, title: String, showingSource: Bool) -> Resource {
+        if showingSource, kind != .text {
+            let page = SourcePage.html(document, kind: kind, title: title)
+            return Resource(data: Data(page.utf8), mimeType: "text/html", textEncoding: "utf-8")
+        }
+        switch kind {
+        case .markdown:
+            let page = MarkdownPage.html(TextDecoding.string(from: document), title: title)
+            return Resource(data: Data(page.utf8), mimeType: "text/html", textEncoding: "utf-8")
+        case .html:
+            let (page, textEncoding) = HTMLPage.page(document)
+            return Resource(data: page, mimeType: "text/html", textEncoding: textEncoding)
+        case .text:
+            let page = TextPage.html(TextDecoding.string(from: document), title: title)
+            return Resource(data: Data(page.utf8), mimeType: "text/html", textEncoding: "utf-8")
+        }
+    }
+
+    /// The page for a file a link leads to: a document as the document browser would show it, an
+    /// image or other media as it is, or a message for a file the reader can't show or can't find.
+    /// A file out of reach throws, so the page stays and the reader offers its folder (LINKS-7.1).
+    private static func linkedPage(_ file: URL, documentURL: URL, grants: FolderGrants, query: String?) throws
+        -> Resource
+    {
+        let name = file.lastPathComponent
+        let data: Data
+        do {
+            data = try FileReading.data(of: file, document: documentURL, grants: grants)
+        } catch let error where FileReading.isOutOfReach(error) {
+            throw error
+        } catch let error where FileReading.isMissing(error) {
+            return message(MessagePage.cannotFind(name), title: name)
+        } catch {
+            // A folder, or a file that can't be read for another reason.
+            return message(MessagePage.cannotShow(name), title: name)
+        }
+        switch LinkedFile(file) {
+        case .document(let kind):
+            return page(for: data, kind: kind, title: name, showingSource: query == ReaderScheme.sourceQuery)
+        case .media:
+            return Resource(data: data, mimeType: mimeType(of: file), textEncoding: nil)
+        case .unshowable:
+            return message(MessagePage.cannotShow(name), title: name)
+        }
+    }
+
+    private static func message(_ text: String, title: String) -> Resource {
+        let page = MessagePage.html(text, title: title)
+        return Resource(data: Data(page.utf8), mimeType: "text/html", textEncoding: "utf-8", isMessage: true)
     }
 
     private static func mimeType(of file: URL) -> String {
@@ -138,5 +208,22 @@ struct ReaderSchemeHandler: URLSchemeHandler {
         return Resource(
             data: try Data(contentsOf: file), mimeType: mimeType,
             textEncoding: mimeType.hasPrefix("text/") ? "utf-8" : nil)
+    }
+}
+
+/// The files whose page, the last time a link led to them, was a message in place of the file.
+final class MessagePages: Sendable {
+    private let files = Mutex<Set<URL>>([])
+
+    func record(_ file: URL, isMessage: Bool) {
+        let file = file.standardizedFileURL
+        files.withLock { files in
+            if isMessage { files.insert(file) } else { files.remove(file) }
+        }
+    }
+
+    func contains(_ file: URL) -> Bool {
+        let file = file.standardizedFileURL
+        return files.withLock { $0.contains(file) }
     }
 }

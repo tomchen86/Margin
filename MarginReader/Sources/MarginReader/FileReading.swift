@@ -16,6 +16,18 @@ enum FileReading {
         return try Data(contentsOf: isDocument ? document : file)
     }
 
+    /// Whether `error` means the file does not exist.
+    static func isMissing(_ error: any Error) -> Bool {
+        let error = error as NSError
+        if error.domain == NSCocoaErrorDomain, error.code == CocoaError.fileReadNoSuchFile.rawValue {
+            return true
+        }
+        if error.domain == NSPOSIXErrorDomain, error.code == Int(ENOENT) {
+            return true
+        }
+        return (error.userInfo[NSUnderlyingErrorKey] as? NSError).map(isMissing) ?? false
+    }
+
     /// Whether `error` means iOS keeps the file out of the app's reach, as opposed to the file not
     /// existing or not being readable for another reason.
     static func isOutOfReach(_ error: any Error) -> Bool {

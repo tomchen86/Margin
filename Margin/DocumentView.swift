@@ -5,10 +5,13 @@ import WebKit
 
 /// An open document, shown by the reader, with an offer of folder access when its page tries to
 /// load files iOS keeps out of reach, and a `More` menu in the toolbar that finds in the page, shares
-/// the document's file, and switches a Markdown or HTML document between its rendered page and its
-/// source.
+/// the file shown, and switches a Markdown or HTML page between its rendered page and its source.
+/// Links to the web and other apps go to the system; after a link to a file, the title names the
+/// page shown and `Go Back` returns to the page before.
 struct DocumentView: View {
     let fileURL: URL?
+
+    @Environment(\.openURL) private var openURL
 
     @State private var reader: Reader?
     @State private var isPickingFolder = false
@@ -20,6 +23,7 @@ struct DocumentView: View {
             if let reader {
                 FindKeyCommand(find: { isFinding = true }) {
                     WebView(reader.page)
+                        .webViewBackForwardNavigationGestures(.enabled)
                         .findNavigator(isPresented: $isFinding)
                         .safeAreaInset(edge: .bottom) {
                             if let folder = reader.folderToOffer {
@@ -42,11 +46,27 @@ struct DocumentView: View {
         // The system's title menu offers Rename, and Margin never changes a file.
         .toolbarTitleMenu { EmptyView() }
         .toolbar {
+            if let reader {
+                // The page shown, which a link can change, rather than the document opened.
+                ToolbarItem(placement: .principal) {
+                    Text(reader.shownName).font(.headline).lineLimit(1)
+                }
+                if reader.canGoBack {
+                    // Not a chevron: the system's chevron beside it goes back to the document browser.
+                    ToolbarItem(placement: .topBarLeading) {
+                        Button("Go Back", systemImage: "arrow.uturn.backward") {
+                            isFinding = false
+                            reader.goBack()
+                        }
+                    }
+                }
+            }
             ToolbarItem(placement: .topBarTrailing) {
                 Menu("More", systemImage: "ellipsis") {
                     Button("Find", systemImage: "magnifyingglass") { isFinding = true }
-                    // The file itself, as it is on disk, not the page rendered from it.
-                    if let fileURL { ShareLink(item: fileURL) }
+                    // The file itself, as it is on disk, not the page rendered from it; none for a
+                    // message in place of a file.
+                    if let file = reader.map(\.shownFile) ?? fileURL { ShareLink(item: file) }
                     if let reader, reader.hasSource {
                         if reader.isShowingSource {
                             Button("View Rendered", systemImage: "doc.richtext") { show(source: false, of: reader) }
@@ -62,21 +82,22 @@ struct DocumentView: View {
         .fileImporter(isPresented: $isPickingFolder, allowedContentTypes: [.folder]) { result in
             guard case .success(let folder) = result, let reader else { return }
             try? FolderGrants.shared.grant(folder)
-            Task { try? await reader.load(showingSource: reader.isShowingSource) }
+            Task { try? await reader.reload() }
         }
         .fileDialogDefaultDirectory(offeredFolder)
         .task {
             guard reader == nil, let fileURL else { return }
             let reader = Reader(documentURL: fileURL)
+            reader.openExternally = { openURL($0) }
             self.reader = reader
             try? await reader.load()
         }
     }
 
-    /// Shows the document's source, or its rendered page, from the top. The find bar closes, as
-    /// what it found is on the other page.
+    /// Shows the source of the page shown, or its rendered page, from the top. The find bar closes,
+    /// as what it found is on the other page.
     private func show(source: Bool, of reader: Reader) {
         isFinding = false
-        Task { try? await reader.load(showingSource: source) }
+        Task { try? await reader.showSource(source) }
     }
 }
