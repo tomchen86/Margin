@@ -12,19 +12,38 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  # The Xcode and simulator the project is built and tested with; swift-format comes with Xcode.
+  XCODE_APP: /Applications/Xcode_26.6.app
+  SIMULATOR_DEVICE: iPhone 17 Pro
+  SIMULATOR_RUNTIME: com.apple.CoreSimulator.SimRuntime.iOS-26-5
+  # The UI test suites the first UI job runs. The second runs every other UI test, so a new suite
+  # runs there without an edit here. Move suites between the two to keep their times about equal.
+  UI_TESTS_1: >-
+    MarginAcceptanceUITests/DocumentsUITests
+    MarginAcceptanceUITests/FindUITests
+
 jobs:
-  check:
-    # This name is the required status check in .github/rulesets/main-integrity.json.
-    name: check
+  # What scripts/check.sh runs, split over jobs that run at the same time, each on its own runner:
+  # lint with the unit and hosted tests, and the UI tests in two parts. The `check` job below joins
+  # their results.
+  tests:
+    name: ${{ matrix.name }}
     # A template repository has no project to check yet.
     if: ${{ !github.event.repository.is_template }}
     runs-on: macos-26
     timeout-minutes: 60
-    env:
-      # The Xcode and simulator the project is built and tested with; swift-format comes with Xcode.
-      XCODE_APP: /Applications/Xcode_26.6.app
-      SIMULATOR_DEVICE: iPhone 17 Pro
-      SIMULATOR_RUNTIME: com.apple.CoreSimulator.SimRuntime.iOS-26-5
+    strategy:
+      # Every part runs to the end, so one run reports every failure.
+      fail-fast: false
+      matrix:
+        include:
+          - name: lint, unit and hosted tests
+            part: unit
+          - name: UI tests 1
+            part: ui-1
+          - name: UI tests 2
+            part: ui-2
     steps:
       - uses: actions/checkout@v7
       - name: Select Xcode
@@ -32,24 +51,78 @@ jobs:
           sudo xcode-select --switch "$XCODE_APP"
           xcodebuild -version
       # A simulator of the job's own, as on a shared machine (AGENTS.md, rule 8). It is booted, and
-      # the Files app opened once, before the tests: on a new simulator the system's document browser
-      # takes longer to show the first time than a UI test waits for it.
+      # for the UI tests the Files app opened once, before the tests: on a new simulator the
+      # system's document browser takes longer to show the first time than a UI test waits for it,
+      # and "On My iPhone", where the UI tests put their files, exists only once Files has run.
       - name: Create the simulator
+        env:
+          PART: ${{ matrix.part }}
         run: |
           xcrun simctl list runtimes
           udid=$(xcrun simctl create margin-ci "$SIMULATOR_DEVICE" "$SIMULATOR_RUNTIME")
           echo "MARGIN_DESTINATION=id=$udid" >> "$GITHUB_ENV"
           xcrun simctl bootstatus "$udid" -b
-          xcrun simctl launch "$udid" com.apple.DocumentsApp
-          sleep 30
-          # Files may have quit by itself already.
-          xcrun simctl terminate "$udid" com.apple.DocumentsApp || true
-      - name: Lint, format check, typecheck, tests, requirement trace
-        run: bash scripts/check.sh
+          if [ "$PART" != unit ]; then
+            xcrun simctl launch "$udid" com.apple.DocumentsApp
+            sleep 30
+            # Files may have quit by itself already.
+            xcrun simctl terminate "$udid" com.apple.DocumentsApp || true
+          fi
+      - name: Lint and format check
+        if: ${{ matrix.part == 'unit' }}
+        run: xcrun swift-format lint --strict --recursive .
+      # The tests run even when lint fails, so one run reports both, as in scripts/check.sh.
+      - name: Typecheck and tests
+        if: ${{ !cancelled() }}
+        env:
+          PART: ${{ matrix.part }}
+        run: |
+          case "$PART" in
+            unit) tests=(-skip-testing:MarginAcceptanceUITests) ;;
+            ui-1) tests=() && for suite in $UI_TESTS_1; do tests+=("-only-testing:$suite"); done ;;
+            ui-2) tests=(-only-testing:MarginAcceptanceUITests) && for suite in $UI_TESTS_1; do
+                tests+=("-skip-testing:$suite")
+              done ;;
+          esac
+          bash scripts/test.sh "${tests[@]}"
+      # The JUnit results, for the requirement trace in the `check` job.
+      - name: Keep the JUnit results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: junit-${{ matrix.part }}
+          path: reports/junit/
+          retention-days: 7
       - name: Keep the test results of a failed run
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: reports
+          name: reports-${{ matrix.part }}
           path: reports/
           retention-days: 7
+
+  check:
+    # This name is the required status check in .github/rulesets/main-integrity.json. It passes only
+    # if every test job passed and the requirement trace, over all their results, passes.
+    name: check
+    needs: tests
+    if: ${{ !cancelled() && !github.event.repository.is_template }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      # Each job's results land in a folder of their own under reports/junit/, where
+      # scripts/trace_check.py reads every XML file.
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: junit-*
+          path: reports/junit/
+      - name: Requirement trace
+        run: python3 scripts/trace_check.py
+      - name: Every test job passed
+        if: ${{ !cancelled() }}
+        env:
+          RESULT: ${{ needs.tests.result }}
+        run: |
+          echo "test jobs: $RESULT"
+          test "$RESULT" = success
