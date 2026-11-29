@@ -1,0 +1,25 @@
+/* A message in place of a linked file: the system font at the owner's text size (Dynamic Type),
+   centered in a column as wide as a Markdown document's, in the system's light or dark colors. */
+
+:root {
+    color-scheme: light dark;
+}
+
+html {
+    -webkit-text-size-adjust: 100%;
+}
+
+body {
+    margin: 0;
+    padding: 16px 20px 32px;
+    /* The system's body text style, which follows the owner's text size, in the system font. */
+    font: -apple-system-body;
+    font-family: system-ui, -apple-system, sans-serif;
+    line-height: 1.5;
+}
+
+p.message {
+    max-width: 42em;
+    margin: 0 auto;
+    overflow-wrap: break-word;
+}

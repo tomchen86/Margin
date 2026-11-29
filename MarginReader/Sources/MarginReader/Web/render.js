@@ -25,9 +25,23 @@
     addHeadingAnchors(template.content);
     if (frontMatter !== null) template.content.prepend(preformatted(frontMatter, "front-matter"));
     article.replaceChildren(template.content);
+    scrollToTheLinkedHeading();
   } catch (error) {
     // A library that failed to load leaves the text, not an empty page.
     article.replaceChildren(preformatted(source, "source"));
+  }
+
+  // A link to a heading in this document, such as Other.md#deep, finds the heading only once the
+  // page is rendered, after WebKit looked for it (LINKS-4.1).
+  function scrollToTheLinkedHeading() {
+    if (location.hash.length < 2) return;
+    let id = location.hash.slice(1);
+    try {
+      id = decodeURIComponent(id);
+    } catch (error) {
+      // Not percent-encoded text; the id as written.
+    }
+    document.getElementById(id)?.scrollIntoView();
   }
 
   // Front matter is the lines between a first line of "---" and the next line of "---".
