@@ -5,7 +5,8 @@ import WebKit
 
 /// An open document, shown by the reader, with an offer of folder access when its page tries to
 /// load files iOS keeps out of reach, and a `More` menu in the toolbar that finds in the page, shares
-/// the file shown, and switches a Markdown or HTML page between its rendered page and its source.
+/// the file shown, and switches a Markdown or HTML page between its rendered page and its source,
+/// and, for a Markdown page with headings, `Contents`, which lists them and goes to the one tapped.
 /// Links to the web and other apps go to the system; after a link to a file, the title names the
 /// page shown and `Go Back` returns to the page before.
 struct DocumentView: View {
@@ -17,6 +18,7 @@ struct DocumentView: View {
     @State private var isPickingFolder = false
     @State private var offeredFolder: URL?
     @State private var isFinding = false
+    @State private var isShowingContents = false
 
     var body: some View {
         Group {
@@ -67,6 +69,22 @@ struct DocumentView: View {
                     }
                 }
             }
+            if let reader, !reader.headings.isEmpty {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Contents", systemImage: "list.bullet") { isShowingContents = true }
+                        // A popover from the button in a regular-width window, a sheet in a compact
+                        // one (READING-12.1).
+                        .popover(isPresented: $isShowingContents) {
+                            TableOfContents(headings: reader.headings) { heading in
+                                isShowingContents = false
+                                Task { await reader.go(to: heading) }
+                            }
+                            .frame(minWidth: 320, idealWidth: 360, minHeight: 320, idealHeight: 520)
+                            .presentationCompactAdaptation(.sheet)
+                            .presentationDetents([.medium, .large])
+                        }
+                }
+            }
             ToolbarItem(placement: .topBarTrailing) {
                 Menu("More", systemImage: "ellipsis") {
                     Button("Find", systemImage: "magnifyingglass") { isFinding = true }
@@ -105,5 +123,35 @@ struct DocumentView: View {
     private func show(source: Bool, of reader: Reader) {
         isFinding = false
         Task { try? await reader.showSource(source) }
+    }
+}
+
+/// The headings of the page shown, each a button that goes to it, indented a step for each level it
+/// is deeper than the shallowest the page uses (READING-9.1).
+private struct TableOfContents: View {
+    let headings: [Reader.Heading]
+    let go: (Reader.Heading) -> Void
+
+    /// How far in each level deeper starts.
+    private static let step: CGFloat = 20
+
+    var body: some View {
+        let shallowest = headings.map(\.level).min() ?? 1
+        NavigationStack {
+            List(headings) { heading in
+                Button {
+                    go(heading)
+                } label: {
+                    Text(heading.text)
+                        .foregroundStyle(.primary)
+                        .padding(.leading, CGFloat(heading.level - shallowest) * Self.step)
+                }
+                // Opaque, so the page behind a sheet or popover's glass never shows through a row.
+                .listRowBackground(Color(.systemBackground))
+            }
+            .listStyle(.plain)
+            .navigationTitle("Contents")
+            .navigationBarTitleDisplayMode(.inline)
+        }
     }
 }
