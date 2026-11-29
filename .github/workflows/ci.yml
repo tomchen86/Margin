@@ -103,10 +103,11 @@ jobs:
 
   check:
     # This name is the required status check in .github/rulesets/main-integrity.json. It passes only
-    # if every test job passed and the requirement trace, over all their results, passes.
+    # if every test job passed and the requirement trace, over all their results, passes. It runs
+    # even when the run is cancelled: a skipped required check would count as passing.
     name: check
     needs: tests
-    if: ${{ !cancelled() && !github.event.repository.is_template }}
+    if: ${{ always() && !github.event.repository.is_template }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -120,7 +121,7 @@ jobs:
       - name: Requirement trace
         run: python3 scripts/trace_check.py
       - name: Every test job passed
-        if: ${{ !cancelled() }}
+        if: ${{ always() }}
         env:
           RESULT: ${{ needs.tests.result }}
         run: |
