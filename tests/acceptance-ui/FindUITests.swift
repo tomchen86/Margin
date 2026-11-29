@@ -20,16 +20,12 @@ final class FindUITests: XCTestCase {
 
     func test_READING_5_1_findsWithCommandF() throws {
         let browser = try openNotes()
-        // Right after a document opens, the system's keyboard focus is still with the document
-        // browser, which runs in a process of its own, so no key reaches Margin. Escape, then a tap
-        // on the page, gives the reader keyboard focus.
+        // ⌘F must also work once the page has focus, where #33 once lost it, so a tap puts it there.
+        // A ⌘F pressed by the test can be lost; why, and why Escape comes first, is in
+        // openFindBarWithCommandF.
         browser.app.typeKey(XCUIKeyboardKey.escape.rawValue, modifierFlags: [])
         browser.app.webViews.firstMatch.tap()
-        // The system hands keyboard focus back to Margin a moment after the tap, and keys pressed
-        // before then are lost. Nothing in Margin's interface shows when that happens, so the test
-        // waits.
-        Thread.sleep(forTimeInterval: 2)
-        browser.app.typeKey("f", modifierFlags: .command)
+        _ = browser.openFindBarWithCommandF()
         try assertFinds("Mango", count: "1 of 1", in: browser)
     }
 
