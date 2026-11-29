@@ -13,8 +13,8 @@ public final class Reader {
     /// The page that shows the document, or the file a link led to.
     public let page: WebPage
 
-    /// Called with each web address, or other app's address, the owner taps a link to, to hand it
-    /// to the system (LINKS-1.1). The reader stays on its page.
+    /// Called with each web address, or other app's address, of a link the owner taps or a page's
+    /// script clicks, to hand it to the system (LINKS-1.1). The reader stays on its page.
     public var openExternally: ((URL) -> Void)?
 
     /// The page shown, as of the last navigation that finished.
@@ -220,7 +220,10 @@ struct LinkDecider: WebPage.NavigationDeciding {
         if let target = action.target, !target.isMainFrame { return .allow }
         guard url.scheme == ReaderScheme.name else {
             if url.scheme == "about" { return .allow }
-            // Only the owner's tap leaves Margin; a page's script, a form, or a redirect doesn't.
+            // A link that is activated leaves Margin: the owner's tap, or a script's click() on a link,
+            // which WebKit reports the same way, so an HTML document's script can hand a web or app
+            // address to the system with no tap. A redirect, a script setting the location, and a
+            // form don't.
             if action.navigationType == .linkActivated { navigation.openExternally?(url) }
             return .cancel
         }
