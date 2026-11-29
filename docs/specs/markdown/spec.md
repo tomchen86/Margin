@@ -173,14 +173,19 @@ WHEN a Markdown document shows an image wider than the column, the reader SHALL 
 - **WHEN** the document shows a 2000 × 100 image on a page 402 points wide
 - **THEN** the image is as wide as the column and a twentieth as tall
 
-### Requirement: MARKDOWN-14.1 The document's own styles
+### Requirement: MARKDOWN-14.2 The document's own styles
 
-WHEN a Markdown document contains a `<style>` element or a `style` attribute, the reader SHALL apply it, and SHALL not load a stylesheet from the web.
+WHEN a Markdown document contains a `<style>` element or a `style` attribute, the reader SHALL apply it, and SHALL load no stylesheet, neither from the web nor from a file next to the document.
 
 #### Scenario: a style element, an attribute, and a web stylesheet
 
 - **WHEN** the document holds `<style>.note { color: green } table { font-size: 12px }</style>`, a paragraph of class `note`, a table, `<span style="color: red">`, and `<link rel="stylesheet" href="https://…">`
 - **THEN** the note is green, the table's text is 12 points, the span is red, and the web stylesheet does not load
+
+#### Scenario: a stylesheet next to the document
+
+- **WHEN** the document holds `<link rel="stylesheet" href="style.css">`, and `style.css` next to it colors a paragraph blue
+- **THEN** the paragraph is not blue: the stylesheet does not load
 
 ### Requirement: MARKDOWN-15.1 The reader stays on the document
 
@@ -190,4 +195,97 @@ IF a Markdown document contains a `<meta>` or `<base>` element, THEN the reader 
 
 - **WHEN** the document holds `<meta http-equiv="refresh" content="0; url=?moved">`, `<base href="https://margin.invalid/">`, and `![photo](images/photo.png)`
 - **THEN** the reader stays on the document, and the image resolves to `images/photo.png` next to the document
+
+### Requirement: MARKDOWN-16.1 Heading anchors
+
+The reader SHALL give every heading in a Markdown document an id made from its text by GitHub's rule: lowercase, with punctuation and symbols dropped except `-` and `_`, each space turned into `-`, and a repeated id followed by `-1`, `-2`, and so on in order; a heading whose own HTML gives it an id keeps that id.
+
+#### Scenario: punctuation and spaces
+
+- **WHEN** headings read `Hello World`, `Foo & Bar`, `What's new?`, `C++ and C#`, `snake_case and kebab-case`, and `1. Introduction`
+- **THEN** their ids are `hello-world`, `foo--bar`, `whats-new`, `c-and-c`, `snake_case-and-kebab-case`, and `1-introduction`
+
+#### Scenario: other scripts
+
+- **WHEN** headings read `Ünïcödé Café`, `中文標題`, and `標題：說明`
+- **THEN** their ids are `ünïcödé-café`, `中文標題`, and `標題說明`
+
+#### Scenario: formatting in a heading
+
+- **WHEN** headings read ``Use `code` here`` and `Hello *world*`
+- **THEN** their ids are `use-code-here` and `hello-world-1`, the second repeating an earlier `hello-world`
+
+#### Scenario: repeats, setext headings, and quotes
+
+- **WHEN** three headings read `Notes`, a setext heading reads `Setext Heading`, and a heading inside a block quote reads `Quoted`
+- **THEN** their ids are `notes`, `notes-1`, `notes-2`, `setext-heading`, and `quoted`
+
+#### Scenario: HTML headings
+
+- **WHEN** the document holds `<h2 id="custom">Custom heading</h2>` and `<h3>Raw heading</h3>`
+- **THEN** the first keeps its id `custom`, and the second gets `raw-heading`
+
+### Requirement: MARKDOWN-17.1 Math
+
+WHEN a Markdown document contains a formula between `$` and `$`, or between `$$` and `$$`, the reader SHALL typeset it with KaTeX and the app's own math fonts: inline for `$…$`, and as a display formula on its own line for `$$…$$`, inside a sentence too, with Markdown leaving the formula's characters as typed.
+
+#### Scenario: inline and display
+
+- **WHEN** a paragraph holds `$a*b*c$` and `$\{x\}$`, and a block holds `$$\sum_{i=1}^n i$$`
+- **THEN** both inline formulas and the display formula are typeset, the `*` and `\{` reach the formulas as typed, and nothing is in emphasis
+
+#### Scenario: display math inside a sentence
+
+- **WHEN** a sentence reads `The area is $$\pi r^2$$ for a circle.`
+- **THEN** the formula is typeset as display math on a line of its own
+
+### Requirement: MARKDOWN-18.1 Invalid formulas
+
+IF a formula is invalid, THEN the reader SHALL show that formula's source in red, where the formula stands, and typeset the rest of the page.
+
+#### Scenario: an unclosed brace
+
+- **WHEN** a paragraph holds `$\frac{a$`, then `$x^2$`, then `after`
+- **THEN** `\frac{a` shows in red, `$x^2$` is typeset, and `after` follows
+
+### Requirement: MARKDOWN-19.1 Dollars as text
+
+WHEN an opening `$` is followed by a space, a closing `$` follows a space or comes before a digit, a `$` is escaped as `\$`, or the dollars are in code, the reader SHALL show the dollar signs as text, not a formula, and SHALL treat `\(…\)` and `\[…\]` as Markdown text.
+
+#### Scenario: prices and escapes
+
+- **WHEN** a document holds `$5 and $10`, `$ x$`, `$x $`, `\$x\$`, `` `$y$` ``, `\(z\)`, and `$x^2$`
+- **THEN** it shows `$5 and $10`, `$ x$`, `$x $`, `$x$`, `$y$` in code, and `(z)` as text, and typesets only `$x^2$`
+
+### Requirement: MARKDOWN-20.1 Wide formulas
+
+WHEN a display formula is wider than the column, the reader SHALL let it scroll sideways inside itself while the page does not.
+
+#### Scenario: a long sum
+
+- **WHEN** a display formula adds sixty terms
+- **THEN** the formula scrolls sideways, and the page does not
+
+### Requirement: MARKDOWN-21.1 Highlighted code
+
+WHEN a fenced code block names a language of highlight.js's common build, by its name or an alias, the reader SHALL color the code's syntax, leave its text as typed, and use colors that suit light and dark mode, each readable on the block's background.
+
+#### Scenario: languages and aliases
+
+- **WHEN** blocks are fenced as `swift`, `py`, `js`, `sh`, `json`, `yml`, `sql`, and `diff`
+- **THEN** each block's keywords or values stand out from its plain text, and each block's text is exactly as typed
+
+#### Scenario: light and dark
+
+- **WHEN** a `swift` block is shown in light mode, then in dark mode
+- **THEN** its keyword `func` takes a different color in each mode, and in each it contrasts with the block's background at least 3 to 1
+
+### Requirement: MARKDOWN-22.1 No guessing
+
+WHEN a code block names no language, or one highlight.js's common build does not know, the reader SHALL show it monospaced in one color, without guessing a language.
+
+#### Scenario: unnamed and unknown
+
+- **WHEN** beside a colored `swift` block, a fenced block names no language, another is fenced as `fortran`, and an indented block holds the same code
+- **THEN** each of those three shows its text as typed, monospaced, all in one color
 

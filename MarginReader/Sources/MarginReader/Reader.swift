@@ -13,6 +13,11 @@ public final class Reader {
     /// The page that shows the document.
     public let page: WebPage
 
+    /// Whether the document is Markdown or HTML, which has a source to show apart from its page.
+    public var hasSource: Bool { DocumentKind(documentURL: documentURL) != .text }
+    /// Whether ``page`` shows the document's source, as the last ``load(showingSource:)`` asked.
+    public private(set) var isShowingSource = false
+
     private let grants: FolderGrants
     private let outOfReach: OutOfReachFiles
 
@@ -31,18 +36,20 @@ public final class Reader {
                 documentURL: documentURL, grants: grants,
                 outOfReach: { file in Task { @MainActor in outOfReach.add(file) } })
         }
-        // A Markdown page runs the app's renderer, and its policy lets nothing else run; a page
-        // that shows a document's text has nothing to run.
+        // A Markdown page runs the app's renderer, and its policy lets nothing else run; an HTML
+        // page runs its own scripts; a page that shows a document's text has nothing to run.
         configuration.defaultNavigationPreferences.allowsContentJavaScript =
-            DocumentKind(documentURL: documentURL) == .markdown
+            DocumentKind(documentURL: documentURL) != .text
         page = WebPage(configuration: configuration)
     }
 
-    /// Loads the document into ``page`` and returns once the page shows it.
-    public func load() async throws {
+    /// Loads the document into ``page`` and returns once the page shows it: its text as written
+    /// when `showingSource` is true and it ``hasSource``, otherwise the document itself.
+    public func load(showingSource: Bool = false) async throws {
         outOfReach.files = []
-        for try await event in page.load(URLRequest(url: ReaderScheme.pageURL(for: documentURL)))
-        where event == .finished {
+        isShowingSource = showingSource && hasSource
+        let url = ReaderScheme.pageURL(for: documentURL, showingSource: isShowingSource)
+        for try await event in page.load(URLRequest(url: url)) where event == .finished {
             return
         }
     }
