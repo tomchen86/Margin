@@ -29,9 +29,18 @@ final class LinksUITests: XCTestCase {
         let browser = try openNotes([
             "Notes.md": "# Notes\n\nLychee orchard\n\n<iframe src=\"https://margin.invalid/embed\"></iframe>\n"
         ])
-        let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
-        XCTAssertFalse(safari.wait(for: .runningForeground, timeout: 5), "the browser does not open")
-        XCTAssertEqual(browser.app.state, .runningForeground, "Margin stays")
+        assertTheBrowserStaysClosed(in: browser)
+    }
+
+    func test_LINKS_2_1_keepsAnHTMLDocumentsWebFramesInThePage() throws {
+        let browser = try DocumentBrowser.files([
+            "Page.html": "<!doctype html><title>Page</title><p>Kumquat orchard</p>\n"
+                + #"<iframe src="https://margin.invalid/embed"></iframe>"# + "\n"
+                + #"<iframe src="http://margin.invalid/embed"></iframe>"# + "\n"
+        ])
+        browser.launchOpening("Page.html")
+        XCTAssertTrue(browser.readerShows("Kumquat orchard"), "the reader shows Page.html")
+        assertTheBrowserStaysClosed(in: browser)
     }
 
     // MARK: Documents
@@ -54,10 +63,12 @@ final class LinksUITests: XCTestCase {
     func test_LINKS_3_1_opensALinkedHTMLFileAndGoesBack() throws {
         let browser = try openNotes([
             "Notes.md": "# Notes\n\nLychee orchard: [the page](Page.html)\n",
-            "Page.html": "<!doctype html><title>Page</title><p>Kumquat orchard</p>\n",
+            "Page.html": "<!doctype html><title>Page</title><p>Kumquat orchard</p>\n"
+                + #"<script>document.body.append("Pom" + "elo")</script>"# + "\n",
         ])
         tapLink("the page", in: browser)
         XCTAssertTrue(browser.readerShows("Kumquat orchard"), "the reader shows Page.html")
+        XCTAssertTrue(browser.readerShows("Pomelo"), "as an HTML document, whose script runs")
         assertTitle("Page", in: browser)
         XCTAssertTrue(goBack(in: browser).waitForExistence(timeout: 10), "Go Back appears")
         goBack(in: browser).tap()
@@ -70,7 +81,7 @@ final class LinksUITests: XCTestCase {
         let filler = (1...60).map { "Paragraph \($0) of filler." }.joined(separator: "\n\n")
         let browser = try openNotes([
             "Notes.md":
-                "# Notes\n\nLychee orchard: [Jump to later](#later)\n\n\(filler)\n\n<h2 id=\"later\">Later</h2>\n\n\(filler)\n"
+                "# Notes\n\nLychee orchard: [Jump to later](#later)\n\n\(filler)\n\n## Later\n\n\(filler)\n"
         ])
         tapLink("Jump to later", in: browser)
         try assertBelowTheToolbar("Later", in: browser)
@@ -80,7 +91,7 @@ final class LinksUITests: XCTestCase {
         let filler = (1...60).map { "Paragraph \($0) of filler." }.joined(separator: "\n\n")
         let browser = try openNotes([
             "Notes.md": "# Notes\n\nLychee orchard: [deep down](Other.md#deep)\n",
-            "Other.md": "# Other\n\n\(filler)\n\n<h2 id=\"deep\">Deep</h2>\n\n\(filler)\n",
+            "Other.md": "# Other\n\n\(filler)\n\n## Deep\n\n\(filler)\n",
         ])
         tapLink("deep down", in: browser)
         try assertBelowTheToolbar("Deep", in: browser)
@@ -90,7 +101,7 @@ final class LinksUITests: XCTestCase {
     // MARK: Other files
 
     func test_LINKS_5_1_showsTextImagesAndOtherFiles() throws {
-        let browser = try DocumentBrowser.launch(with: [
+        let browser = try DocumentBrowser.files([
             "Notes.md": Data(
                 "# Notes\n\nLychee orchard: [the text](notes.txt), [the photo](photo.png), [the archive](archive.zip)\n"
                     .utf8),
@@ -98,7 +109,7 @@ final class LinksUITests: XCTestCase {
             "photo.png": DocumentBrowser.photo(),
             "archive.zip": Data([0x50, 0x4B, 0x05, 0x06] + [UInt8](repeating: 0, count: 18)),
         ])
-        browser.open("Notes")
+        browser.launchOpening("Notes.md")
         XCTAssertTrue(browser.readerShows("Lychee orchard"))
         tapLink("the text", in: browser)
         XCTAssertTrue(browser.readerShows("Plain papaya notes"), "a text file shows as its text")
@@ -126,15 +137,13 @@ final class LinksUITests: XCTestCase {
     // MARK: Out of reach
 
     func test_LINKS_7_1_offersAccessThenOpensALinkOutOfReach() throws {
-        let browser = try DocumentBrowser.launch(
-            with: [
+        let browser = try DocumentBrowser.files(
+            [
                 "Trips/Notes/Trip.md": Data("# Trip\n\nLychee orchard: [day one](<../Days/Day 1.md>)\n".utf8),
                 "Trips/Days/Day 1.md": Data("# Day 1\n\nMango orchard\n".utf8),
             ],
             arguments: DocumentBrowser.deviceSandbox)
-        browser.open("Trips")
-        browser.open("Notes")
-        browser.open("Trip")
+        browser.launchOpening("Trips/Notes/Trip.md")
         XCTAssertTrue(browser.readerShows("Lychee orchard"))
         tapLink("day one", in: browser)
         let offer = browser.accessOffer(naming: "Trips")
@@ -154,14 +163,22 @@ final class LinksUITests: XCTestCase {
         choose("Share", in: browser)
         let sheet = browser.app.otherElements["ActivityListView"].firstMatch
         XCTAssertTrue(sheet.waitForExistence(timeout: 30), "the share sheet opens")
+        // The sheet can show a placeholder first and its item's name and size only later, after more
+        // than 20 s the first time after a fresh install, so the test waits for the captions, as
+        // ShareUITests does.
         let title = sheet.descendants(matching: .any)["LP.CaptionBar.TopCaption"].firstMatch
         let detail = sheet.descendants(matching: .any)["LP.CaptionBar.BottomCaption"].firstMatch
-        XCTAssertTrue(title.waitForExistence(timeout: 10), "the share sheet names its item")
-        XCTAssertTrue(detail.waitForExistence(timeout: 10), "the share sheet describes its item")
-        XCTAssertEqual(title.label, "Other", "Share offers the page shown")
-        XCTAssertNotNil(
-            detail.label.range(of: "\\b\(Data(other.utf8).count) byte", options: .regularExpression),
-            "with Other.md's size: \(detail.label)")
+        let size = Data(other.utf8).count
+        let named = NSPredicate { _, _ in title.exists && title.label == "Other" }
+        XCTAssertEqual(
+            XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: named, object: nil)], timeout: 60), .completed,
+            "Share offers the page shown, Other, not \(Self.text(of: title))")
+        let sized = NSPredicate { _, _ in
+            detail.exists && detail.label.range(of: "\\b\(size) byte", options: .regularExpression) != nil
+        }
+        XCTAssertEqual(
+            XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: sized, object: nil)], timeout: 60), .completed,
+            "with Other.md's size, \(size) bytes, not \(Self.text(of: detail))")
     }
 
     func test_LINKS_8_1_showsTheSourceOfThePageShown() throws {
@@ -187,8 +204,8 @@ final class LinksUITests: XCTestCase {
     private func openNotes(_ files: [String: String], file: StaticString = #filePath, line: UInt = #line) throws
         -> DocumentBrowser
     {
-        let browser = try DocumentBrowser.launch(with: files, file: file, line: line)
-        browser.open("Notes", file: file, line: line)
+        let browser = try DocumentBrowser.files(files)
+        browser.launchOpening("Notes.md")
         XCTAssertTrue(browser.readerShows("Lychee orchard"), "the reader shows Notes.md", file: file, line: line)
         return browser
     }
@@ -199,6 +216,20 @@ final class LinksUITests: XCTestCase {
         let link = browser.app.webViews.links[text].firstMatch
         XCTAssertTrue(link.waitForExistence(timeout: 30), "the page has the link \(text)", file: file, line: line)
         link.tap()
+    }
+
+    private func assertTheBrowserStaysClosed(
+        in browser: DocumentBrowser, file: StaticString = #filePath, line: UInt = #line
+    ) {
+        let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
+        XCTAssertFalse(
+            safari.wait(for: .runningForeground, timeout: 5), "the browser does not open", file: file, line: line)
+        XCTAssertEqual(browser.app.state, .runningForeground, "Margin stays", file: file, line: line)
+    }
+
+    /// What a caption of the share sheet says, for a failure message.
+    private static func text(of caption: XCUIElement) -> String {
+        caption.exists ? "“\(caption.label)”" : "no caption"
     }
 
     private func goBack(in browser: DocumentBrowser) -> XCUIElement {

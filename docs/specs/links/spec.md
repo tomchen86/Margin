@@ -22,16 +22,21 @@ WHEN the owner taps a link to a web address, or to an address another app handle
 
 ### Requirement: LINKS-2.1 Web frames stay in the page
 
-WHEN a page loads a frame from an `https:` address, the reader SHALL load it in the page and SHALL not hand it to the browser.
+WHEN a page loads a frame from the web that its kind of document lets load, an `https:` frame in a Markdown document (MARKDOWN-9.1) or an `https:` or `http:` frame in an HTML document (HTML-1.1), the reader SHALL load it in the page and SHALL not hand it to the browser.
 
 #### Scenario: an embedded page
 
 - **WHEN** the owner opens a Markdown document holding `<iframe src="https://margin.invalid/embed">`
 - **THEN** the browser does not open
 
+#### Scenario: an HTML document's frames
+
+- **WHEN** the owner opens an HTML document holding frames from `https://margin.invalid/embed` and `http://margin.invalid/embed`
+- **THEN** the browser does not open
+
 ### Requirement: LINKS-3.1 Links to documents
 
-WHEN the owner taps a link to a Markdown or HTML file, the reader SHALL show that file in place of the page and name it in the title, and the app SHALL offer a `Go Back` button in the toolbar that returns to the page before, shown only while there is a page to go back to.
+WHEN the owner taps a link to a file DOCUMENTS-1.1 opens as Markdown or HTML, the reader SHALL show that file in place of the page, as it shows that kind of document, and name it in the title, and the app SHALL offer a `Go Back` button in the toolbar that returns to the page before, shown only while there is a page to go back to.
 
 #### Scenario: a Markdown file and back
 
@@ -40,26 +45,26 @@ WHEN the owner taps a link to a Markdown or HTML file, the reader SHALL show tha
 
 #### Scenario: an HTML file
 
-- **WHEN** the owner taps a link to `Page.html`, then taps `Go Back`
-- **THEN** the reader shows `Page.html` with the title `Page`, then the page before
+- **WHEN** the owner taps a link to `Page.html`, whose script adds `Pomelo` to the page, then taps `Go Back`
+- **THEN** the reader shows `Page.html` with the title `Page` and with `Pomelo`, since its script runs as HTML-1.1 says, then the page before
 
 ### Requirement: LINKS-4.1 Links to headings
 
-WHEN the owner taps a link to a heading, on the same page (`#later`) or in another document (`Other.md#deep`), the reader SHALL scroll so that the heading is at the top of the page, below the toolbar.
+WHEN the owner taps a link to a heading's id, on the same page (`#later`) or in another document (`Other.md#deep`), the reader SHALL scroll so that the heading is at the top of the page, below the toolbar.
 
 #### Scenario: on the same page
 
-- **WHEN** the owner taps `[Later](#later)` near the top of a long document whose heading `Later` has the id `later`
+- **WHEN** the owner taps `[Later](#later)` near the top of a long Markdown document whose heading `## Later` has the id `later` (MARKDOWN-16.1)
 - **THEN** `Later` sits just below the toolbar
 
 #### Scenario: in another document
 
-- **WHEN** the owner taps `[Deep](Other.md#deep)`, and `Other.md` has the heading `Deep` far down
+- **WHEN** the owner taps `[Deep](Other.md#deep)`, and `Other.md` has the heading `## Deep` far down
 - **THEN** the reader shows `Other.md` with `Deep` just below the toolbar
 
 ### Requirement: LINKS-5.1 Links to other files
 
-WHEN the owner taps a link to a file that is neither Markdown nor HTML, the reader SHALL show a text file as its text, an image, PDF, audio, or video file as WebKit shows it, and any other file as a page reading `Margin can’t show “<name>”.`, each with `Go Back`.
+WHEN the owner taps a link to a file that is neither Markdown nor HTML, the reader SHALL show a text file as its text, as DOCUMENTS-6.3 and DOCUMENTS-7.3 show it and decoded as DOCUMENTS-8.1–11.1 describe, an image, PDF, audio, or video file as WebKit shows it, and any other file as a page reading `Margin can’t show “<name>”.`, each with `Go Back`.
 
 #### Scenario: a text file, an image, and an archive
 
@@ -77,7 +82,7 @@ IF a linked file does not exist, THEN the reader SHALL show a page reading `Marg
 
 ### Requirement: LINKS-7.1 Files out of reach
 
-WHEN the owner taps a link to a file that iOS keeps out of the app's reach, the app SHALL offer access to a folder as LOCALFILES-2.1 describes, and once the owner grants it, the reader SHALL show the file.
+WHEN the owner taps a link to a file that iOS keeps out of the app's reach, the app SHALL offer access to a folder as LOCALFILES-2.1 describes, and once the owner grants it (LOCALFILES-3.1), the reader SHALL show the file.
 
 #### Scenario: a document in a sibling folder
 
@@ -86,7 +91,7 @@ WHEN the owner taps a link to a file that iOS keeps out of the app's reach, the 
 
 ### Requirement: LINKS-8.1 Commands act on the page shown
 
-WHILE the reader shows a page the owner reached by a link, Share and View Source in the `More` menu SHALL act on that page's file.
+WHILE the reader shows a page the owner reached by a link, Share (READING-7.1) and View Source (READING-6.1) in the `More` menu SHALL act on that page's file, as they act on a document opened from the document browser.
 
 #### Scenario: after following a link
 
