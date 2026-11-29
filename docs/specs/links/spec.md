@@ -1,0 +1,131 @@
+# Links
+
+## Purpose
+
+What tapping a link in a document does: links to the web and to other apps leave Margin through the system, links to documents and files next to them stay in the reader with a way back, and links to headings scroll to them. The page shown is the one the commands in the `More` menu act on.
+
+## Requirements
+
+### Requirement: LINKS-1.1 Links that leave Margin
+
+WHEN the owner taps a link to a web address, or to an address another app handles such as `sms:`, the app SHALL hand it to the system, which opens the default browser or that app, and the reader SHALL stay on the page.
+
+#### Scenario: a web link
+
+- **WHEN** the owner taps a link to `https://margin.invalid/page`
+- **THEN** the default browser opens, and back in Margin the reader still shows the document
+
+#### Scenario: another app's address
+
+- **WHEN** the owner taps a link to `sms:5551234`
+- **THEN** Messages opens
+
+### Requirement: LINKS-2.1 Web frames stay in the page
+
+WHEN a page loads a frame from the web that its kind of document lets load, an `https:` frame in a Markdown document (MARKDOWN-9.1) or an `https:` or `http:` frame in an HTML document (HTML-1.1), the reader SHALL load it in the page and SHALL not hand it to the browser.
+
+#### Scenario: an embedded page
+
+- **WHEN** the owner opens a Markdown document holding `<iframe src="https://margin.invalid/embed">`
+- **THEN** the browser does not open
+
+#### Scenario: an HTML document's frames
+
+- **WHEN** the owner opens an HTML document holding frames from `https://margin.invalid/embed` and `http://margin.invalid/embed`
+- **THEN** the browser does not open
+
+### Requirement: LINKS-3.1 Links to documents
+
+WHEN the owner taps a link to a file DOCUMENTS-1.1 opens as Markdown or HTML, the reader SHALL show that file in place of the page, as it shows that kind of document, and name it in the title, and the app SHALL offer a `Go Back` button in the toolbar that returns to the page before, shown only while there is a page to go back to.
+
+#### Scenario: a Markdown file and back
+
+- **WHEN** the owner opens `Notes.md`, which shows no `Go Back`, taps a link to `Other.md`, then taps `Go Back`
+- **THEN** the reader shows `Other.md` with the title `Other`, then `Notes.md` again, with no `Go Back`
+
+#### Scenario: an HTML file
+
+- **WHEN** the owner taps a link to `Page.html`, whose own `<title>` is `Kumquats` and whose script adds `Pomelo` to the page, then taps `Go Back`
+- **THEN** the reader shows `Page.html` with the title `Page`, not `Kumquats`, and with `Pomelo`, since its script runs as HTML-1.1 says, then the page before, with no `Go Back`
+
+### Requirement: LINKS-4.1 Links to headings
+
+WHEN the owner taps a link to a heading's id, on the same page (`#later`) or in another document (`Other.md#deep`), the reader SHALL scroll so that the heading is at the top of the page, below the toolbar.
+
+#### Scenario: on the same page
+
+- **WHEN** the owner taps `[Later](#later)` near the top of a long Markdown document whose heading `## Later` has the id `later` (MARKDOWN-16.1)
+- **THEN** `Later` sits just below the toolbar
+
+#### Scenario: in another document
+
+- **WHEN** the owner taps `[Deep](Other.md#deep)`, and `Other.md` has the heading `## Deep` far down
+- **THEN** the reader shows `Other.md` with `Deep` just below the toolbar
+
+### Requirement: LINKS-5.1 Links to other files
+
+WHEN the owner taps a link to a file that is neither Markdown nor HTML, the reader SHALL show a file DOCUMENTS-1.1 shows as text (plain text, JSON, YAML, or XML, and the formats built on them), other than an SVG file, as its text, as DOCUMENTS-6.3 and DOCUMENTS-7.3 show it and decoded as DOCUMENTS-8.1–11.1 describe; an image, PDF, audio, or video file as WebKit shows it, an SVG file included, which is shown as an image although DOCUMENTS-1.1 opens it from the document browser as XML text; and any other file as a page reading `Margin can’t show “<name>”.`; each with `Go Back`.
+
+#### Scenario: text files, an image, and an archive
+
+- **WHEN** the owner taps links to `notes.txt`, `data.json`, `photo.png`, and `archive.zip`
+- **THEN** the reader shows the text, then the JSON as its text, then the image, then `Margin can’t show “archive.zip”.`
+
+#### Scenario: an SVG file
+
+- **WHEN** the owner taps a link to `diagram.svg`, a drawing
+- **THEN** the reader shows the drawing as an image, not its XML
+
+### Requirement: LINKS-6.1 Missing files
+
+IF the owner taps a link to a file that does not exist, THEN the reader SHALL show a page reading `Margin can’t find “<name>”.`, with `Go Back`.
+
+#### Scenario: a link to nothing
+
+- **WHEN** the owner taps a link to `missing.md`, which does not exist
+- **THEN** the reader shows `Margin can’t find “missing.md”.`, and `Go Back` returns to the document
+
+### Requirement: LINKS-7.1 Files out of reach
+
+WHEN the owner taps a link to a file that iOS keeps out of the app's reach, the app SHALL offer access to a folder as LOCALFILES-2.1 describes, and once the owner grants it (LOCALFILES-3.1), the reader SHALL show the file.
+
+#### Scenario: a document in a sibling folder
+
+- **WHEN** `Trips/Notes/Trip.md` links to `../Days/Day 1.md`, iOS keeps it out of reach, and the owner taps the link
+- **THEN** the button `Allow Access to “Trips”` appears, and once the owner grants `Trips`, the reader shows `Day 1.md`
+
+### Requirement: LINKS-8.1 Commands act on the page shown
+
+WHILE the reader shows a page the owner reached by a link, Share (READING-7.1) and View Source (READING-6.1) in the `More` menu SHALL act on that page's file, as they act on a document opened from the document browser.
+
+#### Scenario: after following a link
+
+- **WHEN** the owner follows a link from `Notes.md` to `Other.md`, then chooses Share, then View Source
+- **THEN** the share sheet names `Other` and its size, and the source is `Other.md`'s
+
+### Requirement: LINKS-9.1 (manual) Swiping back
+
+WHILE the reader shows a page the owner reached by a link, a swipe from the left edge of the page SHALL go back to the page before, as `Go Back` does.
+
+#### Scenario: on a phone
+
+- **WHEN** the owner follows a link from `Notes.md` to `Other.md`, then swipes from the left edge
+- **THEN** the reader shows `Notes.md` again, not the document browser
+
+### Requirement: LINKS-10.1 Messages read like the reader's own pages
+
+The reader SHALL show the pages reading `Margin can’t show “<name>”.` and `Margin can’t find “<name>”.` in the system font, with their text at the system's body size for the owner's text size, light in light mode and dark in dark mode, as READING-1.1, READING-2.1, and READING-4.1 describe for Markdown documents.
+
+#### Scenario: in dark mode
+
+- **WHEN** the owner follows a link to `missing.md` in dark mode, at the default text size
+- **THEN** `Margin can’t find “missing.md”.` is light text on a dark background, in the system font, at the system's body size, 17 points
+
+### Requirement: LINKS-11.1 Nothing to share on a message
+
+WHILE the reader shows a page reading `Margin can’t show “<name>”.` or `Margin can’t find “<name>”.`, the `More` menu SHALL offer neither Share nor View Source, since the page shows no file, and SHALL still offer Find (READING-5.1).
+
+#### Scenario: a missing file
+
+- **WHEN** the owner follows a link to `missing.md` and opens the `More` menu
+- **THEN** it offers Find, and neither Share nor View Source
