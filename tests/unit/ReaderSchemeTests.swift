@@ -57,6 +57,34 @@ import Testing
         #expect(resource.textEncoding == nil, "WebKit finds a file's encoding itself")
     }
 
+    @Test func servesTheSourceOfADocumentThatHasOne() throws {
+        let folder = FileManager.default.temporaryDirectory.appending(
+            path: UUID().uuidString, directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        for name in ["Notes.md", "Page.html", "Notes.txt"] {
+            let file = folder.appending(path: name)
+            try Data("<b>Lychee</b>".utf8).write(to: file)
+            let source = try ReaderSchemeHandler.contents(
+                of: ReaderScheme.pageURL(for: file, showingSource: true), documentURL: file, grants: grants)
+            let page = String(decoding: source.data, as: UTF8.self)
+            #expect(ReaderScheme.isPage(ReaderScheme.pageURL(for: file, showingSource: true), of: file))
+            #expect(page.contains("&lt;b&gt;Lychee&lt;/b&gt;"), "\(name): the text as written")
+            #expect(source.textEncoding == "utf-8")
+        }
+    }
+
+    @Test func leavesADeclaredCharsetToThePage() throws {
+        let file = FileManager.default.temporaryDirectory.appending(path: "\(UUID().uuidString).html")
+        let html = #"<meta charset="windows-1252"><p>Café</p>"#
+        try #require(html.data(using: .windowsCP1252)).write(to: file)
+        let source = try ReaderSchemeHandler.contents(
+            of: ReaderScheme.pageURL(for: file, showingSource: true), documentURL: file, grants: grants)
+        let page = String(decoding: source.data, as: UTF8.self)
+        #expect(page.contains(#"data-charsets="windows-1252""#))
+        #expect(page.contains(try #require(html.data(using: .windowsCP1252)).base64EncodedString()))
+        #expect(page.contains(ReaderScheme.appURL("source.js").absoluteString))
+    }
+
     @Test func escapesEverythingHTMLWouldReadAsMarkup() {
         #expect(TextPage.escaped(#"<a href="x">&amp;</a>"#) == "&lt;a href=&quot;x&quot;&gt;&amp;amp;&lt;/a&gt;")
         #expect(TextPage.escaped("plain\ttext 筆記\n") == "plain\ttext 筆記\n")

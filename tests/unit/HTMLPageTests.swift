@@ -28,6 +28,14 @@ import Testing
         #expect(!HTMLPage.declaresCharset(Data(head.utf8)))
     }
 
+    @Test func namesTheDeclaredCharsetsInOrder() {
+        let head = #"""
+            <meta charset = 'Windows-1252'><meta charset=""><meta name="x" content="y">
+            <meta http-equiv="Content-Type" content="text/html; charset=Shift_JIS"><meta charset=utf-8/>
+            """#
+        #expect(HTMLPage.declaredCharsets(Data(head.utf8)) == ["Windows-1252", "", "Shift_JIS", "utf-8"])
+    }
+
     @Test func servesADeclaredDocumentAsItIs() throws {
         let document = try #require(#"<meta charset="windows-1252"><p>Café</p>"#.data(using: .windowsCP1252))
         let (page, encoding) = HTMLPage.page(document)

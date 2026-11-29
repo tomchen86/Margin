@@ -24,15 +24,21 @@ enum HTMLPage {
     /// Whether the first 1024 bytes hold `<meta charset>` or a `<meta http-equiv="Content-Type">`
     /// that names a charset, outside comments, as a browser's prescan finds them.
     static func declaresCharset(_ document: Data) -> Bool {
+        !declaredCharsets(document).isEmpty
+    }
+
+    /// The charset labels those declarations name, in the order they appear.
+    static func declaredCharsets(_ document: Data) -> [String] {
         // Comments are skipped, as in a browser's prescan; one left open runs to the end.
         let head = latin1(document.prefix(prescanLength)).replacing(/<!--[\s\S]*?(?:-->|$)/, with: "")
-        return head.matches(of: /(?i)<meta\b[^>]*>/).contains { match in
+        return head.matches(of: /(?i)<meta\b[^>]*>/).compactMap { match in
             let tag = match.output
-            if tag.contains(/(?i)\scharset\s*=/) && !tag.contains(/(?i)\bcontent\s*=/) {
-                return true
+            if !tag.contains(/(?i)\bcontent\s*=/) {
+                return tag.firstMatch(of: /(?i)\scharset\s*=\s*["']?([^"'\s>\/]*)/).map { String($0.output.1) }
             }
-            return tag.contains(/(?i)\bhttp-equiv\s*=\s*["']?\s*content-type/)
-                && tag.contains(/(?i)\bcontent\s*=\s*["']?[^"'>]*\bcharset\s*=/)
+            guard tag.contains(/(?i)\bhttp-equiv\s*=\s*["']?\s*content-type/) else { return nil }
+            return tag.firstMatch(of: /(?i)\bcontent\s*=\s*["']?[^"'>]*\bcharset\s*=\s*([^"'\s;>]*)/)
+                .map { String($0.output.1) }
         }
     }
 
