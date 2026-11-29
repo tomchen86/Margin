@@ -58,12 +58,13 @@ final class LinksUITests: XCTestCase {
         goBack(in: browser).tap()
         XCTAssertTrue(browser.readerShows("Lychee orchard"), "back on Notes.md")
         assertTitle("Notes", in: browser)
+        assertNoGoBack(in: browser)
     }
 
     func test_LINKS_3_1_opensALinkedHTMLFileAndGoesBack() throws {
         let browser = try openNotes([
             "Notes.md": "# Notes\n\nLychee orchard: [the page](Page.html)\n",
-            "Page.html": "<!doctype html><title>Page</title><p>Kumquat orchard</p>\n"
+            "Page.html": "<!doctype html><title>Kumquats</title><p>Kumquat orchard</p>\n"
                 + #"<script>document.body.append("Pom" + "elo")</script>"# + "\n",
         ])
         tapLink("the page", in: browser)
@@ -73,6 +74,7 @@ final class LinksUITests: XCTestCase {
         XCTAssertTrue(goBack(in: browser).waitForExistence(timeout: 10), "Go Back appears")
         goBack(in: browser).tap()
         XCTAssertTrue(browser.readerShows("Lychee orchard"), "back on Notes.md")
+        assertNoGoBack(in: browser)
     }
 
     // MARK: Headings
@@ -103,9 +105,10 @@ final class LinksUITests: XCTestCase {
     func test_LINKS_5_1_showsTextImagesAndOtherFiles() throws {
         let browser = try DocumentBrowser.files([
             "Notes.md": Data(
-                "# Notes\n\nLychee orchard: [the text](notes.txt), [the photo](photo.png), [the archive](archive.zip)\n"
-                    .utf8),
+                ("# Notes\n\nLychee orchard: [the text](notes.txt), [the data](data.json), [the photo](photo.png), "
+                    + "[the archive](archive.zip)\n").utf8),
             "notes.txt": Data("Plain papaya notes".utf8),
+            "data.json": Data(#"{"fruit": "Guava grove"}"#.utf8),
             "photo.png": DocumentBrowser.photo(),
             "archive.zip": Data([0x50, 0x4B, 0x05, 0x06] + [UInt8](repeating: 0, count: 18)),
         ])
@@ -113,6 +116,9 @@ final class LinksUITests: XCTestCase {
         XCTAssertTrue(browser.readerShows("Lychee orchard"))
         tapLink("the text", in: browser)
         XCTAssertTrue(browser.readerShows("Plain papaya notes"), "a text file shows as its text")
+        goBack(in: browser).tap()
+        tapLink("the data", in: browser)
+        XCTAssertTrue(browser.readerShows(#""fruit": "Guava grove""#), "a JSON file shows as its text")
         goBack(in: browser).tap()
         tapLink("the photo", in: browser)
         let image = browser.app.webViews.images.firstMatch
@@ -263,11 +269,22 @@ final class LinksUITests: XCTestCase {
         browser.app.buttons["Go Back"].firstMatch
     }
 
+    /// Checks that `Go Back` is gone within 10 s, as on the first page.
+    private func assertNoGoBack(in browser: DocumentBrowser, file: StaticString = #filePath, line: UInt = #line) {
+        let gone = NSPredicate(format: "exists == false")
+        XCTAssertEqual(
+            XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: gone, object: goBack(in: browser))], timeout: 10),
+            .completed, "no Go Back on the first page", file: file, line: line)
+    }
+
+    /// Checks that the navigation bar names `name` exactly: an element labelled `name`, or
+    /// DocumentGroup's title button, labelled `name, Actions Menu`. `Other.md` and a page's own
+    /// `<title>` do not count.
     private func assertTitle(
         _ name: String, in browser: DocumentBrowser, file: StaticString = #filePath, line: UInt = #line
     ) {
         let title = browser.app.navigationBars.descendants(matching: .any)
-            .matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch
+            .matching(NSPredicate(format: "label == %@ OR label BEGINSWITH %@", name, name + ",")).firstMatch
         XCTAssertTrue(title.waitForExistence(timeout: 10), "the title names \(name)", file: file, line: line)
     }
 

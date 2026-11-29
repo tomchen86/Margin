@@ -41,12 +41,12 @@ WHEN the owner taps a link to a file DOCUMENTS-1.1 opens as Markdown or HTML, th
 #### Scenario: a Markdown file and back
 
 - **WHEN** the owner opens `Notes.md`, which shows no `Go Back`, taps a link to `Other.md`, then taps `Go Back`
-- **THEN** the reader shows `Other.md` with the title `Other`, then `Notes.md` again
+- **THEN** the reader shows `Other.md` with the title `Other`, then `Notes.md` again, with no `Go Back`
 
 #### Scenario: an HTML file
 
-- **WHEN** the owner taps a link to `Page.html`, whose script adds `Pomelo` to the page, then taps `Go Back`
-- **THEN** the reader shows `Page.html` with the title `Page` and with `Pomelo`, since its script runs as HTML-1.1 says, then the page before
+- **WHEN** the owner taps a link to `Page.html`, whose own `<title>` is `Kumquats` and whose script adds `Pomelo` to the page, then taps `Go Back`
+- **THEN** the reader shows `Page.html` with the title `Page`, not `Kumquats`, and with `Pomelo`, since its script runs as HTML-1.1 says, then the page before, with no `Go Back`
 
 ### Requirement: LINKS-4.1 Links to headings
 
@@ -64,12 +64,12 @@ WHEN the owner taps a link to a heading's id, on the same page (`#later`) or in 
 
 ### Requirement: LINKS-5.1 Links to other files
 
-WHEN the owner taps a link to a file that is neither Markdown nor HTML, the reader SHALL show a text file as its text, as DOCUMENTS-6.3 and DOCUMENTS-7.3 show it and decoded as DOCUMENTS-8.1–11.1 describe; an image, PDF, audio, or video file as WebKit shows it, an SVG file included, which is shown as an image although DOCUMENTS-1.1 opens it from the document browser as XML text; and any other file as a page reading `Margin can’t show “<name>”.`; each with `Go Back`.
+WHEN the owner taps a link to a file that is neither Markdown nor HTML, the reader SHALL show a file DOCUMENTS-1.1 shows as text (plain text, JSON, YAML, or XML, and the formats built on them), other than an SVG file, as its text, as DOCUMENTS-6.3 and DOCUMENTS-7.3 show it and decoded as DOCUMENTS-8.1–11.1 describe; an image, PDF, audio, or video file as WebKit shows it, an SVG file included, which is shown as an image although DOCUMENTS-1.1 opens it from the document browser as XML text; and any other file as a page reading `Margin can’t show “<name>”.`; each with `Go Back`.
 
-#### Scenario: a text file, an image, and an archive
+#### Scenario: text files, an image, and an archive
 
-- **WHEN** the owner taps links to `notes.txt`, `photo.png`, and `archive.zip`
-- **THEN** the reader shows the text, then the image, then `Margin can’t show “archive.zip”.`
+- **WHEN** the owner taps links to `notes.txt`, `data.json`, `photo.png`, and `archive.zip`
+- **THEN** the reader shows the text, then the JSON as its text, then the image, then `Margin can’t show “archive.zip”.`
 
 #### Scenario: an SVG file
 
@@ -78,7 +78,7 @@ WHEN the owner taps a link to a file that is neither Markdown nor HTML, the read
 
 ### Requirement: LINKS-6.1 Missing files
 
-IF a linked file does not exist, THEN the reader SHALL show a page reading `Margin can’t find “<name>”.`, with `Go Back`.
+IF the owner taps a link to a file that does not exist, THEN the reader SHALL show a page reading `Margin can’t find “<name>”.`, with `Go Back`.
 
 #### Scenario: a link to nothing
 
