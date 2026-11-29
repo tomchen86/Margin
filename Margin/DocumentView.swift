@@ -4,8 +4,9 @@ import UniformTypeIdentifiers
 import WebKit
 
 /// An open document, shown by the reader, with an offer of folder access when its page tries to
-/// load files iOS keeps out of reach, and a `More` menu in the toolbar that finds in the page and
-/// switches a Markdown or HTML document between its rendered page and its source.
+/// load files iOS keeps out of reach, and a `More` menu in the toolbar that finds in the page, shares
+/// the document's file, and switches a Markdown or HTML document between its rendered page and its
+/// source.
 struct DocumentView: View {
     let fileURL: URL?
 
@@ -44,6 +45,8 @@ struct DocumentView: View {
             ToolbarItem(placement: .topBarTrailing) {
                 Menu("More", systemImage: "ellipsis") {
                     Button("Find", systemImage: "magnifyingglass") { isFinding = true }
+                    // The file itself, as it is on disk, not the page rendered from it.
+                    if let fileURL { ShareLink(item: fileURL) }
                     if let reader, reader.hasSource {
                         if reader.isShowingSource {
                             Button("View Rendered", systemImage: "doc.richtext") { show(source: false, of: reader) }
