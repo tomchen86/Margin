@@ -25,6 +25,12 @@ struct DocumentView: View {
                     WebView(reader.page)
                         .webViewBackForwardNavigationGestures(.enabled)
                         .findNavigator(isPresented: $isFinding)
+                        // The page runs on under the find bar and any keyboard, as in Safari, and
+                        // the web view scrolls the current match above the find bar itself. The offer
+                        // below stays above the keyboard but can sit behind the find bar, as on main
+                        // before this; a follow-up will move it. Nor does the match clear the
+                        // offer: a match on the page's last line can sit behind it.
+                        .ignoresSafeArea(.keyboard)
                         .safeAreaInset(edge: .bottom) {
                             if let folder = reader.folderToOffer {
                                 Button("Allow Access to “\(folder.lastPathComponent)”") {

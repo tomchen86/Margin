@@ -113,3 +113,17 @@ WHEN the owner chooses Share in the `More` menu, the app SHALL open the system s
 
 - **WHEN** the owner shares `Page.html`
 - **THEN** the share sheet names `Page` and shows the file's size in bytes
+
+### Requirement: READING-8.1 The page under the find bar
+
+WHILE the system find bar is shown, the reader SHALL run the page down to the bottom of the window, under the find bar and any on-screen keyboard, as it runs under the navigation bar, leaving no blank band above the find bar, and SHALL scroll the current match into view above the find bar.
+
+#### Scenario: either keyboard
+
+- **WHEN** the find bar is shown, with a hardware keyboard attached or above the on-screen keyboard
+- **THEN** the page reaches the bottom of the window and shows through the find bar, with no blank band above it
+
+#### Scenario: the last match
+
+- **WHEN** a long document holds `Mango` once, in its last paragraph, and the owner finds `Mango`
+- **THEN** the find bar shows `1 of 1`, and that paragraph shows above the find bar, not under it
