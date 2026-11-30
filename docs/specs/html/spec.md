@@ -132,7 +132,7 @@ WHEN an HTML document without a byte-order mark declares a charset the Encoding 
 
 ### Requirement: HTML-7.1 An XML declaration's charset
 
-WHEN an HTML document without a byte-order mark starts, at its first byte, with an XML declaration that names an encoding the Encoding Standard knows, `<?xml version="1.0" encoding="…"?>`, the reader SHALL decode the document, and its source (READING-6.1), in that encoding rather than detect one, as WebKit does even for HTML, unless the document also declares a charset by HTML-6.2, which then wins.
+WHEN an HTML document without a byte-order mark starts, at its first byte, with an XML declaration that names an encoding the Encoding Standard knows, `<?xml version="1.0" encoding="…"?>`, the reader SHALL decode the document, and its source (READING-6.1), in that encoding rather than detect one, a UTF-16 label as UTF-8, as WebKit does even for HTML, unless the document also declares a charset by HTML-6.2, which then wins.
 
 #### Scenario: an XHTML file
 
@@ -143,6 +143,11 @@ WHEN an HTML document without a byte-order mark starts, at its first byte, with 
 
 - **WHEN** a document starts with `<?xml version="1.0" encoding="koi8-r"?>`, then declares `windows-1252` with `<meta charset>`, and holds `Café` in windows-1252
 - **THEN** the `<meta>` wins: the reader shows `Café`, and so does the source
+
+#### Scenario: a UTF-16 label
+
+- **WHEN** a document starts with `<?xml version="1.0" encoding="utf-16"?>` and holds `中文 café` in UTF-8
+- **THEN** the reader shows `中文 café`, decoded as UTF-8, and so does the source
 
 #### Scenario: not at the start, or an unknown label
 

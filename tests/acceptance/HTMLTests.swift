@@ -360,6 +360,14 @@ struct HTMLTests {
         try await Self.expectDecoded(Data(html.utf8), page: "中文 café", source: html)
     }
 
+    @Test("[HTML-7.1] reads a UTF-16 label in an XML declaration as UTF-8, as WebKit does")
+    func readsAUTF16XMLDeclarationAsUTF8() async throws {
+        let html =
+            #"<?xml version="1.0" encoding="utf-16"?>"#
+            + "<!doctype html><html><head></head><body><p>中文 café</p></body></html>"
+        try await Self.expectDecoded(Data(html.utf8), page: "中文 café", source: html)
+    }
+
     // MARK: Fixtures
 
     nonisolated private static let koi8r = String.Encoding(
