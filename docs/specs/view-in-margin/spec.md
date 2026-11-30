@@ -100,7 +100,7 @@ WHEN the owner chooses View Source in the sheet's `More` menu for a Markdown or 
 
 ### Requirement: VIEW-9.1 Contents
 
-WHILE the sheet shows a Markdown document with headings, the sheet SHALL offer `Contents`, which lists the headings and goes to the one tapped, as READING-9.1 and READING-10.1 describe, and SHALL offer no `Contents` for any other page, as READING-11.1 describes.
+WHILE the sheet shows a Markdown document with headings, the sheet SHALL offer `Contents`, which lists the headings and goes to the one tapped, as READING-9.2 and READING-10.1 describe, and SHALL offer no `Contents` for any other page, as READING-11.1 describes.
 
 #### Scenario: going to a heading
 
@@ -198,19 +198,24 @@ WHEN the share sheet offers `View in Margin` for several files shared at once an
 
 ### Requirement: VIEW-16.1 No copies left behind
 
-WHEN the share sheet hands the extension a copy of the file rather than the file in place, as Mail and Messages do, the extension SHALL remove the copy it kept once the sheet closes, SHALL remove at its start any copy an earlier run left, as after a crash, and SHALL leave everything else in its storage as it was.
+WHEN the share sheet hands the extension a copy of the file rather than the file in place, as Mail and Messages do, the extension SHALL remove the copy it kept once its sheet closes, SHALL remove at its start any copy an earlier run made more than 24 hours before, as after a crash, and SHALL leave everything else in its storage as it was, a newer copy another run kept included, since another sheet may still show it, as two can at once on iPad.
 
 #### Scenario: the sheet closes
 
 - **WHEN** an app shares `Mailed.md` as a copy, the owner chooses `View in Margin`, and the sheet shows the file
 - **THEN** the extension's storage holds a copy of `Mailed.md` while the sheet shows it, and none once the owner taps `Done`
 
-#### Scenario: an earlier run that ended early
+#### Scenario: an old copy an earlier run left
 
-- **WHEN** the sheet showing a copy of `First.md` ends without closing, as when the app behind it quits, and then another app shares `Second.md` as a copy and the owner chooses `View in Margin`
+- **WHEN** the sheet showing a copy of `First.md` ended without closing, as when the app behind it quits, more than 24 hours ago, and then another app shares `Second.md` as a copy and the owner chooses `View in Margin`
 - **THEN** once the sheet shows `Second.md`, no copy of `First.md` is left
+
+#### Scenario: a newer copy another run keeps
+
+- **WHEN** the sheet showing a copy of `First.md` ended without closing a moment ago, and the owner views `Second.md`, shared as a copy, and taps `Done`
+- **THEN** the copy of `First.md` is still there while the sheet shows `Second.md`, and after `Done` too, and no copy of `Second.md` is left
 
 #### Scenario: everything else stays
 
-- **WHEN** the extension's temporary folder holds a file the extension did not make, and the owner views a shared copy and taps `Done`
-- **THEN** that file is still there
+- **WHEN** the extension's temporary folder and its caches folder each hold a file the extension did not make, and the owner views shared copies, both after an old copy was left and on its own, and taps `Done`
+- **THEN** both files are still there

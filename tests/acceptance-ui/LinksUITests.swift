@@ -248,12 +248,12 @@ final class LinksUITests: XCTestCase {
         tapLink("the other one", in: browser)
         XCTAssertTrue(browser.readerShows("Mango orchard"), "the reader shows Other.md")
         assertTitle("Other", in: browser)
-        assertNavigationBarNamesNothing("Notes", in: browser)
+        assertNavigationBar(names: "Other", notNaming: "Notes", in: browser)
         XCTAssertTrue(goBack(in: browser).waitForExistence(timeout: 10), "Go Back appears")
         goBack(in: browser).tap()
         XCTAssertTrue(browser.readerShows("Lychee orchard"), "back on Notes.md")
         assertTitle("Notes", in: browser)
-        assertNavigationBarNamesNothing("Other", in: browser)
+        assertNavigationBar(names: "Notes", notNaming: "Other", in: browser)
     }
 
     // MARK: Helpers
@@ -267,22 +267,26 @@ final class LinksUITests: XCTestCase {
         }
     }
 
-    /// Checks, for up to 10 s, that no element in the navigation bar is labelled `name`, or
-    /// `name` and more after a comma, as VoiceOver would read it.
-    private func assertNavigationBarNamesNothing(
-        _ name: String, in browser: DocumentBrowser, file: StaticString = #filePath, line: UInt = #line
+    /// Checks, for up to 10 s, that one snapshot of the navigation bar holds an element labelled
+    /// `shown`, so it is the reader's bar, and none labelled `left`, or `left` and more after a
+    /// comma, as VoiceOver would read it.
+    private func assertNavigationBar(
+        names shown: String, notNaming left: String, in browser: DocumentBrowser, file: StaticString = #filePath,
+        line: UInt = #line
     ) {
         // Polled by hand, not by an XCTWaiter, as readerShowsImage is (#128).
+        let right = { (labels: [String]) in
+            labels.contains(shown) && !labels.contains { $0 == left || $0.hasPrefix(left + ",") }
+        }
         let deadline = Date.now.addingTimeInterval(10)
         var labels = navigationBarLabels(in: browser)
-        while labels.isEmpty || labels.contains(where: { $0 == name || $0.hasPrefix(name + ",") }), Date.now < deadline
-        {
+        while !right(labels), Date.now < deadline {
             Thread.sleep(forTimeInterval: 0.5)
             labels = navigationBarLabels(in: browser)
         }
-        XCTAssertFalse(
-            labels.isEmpty || labels.contains { $0 == name || $0.hasPrefix(name + ",") },
-            "nothing in the navigation bar names \(name): \(labels)", file: file, line: line)
+        XCTAssertTrue(
+            right(labels), "the navigation bar names \(shown), and nothing in it names \(left): \(labels)",
+            file: file, line: line)
     }
 
     private func openNotes(_ files: [String: String], file: StaticString = #filePath, line: UInt = #line) throws
@@ -339,7 +343,7 @@ final class LinksUITests: XCTestCase {
         let title = browser.app.navigationBars.descendants(matching: .any)
             .matching(NSPredicate(format: "label == %@", name)).firstMatch
         XCTAssertTrue(title.waitForExistence(timeout: 10), "the title names \(name)", file: file, line: line)
-        if let left { assertNavigationBarNamesNothing(left, in: browser, file: file, line: line) }
+        if let left { assertNavigationBar(names: name, notNaming: left, in: browser, file: file, line: line) }
     }
 
     /// Every label in the navigation bar, read from one snapshot of it, so the bar can't change

@@ -19,6 +19,10 @@ struct FolderGrantsTests {
         // Opened again: the saved bookmark finds the folder, and says it is stale.
         #expect(
             FolderGrants(defaultsKey: key).covers(renamed.appending(path: "Trip.md")), "the grant follows the rename")
+        #expect(Self.saved(key) == 1, "the fresh bookmark takes the stale one's place")
+        // Opened once more, before anything else changes: still one bookmark.
+        #expect(FolderGrants(defaultsKey: key).covers(renamed.appending(path: "Trip.md")), "the grant stays")
+        #expect(Self.saved(key) == 1, "no bookmark is added on a later launch")
 
         // A sync service can replace a folder by a copy of itself: the same place, another folder.
         let copy = root.appending(path: "Copy", directoryHint: .isDirectory)
@@ -28,6 +32,7 @@ struct FolderGrantsTests {
         #expect(
             FolderGrants(defaultsKey: key).covers(renamed.appending(path: "Trip.md")),
             "the grant still covers Notes 2, since the stale bookmark was replaced by one for Notes 2")
+        #expect(Self.saved(key) == 1, "and there is still one bookmark")
     }
 
     @Test("[LOCALFILES-7.1] saves one bookmark for a folder granted again, by another path, or after a relaunch")
@@ -45,8 +50,7 @@ struct FolderGrantsTests {
         try grants.grant(alias)
         try FolderGrants(defaultsKey: key).grant(notes)
 
-        let saved = UserDefaults.standard.array(forKey: key) ?? []
-        #expect(saved.count == 1, "one bookmark for Notes, not \(saved.count)")
+        #expect(Self.saved(key) == 1, "one bookmark for Notes")
         #expect(FolderGrants(defaultsKey: key).covers(notes.appending(path: "Trip.md")), "Notes is still granted")
     }
 
@@ -66,6 +70,11 @@ struct FolderGrantsTests {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         try Data("# Trip\n".utf8).write(to: folder.appending(path: "Trip.md"))
         return folder
+    }
+
+    /// How many bookmarks are saved under `key`.
+    private static func saved(_ key: String) -> Int {
+        (UserDefaults.standard.array(forKey: key) ?? []).count
     }
 
     private static func remove(_ key: String, _ root: URL) {

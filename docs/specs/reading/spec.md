@@ -128,7 +128,7 @@ WHILE the system find bar is shown, the reader SHALL run the page down to the bo
 - **WHEN** a long document holds `Mango` once, in its last paragraph, and the owner finds `Mango`
 - **THEN** the find bar shows `1 of 1`, and that paragraph shows above the find bar, not under it
 
-### Requirement: READING-9.1 Table of contents
+### Requirement: READING-9.2 Table of contents
 
 WHEN the reader shows a Markdown document with headings, the app SHALL offer a `Contents` button in the toolbar that opens a list of the page's headings: every heading the page shows or can show, of every level and in page order, those inside a closed `<details>` included, but neither a heading with no text, such as an empty or image-only one, nor one the page never shows, with the `hidden` attribute or styled `display: none`; each by its text without formatting and without footnote marks, with a formula as its TeX source, and indented one step further for each level it is deeper than the shallowest level the document uses.
 

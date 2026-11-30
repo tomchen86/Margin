@@ -12,7 +12,7 @@ final class TableOfContentsUITests: XCTestCase {
 
     // MARK: The list
 
-    func test_READING_9_1_listsEveryLevelInOrderAndIndentsByLevel() throws {
+    func test_READING_9_2_listsEveryLevelInOrderAndIndentsByLevel() throws {
         // Every heading starts with L, so each text's ink starts as far into its first letter.
         let browser = try DocumentBrowser.files([
             "Levels.md":
@@ -44,7 +44,7 @@ final class TableOfContentsUITests: XCTestCase {
         XCTAssertEqual(shallow[1] - starts[0], step, accuracy: 1.5, "Lemons is one step in: \(shallow), \(starts)")
     }
 
-    func test_READING_9_1_listsEachHeadingByItsText() throws {
+    func test_READING_9_2_listsEachHeadingByItsText() throws {
         let markdown = """
             Lychee orchard.
 
@@ -75,7 +75,7 @@ final class TableOfContentsUITests: XCTestCase {
         XCTAssertFalse(entry("# not a heading", in: browser).exists, "a line in a code block is not a heading")
     }
 
-    func test_READING_9_1_listsTheHeadingsThePageShowsOrCanShow() throws {
+    func test_READING_9_2_listsTheHeadingsThePageShowsOrCanShow() throws {
         let markdown = """
             Lychee orchard.
 
@@ -113,7 +113,7 @@ final class TableOfContentsUITests: XCTestCase {
             list.cells.count, entries.count, "the list has no entry for the empty or the image-only heading either")
     }
 
-    func test_READING_9_1_listsTheHeadingsOfThePageShown() throws {
+    func test_READING_9_2_listsTheHeadingsOfThePageShown() throws {
         let browser = try openNotesLinkingToOther()
         openContents(in: browser)
         let notes = assertEntries(["Lychees", "Lychee care"], in: browser)

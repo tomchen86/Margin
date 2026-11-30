@@ -70,12 +70,40 @@ struct ExtensionStorage {
         return found
     }
 
-    /// Writes a file the extension did not make into its temporary folder, and returns it.
-    func fileItDidNotMake() throws -> URL {
-        let file = container.appending(path: "tmp/Not made by View in Margin \(UUID().uuidString).txt")
-        try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try Data("Left alone".utf8).write(to: file)
-        return file
+    /// Writes a file the extension did not make into each of its temporary folder and its caches
+    /// folder, and returns them.
+    func filesItDidNotMake() throws -> [URL] {
+        try ["tmp", "Library/Caches"].map { folder in
+            let file = container.appending(path: "\(folder)/Not made by View in Margin \(UUID().uuidString).txt")
+            try FileManager.default.createDirectory(
+                at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data("Left alone".utf8).write(to: file)
+            return file
+        }
+    }
+
+    /// Makes every copy of `contents` look as if the extension made it `hours` earlier: the copy and
+    /// each folder it is in, up to the container's own folders such as `tmp` and `Library/Caches`,
+    /// get that date as both their creation and their modification date, however the extension
+    /// tells a copy's age.
+    func age(copiesOf contents: Data, byHours hours: Double) throws {
+        let date = Date.now.addingTimeInterval(-hours * 3600)
+        let attributes: [FileAttributeKey: Any] = [.creationDate: date, .modificationDate: date]
+        let own = ["tmp", "Library", "Library/Caches", "Documents"].map {
+            container.appending(path: $0).standardizedFileURL.path
+        }
+        for copy in copies(of: contents) {
+            var item = copy.standardizedFileURL
+            while item.path.hasPrefix(container.standardizedFileURL.path + "/"), !own.contains(item.path) {
+                try FileManager.default.setAttributes(attributes, ofItemAtPath: item.path)
+                item = item.deletingLastPathComponent().standardizedFileURL
+            }
+        }
+    }
+
+    /// Removes every copy of `contents`, so a test leaves no copy it kept on purpose for later runs.
+    func removeCopies(of contents: Data) {
+        for copy in copies(of: contents) { try? FileManager.default.removeItem(at: copy) }
     }
 
     /// Waits up to `timeout` seconds for no file in the extension's storage to hold `contents`.
