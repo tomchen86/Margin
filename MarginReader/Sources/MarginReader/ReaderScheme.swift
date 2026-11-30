@@ -58,6 +58,8 @@ enum ReaderScheme {
 struct ReaderSchemeHandler: URLSchemeHandler {
     let documentURL: URL
     let grants: FolderGrants
+    /// Whether the handler serves the document and the bundled files only (``Reader/init(sharedFile:)``).
+    let onlyTheDocument: Bool
     /// The pages served in place of a linked file, which show a message rather than a file.
     let messages: MessagePages
     /// Called with each file a page tried to load that iOS keeps out of the app's reach, and the
@@ -67,6 +69,7 @@ struct ReaderSchemeHandler: URLSchemeHandler {
     func reply(for request: URLRequest) -> AsyncThrowingStream<URLSchemeTaskResult, any Error> {
         let documentURL = documentURL
         let grants = grants
+        let onlyTheDocument = onlyTheDocument
         let messages = messages
         let outOfReach = outOfReach
         return AsyncThrowingStream { continuation in
@@ -78,7 +81,9 @@ struct ReaderSchemeHandler: URLSchemeHandler {
                     let asPage = request.mainDocumentURL.map { ReaderScheme.sameResource($0, url) } ?? false
                     let resource: Resource
                     do {
-                        resource = try Self.contents(of: url, documentURL: documentURL, grants: grants, asPage: asPage)
+                        resource = try Self.contents(
+                            of: url, documentURL: documentURL, grants: grants, onlyTheDocument: onlyTheDocument,
+                            asPage: asPage)
                     } catch let error where url.host() == ReaderScheme.fileHost && FileReading.isOutOfReach(error) {
                         outOfReach(
                             ReaderScheme.file(for: url), ReaderScheme.resourceKey(request.mainDocumentURL ?? url))
@@ -112,18 +117,30 @@ struct ReaderSchemeHandler: URLSchemeHandler {
     }
 
     /// What the handler answers for `url`. With `asPage`, a `margin://file/` URL for a file other
-    /// than the document is a link the page follows, answered with a page for that file.
-    static func contents(of url: URL, documentURL: URL, grants: FolderGrants, asPage: Bool = false) throws
-        -> Resource
-    {
+    /// than the document is a link the page follows, answered with a page for that file. With
+    /// `onlyTheDocument`, no file but the document is read, and a document gone gets a message.
+    static func contents(
+        of url: URL, documentURL: URL, grants: FolderGrants, onlyTheDocument: Bool = false, asPage: Bool = false
+    ) throws -> Resource {
         switch url.host() {
         case ReaderScheme.appHost:
             return try bundledFile(url.path(percentEncoded: false))
         case ReaderScheme.fileHost where ReaderScheme.isPage(url, of: documentURL):
-            let document = try FileReading.data(of: documentURL, document: documentURL, grants: grants)
+            let document: Data
+            do {
+                document = try FileReading.data(of: documentURL, document: documentURL, grants: grants)
+            } catch let error where onlyTheDocument && FileReading.isMissing(error) {
+                // A shared file deleted before the sheet opened (VIEW-13.1). The app opens only
+                // files the document browser lists.
+                return message(
+                    MessagePage.cannotFind(documentURL.lastPathComponent), title: documentURL.lastPathComponent)
+            }
             return page(
                 for: document, kind: DocumentKind(documentURL: documentURL), title: documentURL.lastPathComponent,
                 showingSource: url.query() == ReaderScheme.sourceQuery)
+        case ReaderScheme.fileHost where onlyTheDocument:
+            // Reported as missing, not out of reach, so no folder is offered.
+            throw URLError(.fileDoesNotExist)
         case ReaderScheme.fileHost where asPage:
             return try linkedPage(
                 ReaderScheme.file(for: url), documentURL: documentURL, grants: grants, query: url.query())

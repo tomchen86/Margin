@@ -1,0 +1,79 @@
+import MarginReader
+import SwiftUI
+import WebKit
+
+/// The sheet `View in Margin` shows over the app that shared a file: the file, shown by the reader
+/// the app uses and titled with its name, with `Done`, `Contents` for a Markdown page with headings,
+/// and a `More` menu that finds in the page and switches a Markdown or HTML page between its
+/// rendered page and its source. Nothing in it leaves the sheet: no Share, no `Go Back`, no folder
+/// access, and links to files, the web, or other apps go nowhere (VIEW-10.1, VIEW-12.1).
+struct ViewerSheet: View {
+    /// The shared file, once the share sheet hands it over.
+    let file: () async -> URL?
+    let done: () -> Void
+
+    @State private var reader: Reader?
+    @State private var isFinding = false
+    @State private var isShowingContents = false
+
+    var body: some View {
+        NavigationStack {
+            Group {
+                if let reader {
+                    WebView(reader.page)
+                        .findNavigator(isPresented: $isFinding)
+                } else {
+                    Color(.systemBackground)
+                }
+            }
+            .navigationTitle(reader?.shownName ?? "")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done", action: done)
+                }
+                if let reader, !reader.headings.isEmpty {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button("Contents", systemImage: "list.bullet") { isShowingContents = true }
+                            .popover(isPresented: $isShowingContents) {
+                                TableOfContents(headings: reader.headings) { heading in
+                                    isShowingContents = false
+                                    Task { await reader.go(to: heading) }
+                                }
+                                .frame(minWidth: 320, idealWidth: 360, minHeight: 320, idealHeight: 520)
+                                .presentationCompactAdaptation(.sheet)
+                                .presentationDetents([.medium, .large])
+                            }
+                    }
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Menu("More", systemImage: "ellipsis") {
+                        Button("Find", systemImage: "magnifyingglass") { isFinding = true }
+                        if let reader, reader.hasSource {
+                            if reader.isShowingSource {
+                                Button("View Rendered", systemImage: "doc.richtext") { show(source: false, of: reader) }
+                            } else {
+                                Button("View Source", systemImage: "chevron.left.forwardslash.chevron.right") {
+                                    show(source: true, of: reader)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        .task {
+            guard reader == nil, let url = await file() else { return }
+            let reader = Reader(sharedFile: url)
+            self.reader = reader
+            try? await reader.load()
+        }
+    }
+
+    /// Shows the source of the page, or its rendered page, from the top. The find bar closes, as
+    /// what it found is on the other page.
+    private func show(source: Bool, of reader: Reader) {
+        isFinding = false
+        Task { try? await reader.showSource(source) }
+    }
+}
