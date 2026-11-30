@@ -6,15 +6,19 @@ import Synchronization
 public final class FolderGrants: Sendable {
     /// The grants every reader uses.
     public static let shared = FolderGrants(defaultsKey: "grantedFolderBookmarks")
+    /// No folders, and none kept: the grants of a reader that loads only its document.
+    static let none = FolderGrants(defaultsKey: nil)
 
-    private let defaultsKey: String
+    /// Where the bookmarks are kept, or nil to keep none.
+    private let defaultsKey: String?
     /// The granted folders, each accessed for as long as the app runs.
     private let folders: Mutex<[URL]>
 
-    init(defaultsKey: String) {
+    init(defaultsKey: String?) {
         self.defaultsKey = defaultsKey
         var resolved: [URL] = []
-        for bookmark in UserDefaults.standard.array(forKey: defaultsKey) as? [Data] ?? [] {
+        let bookmarks = defaultsKey.flatMap { UserDefaults.standard.array(forKey: $0) as? [Data] } ?? []
+        for bookmark in bookmarks {
             var stale = false
             guard let folder = try? URL(resolvingBookmarkData: bookmark, bookmarkDataIsStale: &stale) else { continue }
             _ = folder.startAccessingSecurityScopedResource()
@@ -26,9 +30,11 @@ public final class FolderGrants: Sendable {
     /// Keeps access to `folder`, which the owner chose in the folder picker, now and after relaunching.
     public func grant(_ folder: URL) throws {
         _ = folder.startAccessingSecurityScopedResource()
-        let bookmark = try folder.bookmarkData()
-        let saved = UserDefaults.standard.array(forKey: defaultsKey) as? [Data] ?? []
-        UserDefaults.standard.set(saved + [bookmark], forKey: defaultsKey)
+        if let defaultsKey {
+            let bookmark = try folder.bookmarkData()
+            let saved = UserDefaults.standard.array(forKey: defaultsKey) as? [Data] ?? []
+            UserDefaults.standard.set(saved + [bookmark], forKey: defaultsKey)
+        }
         folders.withLock { $0.append(folder) }
     }
 

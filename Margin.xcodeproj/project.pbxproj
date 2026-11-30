@@ -7,10 +7,19 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		4D5200000000000000000076 /* MarginReader in Frameworks */ = {isa = PBXBuildFile; productRef = 4D5200000000000000000077 /* MarginReader */; };
+		4D520000000000000000007D /* ViewInMargin.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 4D5200000000000000000070 /* ViewInMargin.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		4D520000000000000000000D /* MarginReader in Frameworks */ = {isa = PBXBuildFile; productRef = 4D520000000000000000000C /* MarginReader */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
+		4D520000000000000000007F /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 4D5200000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 4D5200000000000000000073;
+			remoteInfo = ViewInMargin;
+		};
 		4D5200000000000000000028 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = 4D5200000000000000000001 /* Project object */;
@@ -34,7 +43,22 @@
 		};
 /* End PBXContainerItemProxy section */
 
+/* Begin PBXCopyFilesBuildPhase section */
+		4D520000000000000000007C /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				4D520000000000000000007D /* ViewInMargin.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
 /* Begin PBXFileReference section */
+		4D5200000000000000000070 /* ViewInMargin.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = ViewInMargin.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		4D5200000000000000000008 /* Margin.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Margin.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		4D5200000000000000000009 /* MarginAcceptanceTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = MarginAcceptanceTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		4D520000000000000000000A /* MarginTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = MarginTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -42,6 +66,13 @@
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		4D5200000000000000000072 /* Exceptions for "ViewInMargin" folder in "ViewInMargin" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = 4D5200000000000000000073 /* ViewInMargin */;
+		};
 		4D5200000000000000000052 /* Exceptions for "Margin" folder in "Margin" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
@@ -73,6 +104,14 @@
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
+		4D5200000000000000000071 /* ViewInMargin */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				4D5200000000000000000072 /* Exceptions for "ViewInMargin" folder in "ViewInMargin" target */,
+			);
+			path = ViewInMargin;
+			sourceTree = "<group>";
+		};
 		4D5200000000000000000004 /* Margin */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			exceptions = (
@@ -108,6 +147,14 @@
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
+		4D5200000000000000000075 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				4D5200000000000000000076 /* MarginReader in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		4D5200000000000000000012 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
@@ -144,6 +191,7 @@
 			isa = PBXGroup;
 			children = (
 				4D5200000000000000000004 /* Margin */,
+				4D5200000000000000000071 /* ViewInMargin */,
 				4D5200000000000000000005 /* tests */,
 				4D5200000000000000000003 /* Products */,
 			);
@@ -153,6 +201,7 @@
 			isa = PBXGroup;
 			children = (
 				4D5200000000000000000008 /* Margin.app */,
+				4D5200000000000000000070 /* ViewInMargin.appex */,
 				4D5200000000000000000009 /* MarginAcceptanceTests.xctest */,
 				4D5200000000000000000069 /* MarginAcceptanceUITests.xctest */,
 				4D520000000000000000000A /* MarginTests.xctest */,
@@ -173,6 +222,29 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
+		4D5200000000000000000073 /* ViewInMargin */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 4D5200000000000000000079 /* Build configuration list for PBXNativeTarget "ViewInMargin" */;
+			buildPhases = (
+				4D5200000000000000000074 /* Sources */,
+				4D5200000000000000000075 /* Frameworks */,
+				4D5200000000000000000078 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				4D5200000000000000000071 /* ViewInMargin */,
+			);
+			name = ViewInMargin;
+			packageProductDependencies = (
+				4D5200000000000000000077 /* MarginReader */,
+			);
+			productName = ViewInMargin;
+			productReference = 4D5200000000000000000070 /* ViewInMargin.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 		4D5200000000000000000010 /* Margin */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = 4D5200000000000000000014 /* Build configuration list for PBXNativeTarget "Margin" */;
@@ -180,10 +252,12 @@
 				4D5200000000000000000011 /* Sources */,
 				4D5200000000000000000012 /* Frameworks */,
 				4D5200000000000000000013 /* Resources */,
+				4D520000000000000000007C /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				4D520000000000000000007E /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				4D5200000000000000000004 /* Margin */,
@@ -286,6 +360,9 @@
 						CreatedOnToolsVersion = 26.0;
 						TestTargetID = 4D5200000000000000000010;
 					};
+					4D5200000000000000000073 = {
+						CreatedOnToolsVersion = 26.0;
+					};
 					4D5200000000000000000060 = {
 						CreatedOnToolsVersion = 26.0;
 						TestTargetID = 4D5200000000000000000010;
@@ -313,11 +390,19 @@
 				4D5200000000000000000020 /* MarginAcceptanceTests */,
 				4D5200000000000000000060 /* MarginAcceptanceUITests */,
 				4D5200000000000000000030 /* MarginTests */,
+				4D5200000000000000000073 /* ViewInMargin */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
+		4D5200000000000000000078 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		4D5200000000000000000013 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -349,6 +434,13 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
+		4D5200000000000000000074 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		4D5200000000000000000011 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -380,6 +472,11 @@
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
+		4D520000000000000000007E /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 4D5200000000000000000073 /* ViewInMargin */;
+			targetProxy = 4D520000000000000000007F /* PBXContainerItemProxy */;
+		};
 		4D5200000000000000000027 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
 			target = 4D5200000000000000000010 /* Margin */;
@@ -398,6 +495,68 @@
 /* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
+		4D520000000000000000007A /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				ENABLE_DEBUG_DYLIB = NO;
+				INFOPLIST_FILE = ViewInMargin/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "View in Margin";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.tomchen86.Margin.ViewInMargin;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		4D520000000000000000007B /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				ENABLE_DEBUG_DYLIB = NO;
+				INFOPLIST_FILE = ViewInMargin/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "View in Margin";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.tomchen86.Margin.ViewInMargin;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
 		4D5200000000000000000041 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -726,6 +885,15 @@
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
+		4D5200000000000000000079 /* Build configuration list for PBXNativeTarget "ViewInMargin" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				4D520000000000000000007A /* Debug */,
+				4D520000000000000000007B /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 		4D5200000000000000000040 /* Build configuration list for PBXProject "Margin" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
@@ -781,6 +949,10 @@
 /* End XCLocalSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
+		4D5200000000000000000077 /* MarginReader */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = MarginReader;
+		};
 		4D520000000000000000000C /* MarginReader */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = MarginReader;

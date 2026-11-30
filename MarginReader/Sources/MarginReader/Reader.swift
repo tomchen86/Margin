@@ -4,7 +4,7 @@ import WebKit
 
 /// Shows one document, read from its file, in a `WebPage`, and the files its links lead to.
 ///
-/// The app and the Quick Look extension put ``page`` in a `WebView`.
+/// The app and the `View in Margin` extension put ``page`` in a `WebView`.
 @MainActor
 @Observable
 public final class Reader {
@@ -48,19 +48,26 @@ public final class Reader {
         self.init(documentURL: documentURL, grants: .shared)
     }
 
-    init(documentURL: URL, grants: FolderGrants) {
+    /// A reader for a file another app shared, which loads nothing but that file: no file next to
+    /// it, by the page or by a link, and so nothing out of reach and no folder to offer (VIEW-11.1,
+    /// VIEW-12.1). A file gone shows a message in its place (VIEW-13.1).
+    public convenience init(sharedFile: URL) {
+        self.init(documentURL: sharedFile, grants: .none, onlyTheDocument: true)
+    }
+
+    init(documentURL: URL, grants: FolderGrants, onlyTheDocument: Bool = false) {
         self.documentURL = documentURL
         self.grants = grants
         shown = Shown(page: ReaderScheme.pageURL(for: documentURL), file: documentURL)
         let outOfReach = OutOfReachFiles()
         self.outOfReach = outOfReach
         let messages = MessagePages()
-        let navigation = Navigation(documentURL: documentURL, messages: messages)
+        let navigation = Navigation(documentURL: documentURL, messages: messages, onlyTheDocument: onlyTheDocument)
         self.navigation = navigation
         var configuration = WebPage.Configuration()
         if let scheme = URLScheme(ReaderScheme.name) {
             configuration.urlSchemeHandlers[scheme] = ReaderSchemeHandler(
-                documentURL: documentURL, grants: grants, messages: messages,
+                documentURL: documentURL, grants: grants, onlyTheDocument: onlyTheDocument, messages: messages,
                 outOfReach: { file, page in Task { @MainActor in outOfReach.add(file, page: page) } })
         }
         // A Markdown page runs the app's renderer, and its policy lets nothing else run; an HTML
@@ -185,7 +192,7 @@ public final class Reader {
         let isDocument = isPage(file)
         let shown = Shown(
             page: url, file: isDocument ? documentURL : file,
-            isMessage: !isDocument && navigation.messages.contains(file),
+            isMessage: navigation.messages.contains(file),
             isSource: url.query() == ReaderScheme.sourceQuery)
         if shown != self.shown { self.shown = shown }
         readHeadings(of: url)
@@ -256,6 +263,8 @@ public final class Reader {
 final class Navigation {
     let documentURL: URL
     let messages: MessagePages
+    /// Whether links to files other than the document go nowhere (``Reader/init(sharedFile:)``).
+    let onlyTheDocument: Bool
     /// The last page a link led to, while it isn't shown yet, or failed to load.
     var pending: URL?
     /// Called when the page starts loading a page other than the one shown, with that page's key.
@@ -263,15 +272,17 @@ final class Navigation {
     var openExternally: ((URL) -> Void)?
     var loadInPlace: ((URL) -> Void)?
 
-    init(documentURL: URL, messages: MessagePages) {
+    init(documentURL: URL, messages: MessagePages, onlyTheDocument: Bool = false) {
         self.documentURL = documentURL
         self.messages = messages
+        self.onlyTheDocument = onlyTheDocument
     }
 }
 
 /// Decides where each navigation of the page goes: a link to the web or another app's address
 /// leaves Margin through the system (LINKS-1.1); a frame stays in the page (LINKS-2.1); a link to a
-/// file loads in the page, with scripts as its kind of page runs them (LINKS-3.1, LINKS-5.1).
+/// file loads in the page, with scripts as its kind of page runs them (LINKS-3.1, LINKS-5.1), unless
+/// the reader shows only its document, which a link to a file then leaves in place (VIEW-12.1).
 struct LinkDecider: WebPage.NavigationDeciding {
     let navigation: Navigation
 
@@ -288,6 +299,11 @@ struct LinkDecider: WebPage.NavigationDeciding {
             // address to the system with no tap. A redirect, a script setting the location, and a
             // form don't.
             if action.navigationType == .linkActivated { navigation.openExternally?(url) }
+            return .cancel
+        }
+        if navigation.onlyTheDocument, url.host() == ReaderScheme.fileHost,
+            !ReaderScheme.isPage(url, of: navigation.documentURL)
+        {
             return .cancel
         }
         guard action.target != nil else {

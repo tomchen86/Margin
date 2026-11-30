@@ -22,6 +22,7 @@ env:
   UI_TESTS_1: >-
     MarginAcceptanceUITests/DocumentsUITests
     MarginAcceptanceUITests/FindUITests
+    MarginAcceptanceUITests/ViewInMarginUITests
 
 jobs:
   # What scripts/check.sh runs, split over jobs that run at the same time, each on its own runner:
