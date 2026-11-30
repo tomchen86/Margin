@@ -2,15 +2,22 @@ import SwiftUI
 import UIKit
 
 /// The `View in Margin` action (ADR-0006): shows the file another app shared in ``ViewerSheet``,
-/// over that app, until the owner taps `Done`.
+/// over that app, until the owner taps `Done`, which also removes the copy of the file it kept, if
+/// the file was handed over as a copy.
 final class ActionViewController: UIViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
+        // Copies an earlier run left more than a day ago, as when its sheet never closed (VIEW-16.1).
+        KeptCopies.removeOld()
+        let copies = KeptCopies()
         let items = extensionContext?.inputItems as? [NSExtensionItem] ?? []
         let sheet = UIHostingController(
             rootView: ViewerSheet(
-                file: { await SharedFile.url(in: items) },
-                done: { [weak self] in self?.extensionContext?.completeRequest(returningItems: nil) }))
+                file: { await SharedFile.url(in: items, keepingCopiesIn: copies) },
+                done: { [weak self] in
+                    copies.removeOwn()
+                    self?.extensionContext?.completeRequest(returningItems: nil)
+                }))
         addChild(sheet)
         sheet.view.frame = view.bounds
         sheet.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]

@@ -4,7 +4,7 @@ Margin is a minimal, native-feeling iOS app for reading Markdown and HTML files,
 
 ## Commands
 
-- `bash scripts/check.sh`: lint, format check, typecheck, tests, then the requirement trace, which runs even when a step fails. Tests write JUnit XML to `reports/junit/`.
+- `bash scripts/check.sh`: lint, format check, the scripts' unit tests (`python3 -m unittest discover -s scripts/tests`), typecheck, tests, then the requirement trace, which runs even when a step fails. Tests write JUnit XML to `reports/junit/`.
 - `gh pr checks <N> --watch --fail-fast`: wait for CI; returns at the first failure.
 - `gh run view <run-id> --log-failed`: read only the failed steps. `gh run rerun <run-id> --failed` reruns failed jobs; use it for flaky infrastructure, never to retry a real test failure.
 - `gh pr update-branch <N>`: bring a PR branch up to date with the default branch.

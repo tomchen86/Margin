@@ -33,7 +33,7 @@ public final class Reader {
     /// Whether ``page`` shows the source of the page shown.
     public var isShowingSource: Bool { shown.isSource && hasSource }
     /// The headings of the page shown, h1 to h6 in page order, for the table of contents
-    /// (READING-9.1). Empty for anything but a rendered Markdown page (READING-11.1), and until the
+    /// (READING-9.2). Empty for anything but a rendered Markdown page (READING-11.1), and until the
     /// page shown is read.
     public private(set) var headings: [Heading] = []
     /// The page ``headings`` were read from: its ``ReaderScheme/resourceKey(_:)``, which keeps the
@@ -205,16 +205,28 @@ public final class Reader {
     /// article, raw HTML and block quotes included.
     private static let headingSelector = "article :is(h1, h2, h3, h4, h5, h6)"
 
-    /// Each heading's level and text: without formatting, whitespace as it reads, and a formula as
-    /// its TeX source, which KaTeX keeps in an annotation.
+    /// Each heading's level and text: without formatting or footnote marks, whitespace as it reads,
+    /// and a formula as its TeX source, which KaTeX keeps in an annotation (READING-9.2). A heading
+    /// the page never shows, `hidden` or styled `display: none` itself or within such an element of
+    /// the article, has no text, so it isn't listed; one in a closed `<details>` can show, and is.
     private static let headingsScript = """
+        const article = document.querySelector("article");
+        const neverShown = (heading) => {
+          for (let element = heading; element && element !== article; element = element.parentElement) {
+            if (element.hidden || getComputedStyle(element).display === "none") return true;
+          }
+          return false;
+        };
         return [...document.querySelectorAll(selector)].map((heading) => {
+          const level = Number(heading.tagName.slice(1));
+          if (neverShown(heading)) return [level, ""];
           const copy = heading.cloneNode(true);
+          for (const mark of copy.querySelectorAll("sup.footnote-ref")) mark.remove();
           for (const formula of copy.querySelectorAll(".katex")) {
             const tex = formula.querySelector('annotation[encoding="application/x-tex"]');
             formula.replaceWith(tex ? tex.textContent : formula.textContent);
           }
-          return [Number(heading.tagName.slice(1)), copy.textContent.replace(/\\s+/g, " ").trim()];
+          return [level, copy.textContent.replace(/\\s+/g, " ").trim()];
         });
         """
 

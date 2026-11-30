@@ -46,7 +46,9 @@ def main():
     part, parts = int(sys.argv[1]), int(sys.argv[2])
     if not 1 <= part <= parts:
         sys.exit(f"ui_test_split: part {part} is not one of 1 to {parts}")
-    every = [f"{TARGET}/{suite}/{test}" for suite, methods in tests().items() for test in methods]
+    # Each name once: a method defined twice, as in both branches of an #if, would otherwise land
+    # in two parts, and the last part, which skips the others' tests, would run it as well.
+    every = list(dict.fromkeys(f"{TARGET}/{suite}/{test}" for suite, methods in tests().items() for test in methods))
     if not every:
         sys.exit(f"ui_test_split: found no UI tests in {FOLDER}")
     mine = every[part - 1 :: parts]

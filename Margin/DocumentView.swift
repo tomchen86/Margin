@@ -53,6 +53,16 @@ struct DocumentView: View {
         }
         // The system's title menu offers Rename, and Margin never changes a file.
         .toolbarTitleMenu { EmptyView() }
+        // DocumentGroup's own title element, which VoiceOver reads beside the principal item below,
+        // keeps the document's name unless the navigation item's title changes with the page
+        // (LINKS-12.1). The toolbar's other items come along, as a toolbar change can set it back.
+        .background {
+            if let reader {
+                NavigationItemTitle(
+                    title: reader.shownName,
+                    toolbar: [reader.canGoBack, reader.headings.isEmpty, reader.hasSource, reader.isShowingSource])
+            }
+        }
         .toolbar {
             if let reader {
                 // The page shown, which a link can change, rather than the document opened.
@@ -123,5 +133,42 @@ struct DocumentView: View {
     private func show(source: Bool, of reader: Reader) {
         isFinding = false
         Task { try? await reader.showSource(source) }
+    }
+}
+
+/// Sets the UIKit navigation item's title of the view controller the navigation controller shows
+/// this view in to `title`, each time `title` or `toolbar` changes. DocumentGroup's title element
+/// reads it; neither `.navigationTitle` nor removing the toolbar's title changes that element.
+private struct NavigationItemTitle: UIViewControllerRepresentable {
+    let title: String
+    /// What the toolbar shows besides the title, so the title is set again after it changes.
+    let toolbar: [Bool]
+
+    func makeUIViewController(context: Context) -> Controller { Controller() }
+
+    func updateUIViewController(_ controller: Controller, context: Context) {
+        controller.wanted = title
+        controller.apply()
+        // Once more after this update, in case SwiftUI sets the item's title as it updates the bar.
+        DispatchQueue.main.async { controller.apply() }
+    }
+
+    final class Controller: UIViewController {
+        var wanted = ""
+
+        override func viewDidAppear(_ animated: Bool) {
+            super.viewDidAppear(animated)
+            apply()
+        }
+
+        /// Sets the title on the navigation controller's child that holds this one: the controller
+        /// whose navigation item the bar shows.
+        func apply() {
+            guard !wanted.isEmpty, let navigation = navigationController else { return }
+            var controller: UIViewController = self
+            while let parent = controller.parent, parent !== navigation { controller = parent }
+            let item = (controller.parent === navigation ? controller : navigation.topViewController)?.navigationItem
+            if let item, item.title != wanted { item.title = wanted }
+        }
     }
 }

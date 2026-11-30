@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The headings of the page shown, each a button that goes to it, indented a step for each level it
-/// is deeper than the shallowest the page uses (READING-9.1). The app and the `View in Margin`
+/// is deeper than the shallowest the page uses (READING-9.2). The app and the `View in Margin`
 /// extension show it from their `Contents` button.
 public struct TableOfContents: View {
     let headings: [Reader.Heading]
@@ -28,6 +28,9 @@ public struct TableOfContents: View {
                 }
                 // Opaque, so the page behind a sheet or popover's glass never shows through a row.
                 .listRowBackground(Color(.systemBackground))
+                // Said after the heading's text, as VoiceOver says a web page's heading level
+                // (READING-13.1).
+                .accessibilityValue(Text("Heading level \(heading.level)"))
             }
             .listStyle(.plain)
             .navigationTitle("Contents")
