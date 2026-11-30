@@ -1,0 +1,90 @@
+import XCTest
+
+/// A file shared as a copy, as Mail and Messages share an attachment, and what the `View in Margin`
+/// extension keeps of it.
+extension DocumentBrowser {
+    /// Launches Margin with `-ShareCopy <path>`, so that it opens the system share sheet for the file
+    /// at `path` in the test's folder, handed over as a copy rather than in place, as Mail and
+    /// Messages hand over an attachment. Debug builds only (`#if DEBUG`), like `-OpenDocument`.
+    func launchSharingCopy(of path: String, file: StaticString = #filePath, line: UInt = #line) {
+        if app.state != .notRunning { app.terminate() }
+        var arguments = app.launchArguments
+        while let flag = arguments.firstIndex(of: "-ShareCopy") { arguments.removeSubrange(flag...flag + 1) }
+        app.launchArguments = arguments + ["-ShareCopy", folder.appending(path: path).path]
+        app.launch()
+        XCTAssertTrue(shareSheet.waitForExistence(timeout: 30), "the share sheet opens", file: file, line: line)
+    }
+
+    /// Chooses `View in Margin` in the share sheet ``launchSharingCopy(of:file:line:)`` opened, and
+    /// returns the sheet once it opens, titled `title`. This share sheet runs in a process of its
+    /// own, in the simulator's language rather than the test's, so it waits for `View in Margin`
+    /// itself, not for `Copy` as ``offersViewInMargin(file:line:)`` does.
+    func chooseViewInMarginForTheCopy(titled title: String, file: StaticString = #filePath, line: UInt = #line)
+        -> MarginSheet
+    {
+        XCTAssertTrue(
+            viewInMarginAction.waitForExistence(timeout: 30), "the share sheet offers View in Margin", file: file,
+            line: line)
+        viewInMarginAction.tap()
+        let sheet = MarginSheet(app: app, title: title)
+        XCTAssertTrue(
+            sheet.toolbar.waitForExistence(timeout: 30), "the sheet opens, titled \(title), with Done", file: file,
+            line: line)
+        return sheet
+    }
+}
+
+/// The `View in Margin` extension's own storage on the simulator, which the test runner can read and
+/// write: the data container iOS made for the extension, found by its bundle identifier.
+struct ExtensionStorage {
+    static let bundleIdentifier = "io.github.tomchen86.Margin.ViewInMargin"
+
+    let container: URL
+
+    /// The extension's container, once the extension has run at least once on this simulator.
+    static func find(file: StaticString = #filePath, line: UInt = #line) throws -> ExtensionStorage {
+        // The runner's own container is …/Containers/Data/Application/<id>; extensions' are beside,
+        // in …/Containers/Data/PluginKitPlugin/<id>, each named in a metadata file.
+        let plugins = URL(filePath: NSHomeDirectory(), directoryHint: .isDirectory)
+            .deletingLastPathComponent().deletingLastPathComponent().appending(path: "PluginKitPlugin")
+        let containers =
+            (try? FileManager.default.contentsOfDirectory(at: plugins, includingPropertiesForKeys: nil)) ?? []
+        let found = containers.first { container in
+            let metadata = container.appending(path: ".com.apple.mobile_container_manager.metadata.plist")
+            return NSDictionary(contentsOf: metadata)?["MCMMetadataIdentifier"] as? String == bundleIdentifier
+        }
+        return ExtensionStorage(
+            container: try XCTUnwrap(found, "the extension has a container in \(plugins.path)", file: file, line: line))
+    }
+
+    /// The files anywhere in the extension's storage whose bytes are `contents`.
+    func copies(of contents: Data) -> [URL] {
+        let walker = FileManager.default.enumerator(
+            at: container, includingPropertiesForKeys: [.isRegularFileKey, .fileSizeKey])
+        var found: [URL] = []
+        while let url = walker?.nextObject() as? URL {
+            let values = try? url.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey])
+            guard values?.isRegularFile == true, values?.fileSize == contents.count else { continue }
+            if (try? Data(contentsOf: url)) == contents { found.append(url) }
+        }
+        return found
+    }
+
+    /// Writes a file the extension did not make into its temporary folder, and returns it.
+    func fileItDidNotMake() throws -> URL {
+        let file = container.appending(path: "tmp/Not made by View in Margin \(UUID().uuidString).txt")
+        try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data("Left alone".utf8).write(to: file)
+        return file
+    }
+
+    /// Waits up to `timeout` seconds for no file in the extension's storage to hold `contents`.
+    func holdsNoCopy(of contents: Data, timeout: TimeInterval = 10) -> Bool {
+        let deadline = Date.now.addingTimeInterval(timeout)
+        while !copies(of: contents).isEmpty {
+            guard Date.now < deadline else { return false }
+            Thread.sleep(forTimeInterval: 0.5)
+        }
+        return true
+    }
+}

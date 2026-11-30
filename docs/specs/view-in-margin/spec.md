@@ -195,3 +195,22 @@ WHEN the share sheet offers `View in Margin` for several files shared at once an
 
 - **WHEN** the owner selects `Notes.md`, then `Other.md`, in the Files app, taps Share, and the share sheet offers `View in Margin`, which the owner chooses
 - **THEN** the sheet shows `Notes.md`, titled `Notes`
+
+### Requirement: VIEW-16.1 No copies left behind
+
+WHEN the share sheet hands the extension a copy of the file rather than the file in place, as Mail and Messages do, the extension SHALL remove the copy it kept once the sheet closes, SHALL remove at its start any copy an earlier run left, as after a crash, and SHALL leave everything else in its storage as it was.
+
+#### Scenario: the sheet closes
+
+- **WHEN** an app shares `Mailed.md` as a copy, the owner chooses `View in Margin`, and the sheet shows the file
+- **THEN** the extension's storage holds a copy of `Mailed.md` while the sheet shows it, and none once the owner taps `Done`
+
+#### Scenario: an earlier run that ended early
+
+- **WHEN** the sheet showing a copy of `First.md` ends without closing, as when the app behind it quits, and then another app shares `Second.md` as a copy and the owner chooses `View in Margin`
+- **THEN** once the sheet shows `Second.md`, no copy of `First.md` is left
+
+#### Scenario: everything else stays
+
+- **WHEN** the extension's temporary folder holds a file the extension did not make, and the owner views a shared copy and taps `Done`
+- **THEN** that file is still there

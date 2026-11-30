@@ -71,3 +71,21 @@ WHILE nothing a page tries to load is out of the app's reach, the app SHALL not 
 
 - **WHEN** the owner opens a document that shows no image
 - **THEN** no button offers access
+
+### Requirement: LOCALFILES-6.1 A grant follows its folder
+
+WHEN a granted folder's saved bookmark resolves as stale, as after the folder is moved or renamed, the app SHALL save a fresh bookmark for the folder where it now is, in place of the stale one, so that the grant keeps working.
+
+#### Scenario: renamed, then replaced
+
+- **WHEN** the owner granted `Notes`, `Notes` was renamed `Notes 2` and Margin opened again, and later `Notes 2` was replaced by a copy of itself, as a sync service can do
+- **THEN** once Margin opens again, the grant still covers `Notes 2` and its files
+
+### Requirement: LOCALFILES-7.1 One grant per folder
+
+WHEN the owner grants a folder that is already granted, the app SHALL keep the one bookmark it saved for that folder and save no other, comparing the folders where they really are, with their paths standardized and symbolic links followed.
+
+#### Scenario: twice, and by another path
+
+- **WHEN** the owner grants `Notes`, grants `Notes` again, grants it as `Notes/../Notes` and through a symbolic link to it, and grants it once more after Margin opens again
+- **THEN** the app keeps one bookmark, for `Notes`, and the grant still covers `Notes` once Margin opens again

@@ -161,6 +161,48 @@ final class ViewInMarginUITests: XCTestCase {
         assertNothingLeavesTheSheet(in: browser)
     }
 
+    // MARK: Copies
+
+    func test_VIEW_16_1_removesItsCopyWhenTheSheetCloses() throws {
+        let name = "Mailed \(UUID().uuidString.prefix(8))"
+        let contents = Data("# Mailed\n\nLychee orchard, \(name)\n".utf8)
+        let browser = try DocumentBrowser.files(["\(name).md": contents])
+        browser.launchSharingCopy(of: "\(name).md")
+        let sheet = browser.chooseViewInMarginForTheCopy(titled: name)
+        XCTAssertTrue(sheet.shows("Lychee orchard"), "the sheet shows the shared copy")
+        let storage = try ExtensionStorage.find()
+        XCTAssertFalse(storage.copies(of: contents).isEmpty, "while the sheet shows it, the extension keeps a copy")
+        let other = try storage.fileItDidNotMake()
+        sheet.done()
+        XCTAssertTrue(storage.holdsNoCopy(of: contents), "once the sheet closes, no copy is left")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: other.path), "a file the extension did not make stays")
+    }
+
+    func test_VIEW_16_1_removesACopyAnEarlierRunLeft() throws {
+        let first = "First \(UUID().uuidString.prefix(8))"
+        let second = "Second \(UUID().uuidString.prefix(8))"
+        let firstContents = Data("# First\n\nLychee orchard, \(first)\n".utf8)
+        let browser = try DocumentBrowser.files([
+            "\(first).md": firstContents, "\(second).md": Data("# Second\n\nMango orchard, \(second)\n".utf8),
+        ])
+        browser.launchSharingCopy(of: "\(first).md")
+        XCTAssertTrue(
+            browser.chooseViewInMarginForTheCopy(titled: first).shows("Lychee orchard"), "the sheet shows First")
+        let storage = try ExtensionStorage.find()
+        XCTAssertFalse(storage.copies(of: firstContents).isEmpty, "the extension keeps a copy of First")
+        let other = try storage.fileItDidNotMake()
+        // The sheet ends without closing: Margin, behind it, quits.
+        browser.app.terminate()
+        XCTAssertFalse(storage.copies(of: firstContents).isEmpty, "the copy of First is left behind")
+
+        browser.launchSharingCopy(of: "\(second).md")
+        let sheet = browser.chooseViewInMarginForTheCopy(titled: second)
+        XCTAssertTrue(sheet.shows("Mango orchard"), "the sheet shows Second")
+        XCTAssertTrue(storage.holdsNoCopy(of: firstContents), "the copy the earlier run left is gone")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: other.path), "a file the extension did not make stays")
+        sheet.done()
+    }
+
     // MARK: What the sheet loads
 
     func test_VIEW_11_1_loadsNoImageBesideAMarkdownDocument() throws {

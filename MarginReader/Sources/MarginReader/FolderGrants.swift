@@ -14,7 +14,9 @@ public final class FolderGrants: Sendable {
     /// The granted folders, each accessed for as long as the app runs.
     private let folders: Mutex<[URL]>
 
-    init(defaultsKey: String?) {
+    /// Grants kept under `defaultsKey` in the app's defaults, read back as they were saved; nil keeps
+    /// none. Public so that acceptance tests can stand for a relaunch with a key of their own.
+    public init(defaultsKey: String?) {
         self.defaultsKey = defaultsKey
         var resolved: [URL] = []
         let bookmarks = defaultsKey.flatMap { UserDefaults.standard.array(forKey: $0) as? [Data] } ?? []
