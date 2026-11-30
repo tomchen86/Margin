@@ -226,9 +226,11 @@ struct HTMLTests {
         #expect(result as? String == "[false,null]", "confirm returns false and prompt null")
         let native = try await shown.evaluate(
             """
-            // A native function prints as "function alert() { [native code] }", with its own name. A
-            // bound function or a Proxy also prints "[native code]", but without the name.
+            // A native function prints as "function alert() { [native code] }" and is named "alert".
+            // WebKit prints alert.bind(window) the same, but names it "bound alert"; a Proxy keeps
+            // the name but prints as "function ProxyObject() { [native code] }".
             return ["alert", "confirm", "prompt"].every(name =>
+              window[name].name === name &&
               new RegExp("^function " + name + "\\\\(\\\\)\\\\s*\\\\{\\\\s*\\\\[native code\\\\]\\\\s*\\\\}$").test(String(window[name])))
             """)
         #expect(native as? Bool == true, "the page's alert, confirm, and prompt are WebKit's own, not a script's")
