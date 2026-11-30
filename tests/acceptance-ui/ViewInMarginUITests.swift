@@ -10,12 +10,14 @@ final class ViewInMarginUITests: XCTestCase {
 
     // MARK: Where it is offered
 
-    func test_VIEW_1_1_isOfferedForMarkdownHTMLAndText() throws {
+    func test_VIEW_1_1_isOfferedForEachKindOfDocument() throws {
+        // YAML and XML are text but not plain text, so a rule has to name each of them.
         let browser = try DocumentBrowser.launch(with: [
             "Notes.md": "# Notes\n", "Lychee.markdown": "# Lychee\n", "Page.html": "<p>Kumquat</p>\n",
-            "Plain.txt": "Papaya\n", "Data.json": #"{"fruit": "Guava"}"#,
+            "Plain.txt": "Papaya\n", "Data.json": #"{"fruit": "Guava"}"#, "Config.yaml": "fruit: mango\n",
+            "Feed.xml": #"<?xml version="1.0"?><feed><title>Durian</title></feed>"#,
         ])
-        for name in ["Notes", "Lychee", "Page", "Plain", "Data"] {
+        for name in ["Notes", "Lychee", "Page", "Plain", "Data", "Config", "Feed"] {
             browser.share(name)
             XCTAssertTrue(browser.offersViewInMargin(), "the share sheet offers View in Margin for \(name)")
             browser.closeShareSheet()
@@ -183,6 +185,17 @@ final class ViewInMarginUITests: XCTestCase {
         XCTAssertFalse(browser.anyAccessOffer.exists, "and offers no folder access")
     }
 
+    func test_VIEW_11_1_runsNoScriptBesideAnHTMLDocument() throws {
+        let browser = try DocumentBrowser.launch(with: [
+            "Page.html": #"<!doctype html><p>Kumquat orchard</p><script src="extra.js"></script>"#,
+            "extra.js": #"document.body.append("Pom" + "elo")"#,
+        ])
+        let sheet = browser.view("Page", titled: "Page")
+        XCTAssertTrue(sheet.shows("Kumquat orchard"), "the sheet shows the page")
+        XCTAssertFalse(sheet.shows("Pomelo", timeout: 10), "but does not run the script beside it")
+        XCTAssertFalse(browser.anyAccessOffer.exists, "and offers no folder access")
+    }
+
     // MARK: Links
 
     func test_VIEW_12_1_scrollsToAHeadingOnThePage() throws {
@@ -193,6 +206,8 @@ final class ViewInMarginUITests: XCTestCase {
         let sheet = browser.view("Notes", titled: "Notes")
         tapLink("Jump to later", in: browser)
         assertBelowTheToolbar("Later", of: sheet)
+        // In the app such a link adds Go Back; the sheet has none (VIEW-10.1).
+        XCTAssertFalse(browser.app.buttons["Go Back"].waitForExistence(timeout: 5), "and there is no Go Back")
     }
 
     func test_VIEW_12_1_staysOnThePageForALinkToAFile() throws {
@@ -207,6 +222,9 @@ final class ViewInMarginUITests: XCTestCase {
         XCTAssertFalse(browser.app.buttons["Go Back"].exists, "with no Go Back")
     }
 
+    /// A guard more than a check: `margin.invalid` never loads, and the simulator refuses to open it
+    /// from the extension, so a sheet that tried to show the page in place, or to open the browser,
+    /// would pass here too. A device with a network tells them apart.
     func test_VIEW_12_1_staysOnThePageForAWebLink() throws {
         let browser = try DocumentBrowser.launch(with: [
             "Notes.md": "# Notes\n\nLychee orchard: [Web](https://margin.invalid/page)\n"

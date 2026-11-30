@@ -10,9 +10,9 @@
 
 WHEN the owner shares one file of a kind DOCUMENTS-1.1 opens, the share sheet SHALL offer `View in Margin` among its actions.
 
-#### Scenario: Markdown, HTML, and text
+#### Scenario: every kind of document
 
-- **WHEN** the owner shares `Notes.md`, `Lychee.markdown`, `Page.html`, `Plain.txt`, or `Data.json` from the document browser
+- **WHEN** the owner shares `Notes.md`, `Lychee.markdown`, `Page.html`, `Plain.txt`, `Data.json`, `Config.yaml`, or `Feed.xml` from the document browser
 - **THEN** the share sheet offers `View in Margin`
 
 #### Scenario: in Files
@@ -140,6 +140,11 @@ The extension SHALL load no file but the shared one: no image, stylesheet, scrip
 - **WHEN** the owner views `Page.html`, which shows `<img src="photo.png" alt="photo">`, and `photo.png` lies next to it
 - **THEN** the sheet shows the page's text but not the image, and no button offers access
 
+#### Scenario: a script beside an HTML document
+
+- **WHEN** the owner views `Page.html`, which loads `<script src="extra.js">`, and `extra.js`, next to it, would add `Pomelo` to the page
+- **THEN** the sheet shows the page's text but not `Pomelo`, and no button offers access
+
 ### Requirement: VIEW-12.1 Links in the sheet
 
 WHEN the owner taps a link in the sheet, the sheet SHALL scroll to its heading for a link to a heading on the page, as LINKS-4.1 describes, and for any other link, to a file, the web, or another app, SHALL stay on the page and open nothing (ADR-0006).
@@ -147,7 +152,7 @@ WHEN the owner taps a link in the sheet, the sheet SHALL scroll to its heading f
 #### Scenario: a heading on the page
 
 - **WHEN** the owner taps `[Jump to later](#later)`, and `## Later` is far down the page
-- **THEN** `Later` sits just below the sheet's toolbar
+- **THEN** `Later` sits just below the sheet's toolbar, and there is no `Go Back`
 
 #### Scenario: another document
 
@@ -166,7 +171,7 @@ IF the shared file no longer exists when the owner chooses `View in Margin`, THE
 #### Scenario: deleted while the share sheet is open
 
 - **WHEN** the owner shares `Notes.md`, the file is deleted, and the owner then chooses `View in Margin`
-- **THEN** the sheet shows `Margin can’t find “Notes.md”.`, and `Done` closes it
+- **THEN** the sheet, titled `Notes`, shows `Margin can’t find “Notes.md”.`, and `Done` closes it
 
 ### Requirement: VIEW-14.1 (manual) From Mail and Messages
 
@@ -184,9 +189,9 @@ WHEN the owner shares a Markdown, HTML, or text attachment from Mail or Messages
 
 ### Requirement: VIEW-15.1 (manual) Several files at once
 
-WHEN the owner chooses `View in Margin` for several files shared at once, the sheet SHALL show the first of them of a kind DOCUMENTS-1.1 opens, as VIEW-4.1 describes.
+WHEN the share sheet offers `View in Margin` for several files shared at once and the owner chooses it, the sheet SHALL show the first of them of a kind DOCUMENTS-1.1 opens, as VIEW-4.1 describes.
 
 #### Scenario: two documents from Files
 
-- **WHEN** the owner selects `Notes.md`, then `Other.md`, in the Files app, taps Share, and chooses `View in Margin`
+- **WHEN** the owner selects `Notes.md`, then `Other.md`, in the Files app, taps Share, and the share sheet offers `View in Margin`, which the owner chooses
 - **THEN** the sheet shows `Notes.md`, titled `Notes`
