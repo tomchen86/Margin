@@ -10,12 +10,12 @@ import Testing
         #expect(DocumentKind(documentURL: URL(filePath: "/tmp/\(name)")) == .markdown)
     }
 
-    @Test(arguments: ["a.html", "a.htm", "Index.HTML"])
+    @Test(arguments: ["a.html", "a.htm", "Index.HTML", "a.xhtml", "Page.XHTML"])
     func htmlExtensionsGetTheHTMLPage(_ name: String) {
         #expect(DocumentKind(documentURL: URL(filePath: "/tmp/\(name)")) == .html)
     }
 
-    @Test(arguments: ["a.txt", "a.xhtml", "a.json", "a.md.txt", "md", "a.mdx"])
+    @Test(arguments: ["a.txt", "a.xml", "a.json", "a.md.txt", "md", "a.mdx"])
     func otherFilesGetTheTextPage(_ name: String) {
         #expect(DocumentKind(documentURL: URL(filePath: "/tmp/\(name)")) == .text)
     }

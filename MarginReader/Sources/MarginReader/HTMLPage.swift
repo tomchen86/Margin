@@ -5,42 +5,35 @@ import Foundation
 enum HTMLPage {
     /// The bytes to serve for an HTML document and the text encoding to serve them in.
     ///
-    /// A document without a byte-order mark that declares its charset is served as it is, so
-    /// WebKit decodes it in that charset (HTML-6.1). Any other document is decoded by
-    /// ``TextDecoding`` and served as UTF-8, which then also outranks a later declaration.
-    static func page(_ document: Data) -> (data: Data, textEncoding: String?) {
-        if TextDecoding.decodingByteOrderMark(document) == nil, declaresCharset(document) {
-            return (withViewport(document), nil)
+    /// A document without a byte-order mark that declares a charset WebKit's prescan finds in the
+    /// file as written (``CharsetPrescan``) is served as it is, in that charset, so nothing added to
+    /// it, such as the viewport tag, can move the declaration out of the prescan's reach (HTML-6.2).
+    /// A declaration of the `replacement` encoding decodes to a single replacement mark. Any other
+    /// document is decoded by ``TextDecoding`` and served as UTF-8, which then also outranks a
+    /// declaration the prescan doesn't find.
+    static func page(_ document: Data) -> (data: Data, textEncoding: String) {
+        switch declaredEncoding(document) {
+        case "replacement"?: (withViewport(Data(replacement.utf8)), "utf-8")
+        case let encoding?: (withViewport(document), encoding)
+        case nil: (withViewport(Data(TextDecoding.string(from: document).utf8)), "utf-8")
         }
-        return (withViewport(Data(TextDecoding.string(from: document).utf8)), "utf-8")
+    }
+
+    /// What a document of the `replacement` encoding decodes to.
+    static let replacement = "\u{FFFD}"
+
+    /// The charset a document without a byte-order mark declares, as ``CharsetPrescan`` finds it;
+    /// nil when it has a byte-order mark or declares none the prescan finds.
+    static func declaredEncoding(_ document: Data) -> String? {
+        guard TextDecoding.decodingByteOrderMark(document) == nil else { return nil }
+        return CharsetPrescan.declaredEncoding(document)
     }
 
     /// Lays a document without a viewport tag out as wide as the screen, unzoomed (HTML-2.1).
     static let viewport = #"<meta name="viewport" content="width=device-width, initial-scale=1">"#
 
-    /// How far into a document a browser looks for a charset declaration.
-    static let prescanLength = 1024
-
-    /// Whether the first 1024 bytes hold `<meta charset>` or a `<meta http-equiv="Content-Type">`
-    /// that names a charset, outside comments, as a browser's prescan finds them.
-    static func declaresCharset(_ document: Data) -> Bool {
-        !declaredCharsets(document).isEmpty
-    }
-
-    /// The charset labels those declarations name, in the order they appear.
-    static func declaredCharsets(_ document: Data) -> [String] {
-        // Comments are skipped, as in a browser's prescan; one left open runs to the end.
-        let head = latin1(document.prefix(prescanLength)).replacing(/<!--[\s\S]*?(?:-->|$)/, with: "")
-        return head.matches(of: /(?i)<meta\b[^>]*>/).compactMap { match in
-            let tag = match.output
-            if !tag.contains(/(?i)\bcontent\s*=/) {
-                return tag.firstMatch(of: /(?i)\scharset\s*=\s*["']?([^"'\s>\/]*)/).map { String($0.output.1) }
-            }
-            guard tag.contains(/(?i)\bhttp-equiv\s*=\s*["']?\s*content-type/) else { return nil }
-            return tag.firstMatch(of: /(?i)\bcontent\s*=\s*["']?[^"'>]*\bcharset\s*=\s*([^"'\s;>]*)/)
-                .map { String($0.output.1) }
-        }
-    }
+    /// How far into a document the viewport tag's doctype is looked for.
+    static let prescanLength = CharsetPrescan.length
 
     /// `document` with `viewport` right after its doctype, or at its start when it has none,
     /// unless it already has a viewport tag. After the doctype, the tag doesn't change the

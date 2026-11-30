@@ -126,3 +126,11 @@ li.task-list-item input[type="checkbox"] {
     overflow-y: hidden;
     padding: 0.25em 0;
 }
+
+/* An inline formula wider than its line scrolls sideways inside itself (render.js). */
+.inline-math {
+    display: inline-block;
+    max-width: 100%;
+    overflow-x: auto;
+    overflow-y: hidden;
+}
