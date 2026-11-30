@@ -57,6 +57,9 @@ struct LocalFilesTests {
             .appending(path: "margin-secret-\(UUID().uuidString).txt")
         try Data("Container secret".utf8).write(to: secret)
         defer { try? FileManager.default.removeItem(at: secret) }
+        let owners = Self.marginsOwnFolder.appending(path: "margin-shared-\(UUID().uuidString).txt")
+        try Data("Owner's note".utf8).write(to: owners)
+        defer { try? FileManager.default.removeItem(at: owners) }
         let shown = try await ShownDocument.showing(
             files: [
                 "Notes/Page.html": Data("<!doctype html><title>Page</title><p>Kiwi grove</p>".utf8),
@@ -77,7 +80,8 @@ struct LocalFilesTests {
             #expect((try? Data(contentsOf: file)) != nil, "the app can read \(file.path)")
         }
         let addresses =
-            ["data.json", "../secret.txt", "link.txt"] + outside.map { Self.pageAddress(of: $0).absoluteString }
+            ["data.json", Self.pageAddress(of: owners).absoluteString, "../secret.txt", "link.txt"]
+            + outside.map { Self.pageAddress(of: $0).absoluteString }
         let loaded = try await shown.json(
             [String?].self,
             """
@@ -88,6 +92,8 @@ struct LocalFilesTests {
         for (address, text) in zip(addresses, loaded) {
             if address == "data.json" {
                 #expect(text == #"{"fruit": "Guava"}"#, "the file beside the document loads")
+            } else if address.hasSuffix(owners.lastPathComponent) {
+                #expect(text == "Owner's note", "the file in Margin's own folder loads")
             } else {
                 // Only the size, so a binary file's bytes stay out of the report.
                 let bytes = text.map { $0.utf8.count }
@@ -122,6 +128,50 @@ struct LocalFilesTests {
         #expect(shown.reader.folderToOffer == nil, "no folder is offered")
     }
 
+    @Test("[LOCALFILES-1.2] shows an image above the document's folder when both are in Margin's own folder")
+    func showsAnImageAboveTheDocumentInMarginsOwnFolder() async throws {
+        let folder = Self.marginsOwnFolder.appending(
+            path: "Margin test \(UUID().uuidString)", directoryHint: .isDirectory)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let shown = try await ShownDocument.showing(
+            files: [
+                "Notes/Trip.md": Data("![logo](../assets/logo.png)\n".utf8),
+                "assets/logo.png": Self.png(width: 80, height: 40),
+            ],
+            opening: "Notes/Trip.md", in: folder)
+        defer { shown.close() }
+        #expect(try await shown.imageWidths() == ["logo": 80], "the image above the document's folder shows")
+        #expect(shown.reader.folderToOffer == nil, "no folder is offered")
+    }
+
+    @Test("[LOCALFILES-5.1] follows a link above the document's folder when both are in Margin's own folder")
+    func followsALinkAboveTheDocumentInMarginsOwnFolder() async throws {
+        let folder = Self.marginsOwnFolder.appending(
+            path: "Margin test \(UUID().uuidString)", directoryHint: .isDirectory)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let shown = try await ShownDocument.showing(
+            files: [
+                "Notes/Trip.md": Data("[day one](<../Days/Day 1.md>)\n".utf8),
+                "Days/Day 1.md": Data("# Day 1\n\nMango orchard\n".utf8),
+            ],
+            opening: "Notes/Trip.md", in: folder)
+        defer { shown.close() }
+        _ = try await shown.evaluate("document.querySelector('a').click(); return true")
+        var text = ""
+        for _ in 0..<50 where !text.contains("Mango orchard") && !text.contains("can’t find") {
+            try await Task.sleep(for: .milliseconds(200))
+            // The page is replaced while the link loads, and asking it then can fail.
+            text = (try? await shown.visibleText()) ?? ""
+        }
+        #expect(text.contains("Mango orchard"), "the link shows Day 1.md: \(text)")
+        #expect(shown.reader.folderToOffer == nil, "no folder is offered")
+    }
+
+    /// Margin's own folder, which Files shows as On My iPhone › Margin.
+    private static var marginsOwnFolder: URL {
+        FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+    }
+
     /// The address a page uses for `file`.
     private static func pageAddress(of file: URL) -> URL {
         var components = URLComponents()
@@ -147,10 +197,14 @@ struct LocalFilesTests {
 }
 
 extension ShownDocument {
-    /// Writes `files` (path → contents) into a new folder of their own, then shows the one at `path`.
-    fileprivate static func showing(files: [String: Data], opening path: String) async throws -> ShownDocument {
-        let folder = FileManager.default.temporaryDirectory.appending(
-            path: UUID().uuidString, directoryHint: .isDirectory)
+    /// Writes `files` (path → contents) into `folder`, by default a new folder of their own, then
+    /// shows the one at `path`.
+    fileprivate static func showing(files: [String: Data], opening path: String, in folder: URL? = nil) async throws
+        -> ShownDocument
+    {
+        let folder =
+            folder
+            ?? FileManager.default.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
         for (name, contents) in files {
             let file = folder.appending(path: name)
             try FileManager.default.createDirectory(
