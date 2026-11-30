@@ -21,22 +21,40 @@ extension DocumentBrowser {
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Allow Access to'")).firstMatch
     }
 
-    /// Whether the reader shows the image whose alternative text is `alt` at its full size, which is
-    /// wider than a broken image's placeholder, within `timeout` seconds.
+    /// Whether the reader shows the image whose alternative text is `alt` at the size of
+    /// ``photo()``, 200 × 100 points within 1, within `timeout` seconds. Only the photo itself has that
+    /// size: a broken image's placeholder is drawn smaller, or sometimes about the page's full width,
+    /// but never 200 × 100.
+    ///
+    /// It asks twice a second, each time for one snapshot, which throws rather than failing the test
+    /// when the image isn't there or the page changes under it. No XCTWaiter polls it: a snapshot one
+    /// was still taking when its wait ended failed the test as "Interrupted by waiter" (#128), and a
+    /// test that expects no image always waits to the end.
     func readerShowsImage(_ alt: String, timeout: TimeInterval = 30) -> Bool {
         let image = app.webViews.images[alt].firstMatch
-        let shown = NSPredicate { _, _ in image.exists && image.frame.width >= 150 }
-        return XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: shown, object: nil)], timeout: timeout)
-            == .completed
+        let size = Self.photoSize
+        let deadline = Date.now.addingTimeInterval(timeout)
+        repeat {
+            if let frame = try? image.snapshot().frame,
+                abs(frame.width - size.width) <= 1, abs(frame.height - size.height) <= 1
+            {
+                return true
+            }
+            Thread.sleep(forTimeInterval: 0.5)
+        } while Date.now < deadline
+        return false
     }
+
+    /// The size of ``photo()``, in pixels, which the reader shows as points.
+    static let photoSize = CGSize(width: 200, height: 100)
 
     /// A 200 × 100 PNG.
     static func photo() -> Data {
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
-        return UIGraphicsImageRenderer(size: CGSize(width: 200, height: 100), format: format).pngData { context in
+        return UIGraphicsImageRenderer(size: photoSize, format: format).pngData { context in
             UIColor.systemOrange.setFill()
-            context.fill(CGRect(x: 0, y: 0, width: 200, height: 100))
+            context.fill(CGRect(origin: .zero, size: photoSize))
         }
     }
 }

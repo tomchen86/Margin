@@ -5,6 +5,7 @@ struct MarginApp: App {
     #if DEBUG
         init() {
             LaunchDocument.openIfAsked()
+            LaunchDocument.shareCopyIfAsked()
         }
     #endif
 

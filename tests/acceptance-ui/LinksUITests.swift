@@ -10,15 +10,20 @@ final class LinksUITests: XCTestCase {
     // MARK: Leaving Margin
 
     func test_LINKS_1_1_handsWebLinksToTheBrowser() throws {
+        quitAtTheEnd("com.apple.mobilesafari")
         let browser = try openNotes(["Notes.md": "# Notes\n\nLychee orchard: [the web](https://margin.invalid/page)\n"])
         tapLink("the web", in: browser)
         let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
         XCTAssertTrue(safari.wait(for: .runningForeground, timeout: 30), "the default browser opens")
+        // Safari quits first, so Margin comes back without waiting on Safari's page. Activating Margin
+        // straight from Safari once timed out on a CI runner (#128).
+        safari.terminate()
         browser.app.activate()
         XCTAssertTrue(browser.readerShows("Lychee orchard"), "the reader stays on the document")
     }
 
     func test_LINKS_1_1_handsOtherAppsAddressesToTheSystem() throws {
+        quitAtTheEnd("com.apple.MobileSMS")
         let browser = try openNotes(["Notes.md": "# Notes\n\nLychee orchard: [a message](sms:5551234)\n"])
         tapLink("a message", in: browser)
         let messages = XCUIApplication(bundleIdentifier: "com.apple.MobileSMS")
@@ -57,7 +62,7 @@ final class LinksUITests: XCTestCase {
         XCTAssertTrue(goBack(in: browser).waitForExistence(timeout: 10), "Go Back appears")
         goBack(in: browser).tap()
         XCTAssertTrue(browser.readerShows("Lychee orchard"), "back on Notes.md")
-        assertTitle("Notes", in: browser)
+        assertTitle("Notes", notNaming: "Other", in: browser)
         assertNoGoBack(in: browser)
     }
 
@@ -74,6 +79,7 @@ final class LinksUITests: XCTestCase {
         XCTAssertTrue(goBack(in: browser).waitForExistence(timeout: 10), "Go Back appears")
         goBack(in: browser).tap()
         XCTAssertTrue(browser.readerShows("Lychee orchard"), "back on Notes.md")
+        assertTitle("Notes", notNaming: "Page", in: browser)
         assertNoGoBack(in: browser)
     }
 
@@ -232,7 +238,56 @@ final class LinksUITests: XCTestCase {
         return browser
     }
 
+    // MARK: The navigation bar
+
+    func test_LINKS_12_1_namesOnlyThePageShownInTheNavigationBar() throws {
+        let browser = try openNotes([
+            "Notes.md": "# Notes\n\nLychee orchard: [the other one](Other.md)\n",
+            "Other.md": "# Other\n\nMango orchard\n",
+        ])
+        tapLink("the other one", in: browser)
+        XCTAssertTrue(browser.readerShows("Mango orchard"), "the reader shows Other.md")
+        assertTitle("Other", in: browser)
+        assertNavigationBar(names: "Other", notNaming: "Notes", in: browser)
+        XCTAssertTrue(goBack(in: browser).waitForExistence(timeout: 10), "Go Back appears")
+        goBack(in: browser).tap()
+        XCTAssertTrue(browser.readerShows("Lychee orchard"), "back on Notes.md")
+        assertTitle("Notes", in: browser)
+        assertNavigationBar(names: "Notes", notNaming: "Other", in: browser)
+    }
+
     // MARK: Helpers
+
+    /// Quits the app `bundleIdentifier` when the test ends, pass or fail, so that neither the next
+    /// test nor a retry of this one starts with it in front (#128).
+    private func quitAtTheEnd(_ bundleIdentifier: String) {
+        addTeardownBlock {
+            let app = XCUIApplication(bundleIdentifier: bundleIdentifier)
+            if app.state != .notRunning { app.terminate() }
+        }
+    }
+
+    /// Checks, for up to 10 s, that one snapshot of the navigation bar holds an element labelled
+    /// `shown`, so it is the reader's bar, and none labelled `left`, or `left` and more after a
+    /// comma, as VoiceOver would read it.
+    private func assertNavigationBar(
+        names shown: String, notNaming left: String, in browser: DocumentBrowser, file: StaticString = #filePath,
+        line: UInt = #line
+    ) {
+        // Polled by hand, not by an XCTWaiter, as readerShowsImage is (#128).
+        let right = { (labels: [String]) in
+            labels.contains(shown) && !labels.contains { $0 == left || $0.hasPrefix(left + ",") }
+        }
+        let deadline = Date.now.addingTimeInterval(10)
+        var labels = navigationBarLabels(in: browser)
+        while !right(labels), Date.now < deadline {
+            Thread.sleep(forTimeInterval: 0.5)
+            labels = navigationBarLabels(in: browser)
+        }
+        XCTAssertTrue(
+            right(labels), "the navigation bar names \(shown), and nothing in it names \(left): \(labels)",
+            file: file, line: line)
+    }
 
     private func openNotes(_ files: [String: String], file: StaticString = #filePath, line: UInt = #line) throws
         -> DocumentBrowser
@@ -277,15 +332,31 @@ final class LinksUITests: XCTestCase {
             .completed, "no Go Back on the first page", file: file, line: line)
     }
 
-    /// Checks that the navigation bar names `name` exactly: an element labelled `name`, or
-    /// DocumentGroup's title button, labelled `name, Actions Menu`. `Other.md` and a page's own
-    /// `<title>` do not count.
+    /// Checks that the navigation bar names `name`: an element in it is labelled exactly `name`.
+    /// `Other.md` and a page's own `<title>` do not count. DocumentGroup's own title element can be
+    /// labelled with the first document's name whatever page shows (LINKS-12.1), so back on that
+    /// document the check also needs `notNaming`, the page left, to be named nowhere in the bar.
     private func assertTitle(
-        _ name: String, in browser: DocumentBrowser, file: StaticString = #filePath, line: UInt = #line
+        _ name: String, notNaming left: String? = nil, in browser: DocumentBrowser, file: StaticString = #filePath,
+        line: UInt = #line
     ) {
         let title = browser.app.navigationBars.descendants(matching: .any)
-            .matching(NSPredicate(format: "label == %@ OR label BEGINSWITH %@", name, name + ",")).firstMatch
+            .matching(NSPredicate(format: "label == %@", name)).firstMatch
         XCTAssertTrue(title.waitForExistence(timeout: 10), "the title names \(name)", file: file, line: line)
+        if let left { assertNavigationBar(names: name, notNaming: left, in: browser, file: file, line: line) }
+    }
+
+    /// Every label in the navigation bar, read from one snapshot of it, so the bar can't change
+    /// half-way through.
+    private func navigationBarLabels(in browser: DocumentBrowser) -> [String] {
+        guard let bar = try? browser.app.navigationBars.firstMatch.snapshot() else { return [] }
+        var labels: [String] = []
+        var pending = [bar]
+        while let element = pending.popLast() {
+            if !element.label.isEmpty { labels.append(element.label) }
+            pending += element.children
+        }
+        return labels
     }
 
     private func assertBelowTheToolbar(

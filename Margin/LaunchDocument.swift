@@ -32,6 +32,39 @@
             }
         }
 
+        /// The UI tests' way to share a file as a copy, as Mail and Messages share an attachment
+        /// (VIEW-16.1): with `-ShareCopy <path>`, the app opens the system share sheet for the file at
+        /// `path` once the document browser shows. The file is offered as data, so a receiver gets a
+        /// file the system writes for it rather than the file in place, and as its URL too, which
+        /// `View in Margin`'s activation rule asks for.
+        static func shareCopyIfAsked() {
+            let arguments = ProcessInfo.processInfo.arguments
+            guard let flag = arguments.firstIndex(of: "-ShareCopy"), flag + 1 < arguments.count else { return }
+            let url = URL(filePath: arguments[flag + 1])
+            Task {
+                var browser = shownBrowser()
+                while browser == nil {
+                    try? await Task.sleep(for: .milliseconds(100))
+                    browser = shownBrowser()
+                }
+                guard let browser else { return }
+                let type = UTType(filenameExtension: url.pathExtension) ?? .data
+                let provider = NSItemProvider()
+                provider.suggestedName = url.deletingPathExtension().lastPathComponent
+                provider.registerDataRepresentation(forTypeIdentifier: type.identifier, visibility: .all) { done in
+                    do { done(try Data(contentsOf: url), nil) } catch { done(nil, error) }
+                    return nil
+                }
+                provider.registerObject(url as NSURL, visibility: .all)
+                let sheet = UIActivityViewController(activityItems: [provider], applicationActivities: nil)
+                // On an iPhone the system's own actions fill the row and leave `View in Margin` behind
+                // View More, where the UI tests can't see it; without these it shows in the row.
+                sheet.excludedActivityTypes = [.copyToPasteboard, .addToReadingList, .print, .markupAsPDF]
+                sheet.popoverPresentationController?.sourceView = browser.view
+                browser.present(sheet, animated: true)
+            }
+        }
+
         /// Hands `url` to `browser`'s delegate, unless the browser shows the file as unavailable.
         private static func hand(_ url: URL, to browser: UIDocumentBrowserViewController) -> Bool {
             let type = UTType(filenameExtension: url.pathExtension) ?? .data

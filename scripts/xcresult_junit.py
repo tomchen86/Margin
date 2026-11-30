@@ -17,9 +17,13 @@ passed, and fails only when every run failed. A test case that passed only on a 
 listed as PASSED ON RETRY, with why its earlier run failed, and in the GitHub Actions job
 summary when GITHUB_STEP_SUMMARY is set, so a flaky test does not look like a clean pass.
 A bundle with no test results, such as one from a failed build, writes no file.
+
+A character XML 1.0 does not allow, such as a control character a failure message printed from
+a file's bytes, is written as the text \\uXXXX, so the report still parses.
 """
 import json
 import os
+import re
 import subprocess
 import sys
 import xml.etree.ElementTree as ET
@@ -27,6 +31,14 @@ from pathlib import Path
 
 SKIPPED = {"Skipped", "Expected Failure"}
 GROUPS = {"Unit test bundle", "UI test bundle", "Test Suite"}
+# Every character outside XML 1.0's Char production: C0 controls but tab, newline and carriage
+# return; lone surrogates; U+FFFE and U+FFFF.
+NOT_XML = re.compile("[^\t\n\r\u0020-\ud7ff\ue000-\ufffd\U00010000-\U0010ffff]")
+
+
+def xml_safe(text):
+    """`text` with each character XML 1.0 does not allow written as \\uXXXX."""
+    return NOT_XML.sub(lambda match: f"\\u{ord(match.group()):04x}", text)
 
 
 def last_component(identifier):
@@ -68,6 +80,54 @@ def cases(node, path):
         yield from cases(child, path)
 
 
+def junit(results):
+    """The JUnit report for `results`, xcresulttool's test results, with the counts of passed,
+    skipped and failed test cases and the (classname, name) of each that passed only on a retry."""
+    suites, counts, retried = {}, {"passed": 0, "skipped": 0, "failed": 0}, []
+    for root in results.get("testNodes", []):
+        for bundle_name, classname, name, node in cases(root, []):
+            bundle_name, classname, name = xml_safe(bundle_name), xml_safe(classname), xml_safe(name)
+            suite = suites.setdefault(bundle_name, ET.Element("testsuite", name=bundle_name))
+            case = ET.SubElement(suite, "testcase", classname=classname, name=name)
+            if "durationInSeconds" in node:
+                case.set("time", f"{node['durationInSeconds']:.3f}")
+            result = node.get("result", "")
+            if result == "Passed":
+                counts["passed"] += 1
+                failed = list(failed_runs(node))
+                if failed:
+                    retried.append((classname, name))
+                    why = [line for run in failed for line in [run.get("name", ""), *messages(run)]]
+                    print(f"PASSED ON RETRY {classname} {name}", *map(xml_safe, why), sep="\n    ", file=sys.stderr)
+                continue
+            text = xml_safe("\n".join(messages(node)))
+            if result in SKIPPED:
+                counts["skipped"] += 1
+                ET.SubElement(case, "skipped", message=xml_safe(result))
+            else:
+                counts["failed"] += 1
+                ET.SubElement(case, "failure", message=xml_safe(result) or "unknown result").text = text
+                # xcodebuild -quiet lists only failing identifiers; say what failed and why.
+                print(f"FAILED {classname} {name}", *text.splitlines(), sep="\n    ", file=sys.stderr)
+
+    report = ET.Element("testsuites")
+    for suite in suites.values():
+        testcases = suite.findall("testcase")
+        suite.set("tests", str(len(testcases)))
+        suite.set("failures", str(sum(1 for c in testcases if c.find("failure") is not None)))
+        suite.set("skipped", str(sum(1 for c in testcases if c.find("skipped") is not None)))
+        report.append(suite)
+    return report, counts, retried
+
+
+def summary_line(counts, retried):
+    """How many passed, how many of those only on a retry, how many were skipped and failed."""
+    passed = f"{counts['passed']} passed"
+    if retried:
+        passed += f" ({len(retried)} only on a retry)"
+    return f"{passed}, {counts['skipped']} skipped, {counts['failed']} failed"
+
+
 def main():
     if len(sys.argv) != 3:
         sys.exit("usage: xcresult_junit.py <result bundle> <JUnit XML file>")
@@ -83,47 +143,10 @@ def main():
     if run.returncode != 0:
         print(f"xcresult_junit: {bundle} has no test results: {run.stderr.strip()}", file=sys.stderr)
         return 0
-    results = json.loads(run.stdout)
-
-    suites, counts, retried = {}, {"passed": 0, "skipped": 0, "failed": 0}, []
-    for root in results.get("testNodes", []):
-        for bundle_name, classname, name, node in cases(root, []):
-            suite = suites.setdefault(bundle_name, ET.Element("testsuite", name=bundle_name))
-            case = ET.SubElement(suite, "testcase", classname=classname, name=name)
-            if "durationInSeconds" in node:
-                case.set("time", f"{node['durationInSeconds']:.3f}")
-            result = node.get("result", "")
-            if result == "Passed":
-                counts["passed"] += 1
-                failed = list(failed_runs(node))
-                if failed:
-                    retried.append((classname, name))
-                    why = [line for run in failed for line in [run.get("name", ""), *messages(run)]]
-                    print(f"PASSED ON RETRY {classname} {name}", *why, sep="\n    ", file=sys.stderr)
-                continue
-            text = "\n".join(messages(node))
-            if result in SKIPPED:
-                counts["skipped"] += 1
-                ET.SubElement(case, "skipped", message=result)
-            else:
-                counts["failed"] += 1
-                ET.SubElement(case, "failure", message=result or "unknown result").text = text
-                # xcodebuild -quiet lists only failing identifiers; say what failed and why.
-                print(f"FAILED {classname} {name}", *text.splitlines(), sep="\n    ", file=sys.stderr)
-
-    report = ET.Element("testsuites")
-    for suite in suites.values():
-        testcases = suite.findall("testcase")
-        suite.set("tests", str(len(testcases)))
-        suite.set("failures", str(sum(1 for c in testcases if c.find("failure") is not None)))
-        suite.set("skipped", str(sum(1 for c in testcases if c.find("skipped") is not None)))
-        report.append(suite)
+    report, counts, retried = junit(json.loads(run.stdout))
     out.parent.mkdir(parents=True, exist_ok=True)
     ET.ElementTree(report).write(out, encoding="utf-8", xml_declaration=True)
-    summary = ", ".join(f"{n} {label}" for label, n in counts.items())
-    if retried:
-        summary += f" ({len(retried)} of them passed only on a retry)"
-    print(f"xcresult_junit: {summary}; written to {out}")
+    print(f"xcresult_junit: {summary_line(counts, retried)}; written to {out}")
     write_job_summary(retried)
     return 0
 
