@@ -25,6 +25,11 @@ WHEN the owner opens a Markdown file (`.md`, `.markdown`, `.mdown`, `.mkd`, `.mk
 - **WHEN** the owner opens `Page.html` or `Page.htm`
 - **THEN** the reader shows the words in its body
 
+#### Scenario: from the document browser itself
+
+- **WHEN** the document browser lists one file of each kind and extension DOCUMENTS-1.2 names, `Notes.mkdn` and `Map.geojson` among them
+- **THEN** it offers every one of them, and tapping `Notes.mkdn` or `Map.geojson` opens it in the reader
+
 #### Scenario: XHTML
 
 - **WHEN** the owner opens `Page.xhtml`, which starts with `<?xml version="1.0" encoding="UTF-8"?>`, holds `<p>Kumquat<br>orchard</p>` with its `<br>` unclosed, and whose script adds `Pomelo` to the page

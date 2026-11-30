@@ -664,11 +664,9 @@ struct MarkdownTests {
         let shown = try await ShownDocument.show(
             files: ["Moves.md": Data(markdown.utf8), "images/photo.png": Data()], opening: "Moves.md")
         defer { shown.close() }
-        let opened = try #require(shown.reader.page.url)
+        // A refresh would have moved the page by now. The page's own location shows it; the
+        // reader's `page.url` doesn't follow a refresh, so it can't tell.
         try await Task.sleep(for: .seconds(2))
-        #expect(
-            shown.reader.page.url == opened,
-            "the refresh did not move the reader: \(String(describing: shown.reader.page.url))")
         struct Page: Decodable {
             let location, base, image, paragraph: String?
         }

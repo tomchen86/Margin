@@ -202,6 +202,77 @@ struct MathTests {
         #expect(abs(shift) <= 1, "y_i sits on the line's baseline, \(shift) pt off")
     }
 
+    @Test("[MARKDOWN-23.1] checks again when the page narrows and widens, so a formula scrolls only while too wide")
+    func checksAgainWhenThePageChangesWidth() async throws {
+        // About 60 letters: wider than a phone's column, narrower than an iPad's. The subscript gives
+        // the formula depth below its baseline, so a box that lifts it shows.
+        let name = String(repeating: "abcdefghij", count: 6)
+        let markdown = "Name: $\\mathrm{\(name)}_i$ ends.\n"
+        let wide = CGSize(width: 1194, height: 834)
+        let shown = try await ShownDocument.show(markdown, named: "Turning.md", in: wide)
+        defer { shown.close() }
+        let atFirst = try await shown.inlineFormula(containing: name)
+        #expect(!atFirst.scrolls && abs(atFirst.offset) <= 1, "on a wide page it fits, on the line: \(atFirst)")
+
+        for (size, label) in [
+            (ShownDocument.phone, "narrowed"), (wide, "widened again"), (ShownDocument.phone, "narrowed again"),
+        ] {
+            shown.window.frame = CGRect(origin: .zero, size: size)
+            var formula = try await shown.inlineFormula(containing: name)
+            let tooWide = size.width < wide.width
+            // MARKDOWN-23.1 keeps a formula that fits on the baseline; one that scrolls may sit lower.
+            for _ in 0..<20
+            where formula.scrolls != tooWide || !formula.pageFits || (!tooWide && abs(formula.offset) > 1) {
+                try await shown.settle(0.25)
+                formula = try await shown.inlineFormula(containing: name)
+            }
+            #expect(formula.pageFits, "\(label): the page does not scroll sideways: \(formula)")
+            #expect(formula.scrolls == tooWide, "\(label): the formula scrolls only while too wide: \(formula)")
+            if !tooWide {
+                #expect(
+                    abs(formula.offset) <= 1,
+                    "\(label): the formula, which fits, sits on the line's baseline: \(formula)")
+            }
+        }
+    }
+}
+
+extension ShownDocument {
+    /// For the inline formula whose TeX contains `tex`: whether a box between it and its paragraph
+    /// scrolls sideways, how far its line's baseline sits from the paragraph's, and whether the page
+    /// itself fits the window.
+    fileprivate func inlineFormula(containing tex: String) async throws -> (
+        scrolls: Bool, offset: Double, pageFits: Bool
+    ) {
+        let found = try await json(
+            [Double].self,
+            """
+            const annotation = [...document.querySelectorAll("annotation")].find(a => a.textContent.includes(tex));
+            const formula = annotation?.closest(".katex");
+            const paragraph = formula?.closest("p");
+            const line = formula?.querySelector(".katex-html > span");
+            if (!formula || !paragraph || !line) return [];
+            let scrolls = 0;
+            for (let e = formula; e && e !== paragraph; e = e.parentElement) {
+              const overflow = getComputedStyle(e).overflowX;
+              if ((overflow === "auto" || overflow === "scroll") && e.scrollWidth > e.clientWidth + 1) scrolls = 1;
+            }
+            const marker = () => {
+              const box = document.createElement("span");
+              box.style.cssText = "display: inline-block; width: 0; height: 0; padding: 0; border: 0";
+              return box;
+            };
+            const outside = marker(), inside = marker();
+            paragraph.prepend(outside);
+            line.prepend(inside);
+            const offset = inside.getBoundingClientRect().top - outside.getBoundingClientRect().top;
+            outside.remove();
+            inside.remove();
+            return [scrolls, offset, document.documentElement.scrollWidth <= innerWidth ? 1 : 0];
+            """, ["tex": tex])
+        try #require(found.count == 3, "the formula is typeset")
+        return (found[0] == 1, found[1], found[2] == 1)
+    }
 }
 
 extension ShownDocument {

@@ -83,20 +83,29 @@ struct DocumentBrowser {
     /// XCUITest waits for Margin to be idle before a tap, but not for the system document browser,
     /// which runs in a process of its own. On a slow runner the browser can drop a tap that arrives
     /// before it handles taps. So while the browser still offers the file and the reader shows
-    /// nothing, the file is tapped again: up to three taps, about 10 s apart.
+    /// nothing, the file is tapped again: up to three taps, about 10 s apart. A tap counts as taken,
+    /// and is not repeated, once the browser stops offering the file or the document's navigation
+    /// bar appears, so a document that is slow to show is not asked for twice (#46).
     func open(_ name: String, file: StaticString = #filePath, line: UInt = #line) {
         let cell = cell(name)
         XCTAssertTrue(cell.waitForExistence(timeout: 30), "the browser lists \(name)", file: file, line: line)
         // The reader's Back button is no sign the file opened: it sits behind the launch card
         // while the browser shows.
         let readerText = app.webViews.staticTexts.firstMatch
+        // A tap that registers adds a navigation bar named after the document within a second,
+        // though the document can take much longer to show. Bars of documents opened before can
+        // stay behind the browser, so only a new one counts.
+        let bars = app.navigationBars.matching(NSPredicate(format: "identifier BEGINSWITH %@", name))
         for tap in 1...3 {
+            let barsBefore = bars.count
             cell.tap()
             guard tap < 3 else { return }
             let deadline = Date.now.addingTimeInterval(10)
             repeat {
                 let browserOffersFile = cell.exists && cell.isHittable
-                if !browserOffersFile || (readerText.exists && readerText.isHittable) { return }
+                if !browserOffersFile || bars.count > barsBefore || (readerText.exists && readerText.isHittable) {
+                    return
+                }
                 Thread.sleep(forTimeInterval: 0.5)
             } while Date.now < deadline
         }

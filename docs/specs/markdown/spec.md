@@ -335,6 +335,11 @@ WHEN a fenced code block names a language of highlight.js's common build, by its
 - **WHEN** a `swift` block is shown in light mode, then in dark mode
 - **THEN** its keyword `func` takes a different color in each mode, and in each it contrasts with the block's background at least 3 to 1
 
+#### Scenario: switching while shown
+
+- **WHEN** a `swift` block is shown in light mode, then the mode changes to dark while it is shown, then back
+- **THEN** its keyword `func` takes dark mode's color without reopening, still standing out from the block's plain text, and light mode's color again
+
 ### Requirement: MARKDOWN-22.1 No guessing
 
 WHEN a code block names no language, or one highlight.js's common build does not know, the reader SHALL show it monospaced in one color, without guessing a language.
@@ -352,6 +357,11 @@ WHEN an inline formula is wider than the column, the reader SHALL let it scroll 
 
 - **WHEN** a paragraph on a page 402 points wide holds `$\mathrm{…}$` around 300 letters, and another paragraph reads `Area $y_i$ here`
 - **THEN** the long formula scrolls sideways inside the column, the page does not, and the `y` of `y_i` sits on the baseline of `Area` and `here`
+
+#### Scenario: the page turns
+
+- **WHEN** a paragraph holds a formula about 60 letters wide, shown on a page 1194 points wide, which then narrows to 402 points, widens again, and narrows again
+- **THEN** the formula scrolls sideways only while the page is 402 points wide, sits on the line's baseline while the page is wide, and the page never scrolls sideways
 
 ### Requirement: MARKDOWN-24.1 A scrolling formula on the baseline
 

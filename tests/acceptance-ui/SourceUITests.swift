@@ -84,6 +84,61 @@ final class SourceUITests: XCTestCase {
             .completed, "Find finds the source's characters")
     }
 
+    func test_READING_6_1_growsTheSourceAtTheLargestTextSize() throws {
+        let regular = try sourceLineHeight()
+        let largest = try sourceLineHeight(
+            arguments: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
+        XCTAssertGreaterThan(
+            largest, 2 * regular, "the source's line grows from \(regular) to more than twice that: \(largest)")
+    }
+
+    func test_READING_15_1_offersViewRenderedInPlaceOfViewSource() throws {
+        let browser = try DocumentBrowser.files(["Notes.md": "# Title\n\nSome **bold** words.\n"])
+        browser.launchOpening("Notes.md")
+        XCTAssertTrue(browser.readerShows("Some"))
+        try assertMenu(offers: "View Source", not: "View Rendered", in: browser)
+        try choose("View Source", in: browser)
+        XCTAssertTrue(browser.readerShows("**bold**"), "the source shows")
+        try assertMenu(offers: "View Rendered", not: "View Source", in: browser)
+        try choose("View Rendered", in: browser)
+        XCTAssertTrue(browser.readerShows("Title"), "the rendered page is back")
+        try assertMenu(offers: "View Source", not: "View Rendered", in: browser)
+    }
+
+    /// Opens the `More` menu, checks that it offers `offered` and not `missing`, and closes it again.
+    private func assertMenu(
+        offers offered: String, not missing: String, in browser: DocumentBrowser, file: StaticString = #filePath,
+        line: UInt = #line
+    ) throws {
+        let more = browser.app.buttons["More"].firstMatch
+        XCTAssertTrue(more.waitForExistence(timeout: 10), "the toolbar has a More menu", file: file, line: line)
+        more.tap()
+        XCTAssertTrue(
+            browser.app.buttons[offered].firstMatch.waitForExistence(timeout: 5), "the More menu offers \(offered)",
+            file: file, line: line)
+        XCTAssertFalse(browser.app.buttons[missing].exists, "and not \(missing)", file: file, line: line)
+        // A tap outside the menu closes it.
+        browser.app.webViews.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8)).tap()
+        XCTAssertTrue(
+            browser.app.buttons[offered].firstMatch.waitForNonExistence(timeout: 5), "the menu closes", file: file,
+            line: line)
+    }
+
+    /// Opens a Markdown file's source in a new launch with `arguments`, and measures how tall a line
+    /// of it is.
+    private func sourceLineHeight(arguments: [String] = []) throws -> CGFloat {
+        let browser = try DocumentBrowser.files(
+            ["Notes.md": Data("# Notes\n\nLychee orchard\n".utf8)], arguments: arguments)
+        defer { browser.app.terminate() }
+        browser.launchOpening("Notes.md")
+        XCTAssertTrue(browser.readerShows("Lychee orchard"))
+        try choose("View Source", in: browser)
+        XCTAssertTrue(browser.readerShows("# Notes"), "the source shows")
+        return browser.app.webViews.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Lychee orchard'"))
+            .firstMatch
+            .frame.height
+    }
+
     /// Chooses `item` in the toolbar's More menu.
     private func choose(_ item: String, in browser: DocumentBrowser, file: StaticString = #filePath, line: UInt = #line)
         throws

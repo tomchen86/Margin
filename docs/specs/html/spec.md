@@ -39,6 +39,11 @@ WHEN an HTML document has no viewport tag, the reader SHALL lay it out as wide a
 - **WHEN** a document without a viewport tag is shown on a page 402 points wide
 - **THEN** it is laid out 402 points wide, not at a desktop width
 
+#### Scenario: no doctype either
+
+- **WHEN** a document of a single paragraph, with neither a doctype nor a viewport tag, is shown on a page 402 points wide
+- **THEN** it is laid out 402 points wide, unzoomed
+
 #### Scenario: the document's own viewport tag
 
 - **WHEN** a document holds `<meta name="viewport" content="width=600">`
@@ -75,6 +80,11 @@ WHEN an HTML document's script calls `alert`, `confirm`, or `prompt`, the reader
 
 - **WHEN** a script calls `alert`, then `confirm`, then `prompt`, and writes down what they returned
 - **THEN** no dialog appears, and the script writes `false` and `null`
+
+#### Scenario: the browser's own functions
+
+- **WHEN** the document's script looks at `alert`, `confirm`, and `prompt`
+- **THEN** they are WebKit's own functions, not ones a script of the reader's has put in their place
 
 ### Requirement: HTML-6.2 Its own charset
 
@@ -129,6 +139,21 @@ WHEN an HTML document without a byte-order mark declares a charset the Encoding 
 
 - **WHEN** a document declares `iso-2022-kr` and holds `<p>Kumquat</p>`
 - **THEN** the page shows a single replacement mark (`�`) and not `Kumquat`, and so does the source
+
+#### Scenario: a declaration in a comment
+
+- **WHEN** a document's only `<meta charset="koi8-r">` is inside a comment, and it holds `中文 café` in UTF-8
+- **THEN** the declaration counts as none: the reader shows `中文 café`, decoded as UTF-8 (DOCUMENTS-8.1), and so does the source
+
+#### Scenario: a comment that pushes a declaration past byte 1024
+
+- **WHEN** a document's body starts with a paragraph and a comment, its `<meta charset="windows-1252">` starts after byte 1100, and its text `Café` is UTF-8
+- **THEN** the declaration counts as none: the reader shows `Café`, decoded as UTF-8, and so does the source
+
+#### Scenario: a byte-order mark
+
+- **WHEN** a document starts with a UTF-8 byte-order mark, declares `windows-1252`, and holds `Café` in UTF-8
+- **THEN** the mark wins: the reader shows `Café`, decoded as UTF-8 (DOCUMENTS-10.1), and so does the source
 
 ### Requirement: HTML-7.1 An XML declaration's charset
 
