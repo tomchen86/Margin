@@ -52,6 +52,11 @@ The reader SHALL show Markdown documents and documents shown as their text with 
 - **WHEN** the mode changes from light to dark while a document is shown
 - **THEN** the page turns dark without reopening
 
+#### Scenario: quotes and inline code
+
+- **WHEN** a Markdown document's quote and its inline `code` are shown in light mode, then in dark mode
+- **THEN** each takes another color in dark mode than in light mode, and in each mode contrasts with the background behind it at least 3 to 1
+
 ### Requirement: READING-5.1 Find
 
 WHEN the owner chooses Find in the `More` menu, or presses ⌘F on a hardware keyboard, the reader SHALL show the system find bar, which finds what the owner types on the page.
@@ -208,3 +213,26 @@ WHEN the owner taps `Contents`, the app SHALL show the table of contents as a sh
 
 - **WHEN** the owner taps `Contents` on an iPad in full screen, then again with Margin in a narrow Split View
 - **THEN** the list shows in a popover pointing at the button, then as a sheet
+
+### Requirement: READING-14.1 The source reads like the reader's own pages
+
+WHILE the reader shows a document's source (READING-6.1), it SHALL show it light or dark as READING-4.1 describes, and, on a page wider than 80 characters of text, wrapped at 80 characters in a column centered on the page, as DOCUMENTS-7.3 shows a text file.
+
+#### Scenario: dark mode
+
+- **WHEN** the owner chooses View Source for a Markdown or an HTML document in dark mode
+- **THEN** the source shows light text on a dark background, an HTML document's included, whatever colors its page has
+
+#### Scenario: iPad in landscape
+
+- **WHEN** the source of a document holding a 200-character line is shown on a page 1194 points wide
+- **THEN** the line wraps after 80 characters, with as much space left of the column as right of it
+
+### Requirement: READING-15.1 View Rendered in place of View Source
+
+WHILE the reader shows a document's source, the `More` menu SHALL offer View Rendered in place of View Source, and View Source again once the rendered page shows.
+
+#### Scenario: there and back
+
+- **WHEN** the owner opens the `More` menu on a Markdown document, chooses View Source, opens it again, chooses View Rendered, and opens it once more
+- **THEN** the menu offers View Source and no View Rendered, then View Rendered and no View Source, then View Source again

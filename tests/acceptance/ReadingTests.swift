@@ -57,9 +57,27 @@ struct ReadingTests {
         }
     }
 
-    @Test("[READING-4.1] turns dark at once when the mode changes while a document is shown")
-    func switchesWhileOpen() async throws {
-        let shown = try await Self.show("# Title\n\nLychee orchard\n", named: "Switch.md", style: .light)
+    @Test(
+        "[READING-4.1] gives a quote and inline code colors of their own in each mode, readable on the page",
+        arguments: ["> Quoted lychee", "Some `inline lychee` code"])
+    func colorsQuotesAndCodeForTheMode(markdown: String) async throws {
+        let text = markdown.contains("Quoted") ? "Quoted lychee" : "inline lychee"
+        var seen: [String] = []
+        for style in [UIUserInterfaceStyle.light, .dark] {
+            let shown = try await Self.show("# Title\n\n\(markdown)\n", named: "Parts.md", style: style)
+            let part = try await Self.contrast(of: text, in: shown)
+            shown.close()
+            #expect(part.contrast >= 3, "\(text) is readable in \(style == .dark ? "dark" : "light") mode: \(part)")
+            seen.append(part.color)
+        }
+        #expect(seen[0] != seen[1], "\(text) takes another color in dark mode, not light mode's: \(seen)")
+    }
+
+    @Test(
+        "[READING-4.1] turns dark at once when the mode changes while a document is shown",
+        arguments: [("Switch.md", "# Title\n\nLychee orchard\n"), ("Switch.txt", "Lychee orchard\n")])
+    func switchesWhileOpen(name: String, contents: String) async throws {
+        let shown = try await Self.show(contents, named: name, style: .light)
         defer { shown.close() }
         let light = try await Self.colors(of: "Lychee orchard", in: shown)
         #expect(light.background > 0.8, "light at first: \(light)")
@@ -133,6 +151,52 @@ struct ReadingTests {
             return { dark: matchMedia("(prefers-color-scheme: dark)").matches,
                      background: background() ?? -1,
                      text: holder ? luminance(getComputedStyle(holder).color) : -1 };
+            """, ["text": text], in: shown)
+    }
+
+    /// The color of the element that holds `text`, and its contrast with the background behind it,
+    /// the first background color up its ancestors that isn't transparent, with the text's own alpha
+    /// blended over it.
+    private struct Part: Decodable, CustomStringConvertible {
+        let color: String
+        let contrast: Double
+
+        var description: String { "\(color), contrast \(contrast)" }
+    }
+
+    private static func contrast(of text: String, in shown: ShownDocument) async throws -> Part {
+        try await json(
+            Part.self,
+            """
+            const rgba = color => { const [r, g, b, a = 1] = (color.match(/[\\d.]+/g) ?? []).map(Number); return [r, g, b, a]; };
+            const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+            let holder = null;
+            for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+              if (node.data.includes(text)) { holder = node.parentElement; break; }
+            }
+            if (!holder) return { color: "none", contrast: 0 };
+            let background = [255, 255, 255, 1];
+            for (let e = holder; e; e = e.parentElement) {
+              const [r, g, b, a] = rgba(getComputedStyle(e).backgroundColor);
+              if (r !== undefined && a > 0) { background = [r, g, b, 1]; break; }
+              if (e === document.documentElement) {
+                const canvas = document.createElement("div");
+                canvas.style.backgroundColor = "Canvas";
+                document.documentElement.append(canvas);
+                const [cr, cg, cb] = rgba(getComputedStyle(canvas).backgroundColor);
+                canvas.remove();
+                background = [cr, cg, cb, 1];
+              }
+            }
+            const color = getComputedStyle(holder).color;
+            const [r, g, b, a] = rgba(color);
+            const blended = [r, g, b].map((c, i) => c * a + background[i] * (1 - a));
+            const luminance = rgb => {
+              const [lr, lg, lb] = rgb.map(c => { c /= 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; });
+              return 0.2126 * lr + 0.7152 * lg + 0.0722 * lb;
+            };
+            const [l1, l2] = [luminance(blended), luminance(background.slice(0, 3))].sort((x, y) => y - x);
+            return { color, contrast: (l1 + 0.05) / (l2 + 0.05) };
             """, ["text": text], in: shown)
     }
 

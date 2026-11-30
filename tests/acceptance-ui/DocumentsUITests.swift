@@ -42,6 +42,28 @@ final class DocumentsUITests: XCTestCase {
         XCTAssertFalse(browser.readerShows("<p>", timeout: 2), "the page shows none of its markup")
     }
 
+    func test_DOCUMENTS_1_2_theDocumentBrowserOffersMarkdownAndHTML() throws {
+        try assertTheBrowserOffers(
+            [
+                "Apricot.md": "Apricot orchard", "Banana.markdown": "Banana orchard", "Cherry.mdown": "Cherry orchard",
+                "Damson.mkd": "Damson orchard", "Notes.mkdn": "Elder orchard", "README.MD": "Capital orchard",
+                "Fig.html": "<!doctype html><p>Fig orchard</p>", "Grape.htm": "<!doctype html><p>Grape orchard</p>",
+                "Page.xhtml": "<!doctype html><p>Kumquat orchard</p>",
+            ], opening: "Notes", showing: "Elder orchard")
+    }
+
+    func test_DOCUMENTS_1_2_theDocumentBrowserOffersTextJSONYAMLAndXML() throws {
+        try assertTheBrowserOffers(
+            [
+                "Kiwi.txt": "Kiwi orchard", "Lemon.swift": "let lemon = 1", "Mango.log": "12:00 Mango orchard",
+                "Nectarine.json": #"{"fruit": "Nectarine"}"#, "Orange.yaml": "fruit: Orange",
+                "Peach.yml": "fruit: Peach",
+                "Quince.xml": #"<?xml version="1.0"?><fruit>Quince</fruit>"#,
+                "Tangerine.svg": #"<svg xmlns="http://www.w3.org/2000/svg"><text>Tangerine</text></svg>"#,
+                "Map.geojson": #"{"type": "Feature", "properties": {"name": "Ugli orchard"}}"#,
+            ], opening: "Map", showing: "Ugli orchard")
+    }
+
     func test_DOCUMENTS_1_2_opensPlainTextSourceCodeAndLogs() throws {
         try opensEach([
             "Kiwi.txt": "Kiwi orchard",
@@ -108,6 +130,23 @@ final class DocumentsUITests: XCTestCase {
         XCTAssertFalse(
             fileAction.waitForExistence(timeout: 3),
             "the title offers no Rename, Move, or Duplicate, but shows \(fileAction.label)")
+    }
+
+    /// Shows `files` in the document browser itself, not through `-OpenDocument`, and checks that it
+    /// offers every one of them, then taps the one whose name starts with `name` and checks that the
+    /// reader shows `text`.
+    private func assertTheBrowserOffers(
+        _ files: [String: String], opening name: String, showing text: String, file: StaticString = #filePath,
+        line: UInt = #line
+    ) throws {
+        let browser = try DocumentBrowser.launch(with: files)
+        for path in files.keys.sorted() {
+            let cell = browser.cell(String(path.prefix { $0 != "." }))
+            XCTAssertTrue(cell.waitForExistence(timeout: 30), "the browser lists \(path)", file: file, line: line)
+            XCTAssertTrue(cell.isEnabled, "the browser offers \(path)", file: file, line: line)
+        }
+        browser.open(name, file: file, line: line)
+        XCTAssertTrue(browser.readerShows(text), "tapping \(name) opens it in the reader", file: file, line: line)
     }
 
     /// Opens each file from one folder and checks that the reader shows its words.

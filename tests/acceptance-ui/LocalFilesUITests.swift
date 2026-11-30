@@ -94,6 +94,7 @@ final class LocalFilesUITests: XCTestCase {
         _ offer: XCUIElement, in browser: DocumentBrowser, file: StaticString = #filePath, line: UInt = #line
     ) {
         XCTAssertEqual(browser.app.alerts.count, 0, "no alert", file: file, line: line)
+        XCTAssertEqual(browser.app.sheets.count, 0, "no sheet, such as a confirmation dialog", file: file, line: line)
         let window = browser.app.windows.firstMatch.frame
         XCTAssertGreaterThan(offer.frame.minY, window.midY, "in the lower half: \(offer.frame)", file: file, line: line)
         XCTAssertLessThanOrEqual(

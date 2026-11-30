@@ -229,6 +229,33 @@ struct LocalFilesTests {
         #expect(shown.reader.folderToOffer == nil, "no folder is offered")
     }
 
+    @Test(
+        "[LOCALFILES-1.2] [LOCALFILES-5.1] serves a document that is a symbolic link from the folder that holds the link"
+    )
+    func servesALinkedDocumentFromTheLinksFolder() async throws {
+        let root = FileManager.default.temporaryDirectory.appending(
+            path: UUID().uuidString, directoryHint: .isDirectory)
+        let files = [
+            root.appending(path: "Other/Real.md"): Data("![a](a.png)\n\n![b](../Other/b.png)\n".utf8),
+            root.appending(path: "Other/b.png"): Self.png(width: 90, height: 45),
+            root.appending(path: "Notes/a.png"): Self.png(width: 80, height: 40),
+        ]
+        for (file, contents) in files {
+            try FileManager.default.createDirectory(
+                at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try contents.write(to: file)
+        }
+        // Notes/Link.md is a link to Other/Real.md: the owner opens the link.
+        let link = root.appending(path: "Notes/Link.md")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: root.appending(path: "Other/Real.md"))
+        let shown = try await ShownDocument.show(link)
+        defer { shown.close() }
+        #expect(
+            try await shown.imageWidths() == ["a": 80, "b": 0],
+            "a.png beside the link shows; b.png beside the link's target does not")
+        #expect(shown.reader.folderToOffer == nil, "no folder is offered")
+    }
+
     /// Margin's own folder, which Files shows as On My iPhone › Margin.
     private static var marginsOwnFolder: URL {
         FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]

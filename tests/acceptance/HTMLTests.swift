@@ -64,7 +64,14 @@ struct HTMLTests {
             ],
             opening: "Page.html")
         defer { shown.close() }
-        try await shown.settle(1)
+        // The script fetches data.json after the page loads, so wait for it, up to 10 s.
+        _ = try await shown.evaluate(
+            """
+            for (let tries = 0; tries < 100 && !document.getElementById("data")?.textContent; tries++) {
+              await new Promise(resolve => setTimeout(resolve, 100));
+            }
+            return true
+            """)
         struct Page: Decodable {
             let styled, ran, data: String?
             let photo: Int
@@ -123,6 +130,17 @@ struct HTMLTests {
     @Test("[HTML-2.1] lays out a document without a viewport tag at the screen's width")
     func usesTheDevicesWidth() async throws {
         let shown = try await ShownDocument.show("<!doctype html><p>No viewport tag</p>", named: "Narrow.html")
+        defer { shown.close() }
+        let width = try await shown.json(
+            [Double].self, "return [document.querySelector('p') ? 1 : 0, innerWidth, visualViewport.scale]")
+        #expect(width.first == 1, "the reader renders the HTML")
+        #expect(abs((width.dropFirst().first ?? 0) - ShownDocument.phone.width) < 1, "402 points wide: \(width)")
+        #expect(abs((width.last ?? 0) - 1) < 0.01, "unzoomed: \(width)")
+    }
+
+    @Test("[HTML-2.1] lays out a document without a doctype or a viewport tag at the screen's width")
+    func usesTheDevicesWidthWithoutADoctype() async throws {
+        let shown = try await ShownDocument.show("<p>No doctype, no viewport tag</p>", named: "Bare.html")
         defer { shown.close() }
         let width = try await shown.json(
             [Double].self, "return [document.querySelector('p') ? 1 : 0, innerWidth, visualViewport.scale]")
@@ -206,6 +224,9 @@ struct HTMLTests {
         try await shown.settle()
         let result = try await shown.evaluate("return document.body?.dataset.result ?? null")
         #expect(result as? String == "[false,null]", "confirm returns false and prompt null")
+        let native = try await shown.evaluate(
+            "return [alert, confirm, prompt].every(f => String(f).includes('[native code]'))")
+        #expect(native as? Bool == true, "the page's alert, confirm, and prompt are WebKit's own, not a script's")
         #expect(shown.window.rootViewController?.presentedViewController == nil, "no dialog appears")
     }
 
@@ -275,6 +296,31 @@ struct HTMLTests {
             before + Self.padding(1150 - before.utf8.count) + "</p>" + #"<meta charset="windows-1252">"#
             + "<p>Café au lait</p></body></html>"
         try await Self.expectDecoded(Data(html.utf8), page: "Café au lait", source: html)
+    }
+
+    @Test("[HTML-6.2] counts a declaration inside a comment as none")
+    func ignoresADeclarationInAComment() async throws {
+        let html =
+            #"<!doctype html><html><head><!-- <meta charset="koi8-r"> --></head><body><p>中文 café</p></body></html>"#
+        try await Self.expectDecoded(Data(html.utf8), page: "中文 café", source: html)
+    }
+
+    @Test("[HTML-6.2] counts a declaration that a comment in the body pushes past byte 1024 as none")
+    func ignoresADeclarationACommentPushesTooFar() async throws {
+        let before = "<!doctype html><html><head><title>Far</title></head><body><p>Lychee orchard.</p><!-- "
+        let html =
+            before + Self.padding(1100 - before.utf8.count) + " -->" + #"<meta charset="windows-1252">"#
+            + "<p>Café au lait</p></body></html>"
+        let meta = try #require(html.range(of: "<meta"))
+        try #require(html[..<meta.lowerBound].utf8.count > 1100, "the declaration starts past byte 1100")
+        try await Self.expectDecoded(Data(html.utf8), page: "Café au lait", source: html)
+    }
+
+    @Test("[HTML-6.2] lets a byte-order mark win over a declaration")
+    func letsAByteOrderMarkWin() async throws {
+        let html =
+            #"<!doctype html><html><head><meta charset="windows-1252"></head><body><p>Café au lait</p></body></html>"#
+        try await Self.expectDecoded(Data([0xEF, 0xBB, 0xBF]) + Data(html.utf8), page: "Café au lait", source: html)
     }
 
     @Test("[HTML-6.2] skips a label it does not know for the next declaration")
