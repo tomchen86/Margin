@@ -85,9 +85,9 @@ IF the owner taps a link to a file that does not exist, THEN the reader SHALL sh
 - **WHEN** the owner taps a link to `missing.md`, which does not exist
 - **THEN** the reader shows `Margin can’t find “missing.md”.`, and `Go Back` returns to the document
 
-### Requirement: LINKS-7.1 Files out of reach
+### Requirement: LINKS-7.2 Files out of reach
 
-WHEN the owner taps a link to a file that iOS keeps out of the app's reach, the app SHALL offer access to a folder as LOCALFILES-2.1 describes, and once the owner grants it (LOCALFILES-3.1), the reader SHALL show the file.
+WHEN the owner taps a link to a file that LOCALFILES-2.2 offers a folder for, a regular file in the document's location that iOS keeps out of the app's reach, the app SHALL offer access to that folder as LOCALFILES-2.2 describes, and once the owner grants it (LOCALFILES-3.1), the reader SHALL show the file.
 
 #### Scenario: a document in a sibling folder
 

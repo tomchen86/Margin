@@ -421,6 +421,29 @@ struct MarkdownTests {
         #expect(page.rules == 2 && page.paragraphs == ["Note: see: below", "After."], "\(page)")
     }
 
+    @Test(
+        "[MARKDOWN-7.2] shows lines whose keys YAML reads as one key twice as Markdown, not front matter",
+        arguments: [
+            ("1: a", "01: b"), ("0x1: a", "1: b"), ("0o1: a", "1: b"), ("true: a", "True: b"), ("~: a", "null: b"),
+        ])
+    func showsKeysYAMLReadsAsTheSameAsMarkdown(first: String, second: String) async throws {
+        let shown = try await ShownDocument.show("---\n\(first)\n\(second)\n---\n\nAfter.", named: "Twice.md")
+        defer { shown.close() }
+        let page = try await shown.blocks()
+        #expect(page.preformatted.isEmpty, "no monospaced block for \(first) and \(second): \(page)")
+        #expect(page.rules >= 1 && page.paragraphs.last == "After.", "the lines show as Markdown: \(page)")
+    }
+
+    @Test(
+        "[MARKDOWN-7.2] shows keys YAML reads as different as front matter: in case, a string and a number, an int and a float",
+        arguments: [("a: x", "A: y"), (#""1": x"#, "1: y"), ("1: x", "1.0: y")])
+    func showsKeysYAMLReadsAsDifferentAsFrontMatter(first: String, second: String) async throws {
+        let shown = try await ShownDocument.show("---\n\(first)\n\(second)\n---\n\nAfter.", named: "Different.md")
+        defer { shown.close() }
+        let page = try await shown.blocks()
+        #expect(page.preformatted == ["\(first)\n\(second)"], "front matter: \(page)")
+    }
+
     @Test("[MARKDOWN-7.2] shows two --- lines with nothing between as two rules")
     func showsNothingBetweenAsRules() async throws {
         let shown = try await ShownDocument.show("---\n---\n# Heading", named: "Empty.md")

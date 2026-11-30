@@ -162,7 +162,7 @@ final class LinksUITests: XCTestCase {
 
     // MARK: Out of reach
 
-    func test_LINKS_7_1_offersAccessThenOpensALinkOutOfReach() throws {
+    func test_LINKS_7_2_offersAccessThenOpensALinkOutOfReach() throws {
         let browser = try DocumentBrowser.files(
             [
                 "Trips/Notes/Trip.md": Data("# Trip\n\nLychee orchard: [day one](<../Days/Day 1.md>)\n".utf8),

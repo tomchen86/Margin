@@ -176,7 +176,7 @@ struct ReaderSchemeHandler: URLSchemeHandler {
 
     /// The page for a file a link leads to: a document as the document browser would show it, an
     /// image or other media as it is, or a message for a file the reader can't show or can't find.
-    /// A file out of reach throws, so the page stays and the reader offers its folder (LINKS-7.1).
+    /// A file out of reach throws, so the page stays and the reader offers its folder (LINKS-7.2).
     private static func linkedPage(_ file: URL, documentURL: URL, grants: FolderGrants, query: String?) throws
         -> Resource
     {
