@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Traced coverage (skills/review-pr, step 6): run only the acceptance tests, the ones that cite
 # requirement IDs, with coverage on (UI tests count for the app they launch), then list what they
-# left unexecuted in the app and in MarginReader: functions no acceptance test called, and regions
+# left unexecuted in the app, in the View in Margin extension, and in
+# MarginReader: functions no acceptance test called, and regions
 # none executed. Swift's coverage counts regions, not branches; each side of an if, guard, switch
 # case, ?:, &&, or || is a region.
 #
@@ -44,5 +45,9 @@ for binary in "$products/Margin.app/Margin.debug.dylib" "$products/Margin.app/Ma
   [ -f "$binary" ] && binaries+=("$binary")
 done
 [ ${#binaries[@]} -gt 0 ] || { echo "coverage.sh: no app binary in $products/Margin.app" >&2; exit 1; }
+# The View in Margin extension's code is in its own executable (it builds no debug dylib).
+extension="$products/Margin.app/PlugIns/ViewInMargin.appex/ViewInMargin"
+[ -f "$extension" ] || { echo "coverage.sh: no View in Margin binary at $extension" >&2; exit 1; }
+binaries+=("$extension")
 python3 scripts/coverage_report.py "$profdata" "${binaries[@]}" -- "$@" || status=1
 exit "$status"

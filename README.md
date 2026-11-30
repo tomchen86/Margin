@@ -4,10 +4,11 @@ A minimal, native-feeling iOS app for reading Markdown and HTML files. Open a fi
 
 ## Develop
 
-Open `Margin.xcodeproj` in Xcode 26 and run the `Margin` scheme on an iOS 26 simulator. From the command line, name the simulator to use:
+Open `Margin.xcodeproj` in Xcode 26 and run the `Margin` scheme on an iOS 26 simulator. From the command line, use a simulator of your own, by its UDID, so a shared machine never picks someone else's device of the same name (AGENTS.md, rule 8):
 
 ```bash
-MARGIN_DESTINATION="platform=iOS Simulator,name=iPhone 17 Pro" bash scripts/check.sh   # lint, format check, typecheck, tests, requirement trace
+xcrun simctl create margin "iPhone 17 Pro"   # prints the new simulator's UDID
+MARGIN_DESTINATION=id=<UDID> bash scripts/check.sh   # lint, format check, typecheck, tests, requirement trace
 ```
 
 ## Where things are
