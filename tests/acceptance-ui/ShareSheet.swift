@@ -59,6 +59,11 @@ extension DocumentBrowser {
             let cell = cell(name)
             XCTAssertTrue(cell.waitForExistence(timeout: 30), "Files lists \(name)", file: file, line: line)
             cell.tap()
+            // A tap that comes too soon after the last can be lost, and then fewer files are shared.
+            let selected = NSPredicate(format: "isSelected == true")
+            XCTAssertEqual(
+                XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: selected, object: cell)], timeout: 10),
+                .completed, "Files selects \(name)", file: file, line: line)
         }
         let share = app.buttons.matching(NSPredicate(format: "label == 'Share'")).firstMatch
         XCTAssertTrue(share.waitForExistence(timeout: 10), "Files offers Share", file: file, line: line)

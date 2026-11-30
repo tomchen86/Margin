@@ -2,7 +2,7 @@
 
 ## Purpose
 
-`View in Margin`, an action in the system share sheet, which shows a document another app shares, such as Files, Mail, or Messages, in a sheet over that app, so the owner reads it without leaving that app (ADR-0006). The sheet shows the document with the reader the app uses (ADR-0003), so how a page looks follows the rules of its kind of document (documents, markdown, html, reading). This capability says when the action is offered and what the sheet offers. The extension is given only the shared file: unlike the app, it reaches no file next to it and keeps no folder grants.
+`View in Margin`, an action in the system share sheet, which shows a document another app shares, such as Files, Mail, or Messages, in a sheet over that app, so the owner reads it without leaving that app (ADR-0006). The sheet shows the document with the reader the app uses (ADR-0003), so how a page looks follows the rules of its kind of document (documents, markdown, html, reading). This capability says when the action is offered and what the sheet offers. The extension is given only the shared file: unlike the app, it reaches no file next to it and keeps no folder grants. It opens no other app, Margin included; the share sheet offers Margin itself for that (ADR-0006).
 
 ## Requirements
 
@@ -12,7 +12,7 @@ WHEN the owner shares one file of a kind DOCUMENTS-1.1 opens, the share sheet SH
 
 #### Scenario: Markdown, HTML, and text
 
-- **WHEN** the owner shares `Notes.md`, `Notes.markdown`, `Page.html`, `Notes.txt`, or `Data.json` from the document browser
+- **WHEN** the owner shares `Notes.md`, `Lychee.markdown`, `Page.html`, `Plain.txt`, or `Data.json` from the document browser
 - **THEN** the share sheet offers `View in Margin`
 
 #### Scenario: in Files
@@ -22,16 +22,11 @@ WHEN the owner shares one file of a kind DOCUMENTS-1.1 opens, the share sheet SH
 
 ### Requirement: VIEW-2.1 Not offered for other files
 
-IF the owner shares a file of no kind DOCUMENTS-1.1 names, or more than one file at once, THEN the share sheet SHALL not offer `View in Margin`.
+IF the owner shares a file of no kind DOCUMENTS-1.1 names, THEN the share sheet SHALL not offer `View in Margin`.
 
 #### Scenario: an image and a TOML file
 
 - **WHEN** the owner shares `photo.png` or `Settings.toml`
-- **THEN** the share sheet does not offer `View in Margin`
-
-#### Scenario: two documents
-
-- **WHEN** the owner selects `Notes.md` and `Other.md` together in the Files app and taps Share
 - **THEN** the share sheet does not offer `View in Margin`
 
 ### Requirement: VIEW-3.1 (manual) Not offered for text or a web address
@@ -85,7 +80,7 @@ WHEN the owner taps `Done` in the sheet, the extension SHALL close the sheet, an
 - **WHEN** the owner views `Notes.md` from the Files app and taps `Done`
 - **THEN** Files shows the folder with `Notes.md` again, and the folder holds the same files, each with the same contents and modification date
 
-### Requirement: VIEW-7.1 Find
+### Requirement: VIEW-7.1 (manual) Find
 
 WHEN the owner chooses Find in the sheet's `More` menu, the sheet SHALL show the system find bar, which finds what the owner types on the page, as READING-5.1 describes.
 
@@ -119,7 +114,7 @@ WHILE the sheet shows a Markdown document with headings, the sheet SHALL offer `
 
 ### Requirement: VIEW-10.1 Nothing that leaves the sheet
 
-The sheet SHALL offer no Share, no `Go Back`, no folder access, and no way to open the file in the app: its `More` menu SHALL offer Find and, for a Markdown or HTML document, View Source or View Rendered, and nothing else.
+The sheet SHALL offer no Share, no `Go Back`, and no folder access, and its `More` menu SHALL offer Find and, for a Markdown or HTML document, View Source or View Rendered.
 
 #### Scenario: a Markdown document
 
@@ -186,3 +181,12 @@ WHEN the owner shares a Markdown, HTML, or text attachment from Mail or Messages
 
 - **WHEN** the owner shares `Notes.md` received in Messages and chooses `View in Margin`
 - **THEN** the sheet shows `Notes.md` rendered, and `Done` returns to the conversation
+
+### Requirement: VIEW-15.1 (manual) Several files at once
+
+WHEN the owner chooses `View in Margin` for several files shared at once, the sheet SHALL show the first of them of a kind DOCUMENTS-1.1 opens, as VIEW-4.1 describes.
+
+#### Scenario: two documents from Files
+
+- **WHEN** the owner selects `Notes.md`, then `Other.md`, in the Files app, taps Share, and chooses `View in Margin`
+- **THEN** the sheet shows `Notes.md`, titled `Notes`

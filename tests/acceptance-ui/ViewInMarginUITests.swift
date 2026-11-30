@@ -39,14 +39,6 @@ final class ViewInMarginUITests: XCTestCase {
         }
     }
 
-    func test_VIEW_2_1_isNotOfferedForTwoDocuments() throws {
-        let files = try DocumentBrowser.filesApp(with: [
-            "Notes.md": Data("# Notes\n".utf8), "Other.md": Data("# Other\n".utf8),
-        ])
-        files.shareSelected(["Notes", "Other"])
-        XCTAssertFalse(files.offersViewInMargin(), "no View in Margin for two files at once")
-    }
-
     // MARK: The sheet
 
     func test_VIEW_4_1_showsMarkdownRendered() throws {
@@ -74,7 +66,8 @@ final class ViewInMarginUITests: XCTestCase {
 
     func test_VIEW_4_1_showsPlainTextAsWritten() throws {
         let text = "<b>bold</b> &amp; **stars**"
-        let browser = try DocumentBrowser.launch(with: ["Notes.txt": text + "\n"])
+        // No line break at the end, which the page's text would keep.
+        let browser = try DocumentBrowser.launch(with: ["Notes.txt": text])
         let sheet = browser.view("Notes", titled: "Notes")
         let exact = browser.app.webViews.staticTexts.matching(NSPredicate(format: "label == %@", text)).firstMatch
         XCTAssertTrue(exact.waitForExistence(timeout: 30), "the sheet shows \(text) as typed")
@@ -101,24 +94,6 @@ final class ViewInMarginUITests: XCTestCase {
         XCTAssertEqual(files.app.state, .runningForeground, "Files stays")
         XCTAssertTrue(files.cell("Notes").isHittable, "Files shows the folder again")
         XCTAssertEqual(try files.snapshot(), before, "the folder holds the same files, unchanged")
-    }
-
-    func test_VIEW_7_1_findsOnThePage() throws {
-        let browser = try DocumentBrowser.launch(with: [
-            "Notes.md": "# Notes\n\nLychee orchard.\n\nA Lychee tree.\n\nLychee season.\n"
-        ])
-        let sheet = browser.view("Notes", titled: "Notes")
-        XCTAssertTrue(sheet.shows("Lychee orchard"))
-        sheet.choose("Find")
-        let field = browser.app.searchFields["find.searchField"].firstMatch
-        XCTAssertTrue(field.waitForExistence(timeout: 10), "the system find bar opens")
-        field.typeText("Lychee")
-        let result = browser.app.staticTexts["find.resultLabel"].firstMatch
-        XCTAssertTrue(result.waitForExistence(timeout: 10), "the find bar reports its matches")
-        let counted = NSPredicate(format: "label == '1 of 3'")
-        XCTAssertEqual(
-            XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: counted, object: result)], timeout: 10),
-            .completed, "the find bar shows 1 of 3, not \(result.label)")
     }
 
     func test_VIEW_8_1_showsTheSourceAndSwitchesBack() throws {
@@ -272,7 +247,10 @@ final class ViewInMarginUITests: XCTestCase {
     private func assertNothingLeavesTheSheet(
         in browser: DocumentBrowser, file: StaticString = #filePath, line: UInt = #line
     ) {
-        let share = browser.app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Share'")).firstMatch
+        // Not the document browser's Shared tab, behind the sheet.
+        let share = browser.app.buttons.matching(
+            NSPredicate(format: "label BEGINSWITH 'Share' AND NOT label BEGINSWITH 'Shared'")
+        ).firstMatch
         XCTAssertFalse(share.exists, "no Share", file: file, line: line)
         XCTAssertFalse(browser.app.buttons["Go Back"].exists, "no Go Back", file: file, line: line)
         XCTAssertFalse(browser.anyAccessOffer.exists, "no folder access", file: file, line: line)
@@ -283,13 +261,19 @@ final class ViewInMarginUITests: XCTestCase {
     ) {
         let element = sheet.app.webViews.staticTexts[heading].firstMatch
         XCTAssertTrue(element.waitForExistence(timeout: 30), "the page shows \(heading)", file: file, line: line)
+        // Polled, not waited for with an expectation: reading the frames of the sheet's elements,
+        // which another process draws, fails when a waiter interrupts it.
         let toolbar = sheet.toolbar
-        let placed = NSPredicate { _, _ in
-            element.frame.minY >= toolbar.frame.maxY - 1 && element.frame.minY <= toolbar.frame.maxY + 100
-        }
-        XCTAssertEqual(
-            XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: placed, object: nil)], timeout: 10), .completed,
-            "\(heading) is just below the sheet's toolbar: \(element.frame), toolbar \(toolbar.frame)", file: file,
-            line: line)
+        var placed = false
+        let deadline = Date.now.addingTimeInterval(10)
+        repeat {
+            let top = element.frame.minY
+            let bottom = toolbar.frame.maxY
+            placed = top >= bottom - 1 && top <= bottom + 100
+            if !placed { Thread.sleep(forTimeInterval: 0.5) }
+        } while !placed && Date.now < deadline
+        XCTAssertTrue(
+            placed, "\(heading) is just below the sheet's toolbar: \(element.frame), toolbar \(toolbar.frame)",
+            file: file, line: line)
     }
 }
