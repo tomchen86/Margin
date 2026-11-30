@@ -128,9 +128,9 @@ WHILE the system find bar is shown, the reader SHALL run the page down to the bo
 - **WHEN** a long document holds `Mango` once, in its last paragraph, and the owner finds `Mango`
 - **THEN** the find bar shows `1 of 1`, and that paragraph shows above the find bar, not under it
 
-### Requirement: READING-9.1 Table of contents
+### Requirement: READING-9.2 Table of contents
 
-WHEN the reader shows a Markdown document with headings, the app SHALL offer a `Contents` button in the toolbar that opens a list of the page's headings: every heading the page shows, of every level and in page order, each by its text without formatting, with a formula as its TeX source, and indented one step further for each level it is deeper than the shallowest level the document uses.
+WHEN the reader shows a Markdown document with headings, the app SHALL offer a `Contents` button in the toolbar that opens a list of the page's headings: every heading the page shows or can show, of every level and in page order, those inside a closed `<details>` included, but neither a heading with no text, such as an empty or image-only one, nor one the page never shows, with the `hidden` attribute or styled `display: none`; each by its text without formatting and without footnote marks, with a formula as its TeX source, and indented one step further for each level it is deeper than the shallowest level the document uses.
 
 #### Scenario: levels
 
@@ -146,6 +146,11 @@ WHEN the reader shows a Markdown document with headings, the app SHALL offer a `
 
 - **WHEN** headings read ``Use `code` here``, `Hello *world*`, `Energy $E=mc^2$`, and `中文標題`, a raw `<h2>Raw heading</h2>` and a `### Quoted` inside a block quote follow, and a fenced code block holds `# not a heading`
 - **THEN** the list shows `Use code here`, `Hello world`, `Energy E=mc^2`, `中文標題`, `Raw heading`, and `Quoted`, and not `not a heading`
+
+#### Scenario: which headings
+
+- **WHEN** a document's headings are `## Limes`; `## Lemons inside`, within a closed `<details>`; `<h2 hidden>Loquats hidden</h2>`; `<h2 style="display: none">Longans styled away</h2>`; an empty `##`; `## ![leaf](leaf.png)`, an image alone; and `## Footnoted[^1]`, with its note
+- **THEN** the list shows `Limes`, `Lemons inside`, and `Footnoted`, and nothing else: the closed `<details>` can open to show its heading, the page never shows the hidden two, the empty and the image-only heading have no text, and the footnote's `1` is a mark, not part of the heading's words
 
 #### Scenario: a linked document
 
@@ -208,3 +213,12 @@ WHEN the owner taps `Contents`, the app SHALL show the table of contents as a sh
 
 - **WHEN** the owner taps `Contents` on an iPad in full screen, then again with Margin in a narrow Split View
 - **THEN** the list shows in a popover pointing at the button, then as a sheet
+
+### Requirement: READING-13.1 Heading levels for VoiceOver
+
+The app SHALL give each entry in the table of contents the accessibility value `Heading level <n>`, where `<n>` is its heading's level, 1 to 6, so that VoiceOver says the level after the heading's text, as it says it for a heading on a web page.
+
+#### Scenario: four levels
+
+- **WHEN** a document's headings are `# Lychees`, `## Limes`, `### Lemons`, and `#### Longans`, and VoiceOver reads the table of contents
+- **THEN** the entries' values are `Heading level 1`, `Heading level 2`, `Heading level 3`, and `Heading level 4`, and their labels are still the headings' text

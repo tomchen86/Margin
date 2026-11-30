@@ -12,7 +12,7 @@ final class TableOfContentsUITests: XCTestCase {
 
     // MARK: The list
 
-    func test_READING_9_1_listsEveryLevelInOrderAndIndentsByLevel() throws {
+    func test_READING_9_2_listsEveryLevelInOrderAndIndentsByLevel() throws {
         // Every heading starts with L, so each text's ink starts as far into its first letter.
         let browser = try DocumentBrowser.files([
             "Levels.md":
@@ -44,7 +44,7 @@ final class TableOfContentsUITests: XCTestCase {
         XCTAssertEqual(shallow[1] - starts[0], step, accuracy: 1.5, "Lemons is one step in: \(shallow), \(starts)")
     }
 
-    func test_READING_9_1_listsEachHeadingByItsText() throws {
+    func test_READING_9_2_listsEachHeadingByItsText() throws {
         let markdown = """
             Lychee orchard.
 
@@ -75,7 +75,45 @@ final class TableOfContentsUITests: XCTestCase {
         XCTAssertFalse(entry("# not a heading", in: browser).exists, "a line in a code block is not a heading")
     }
 
-    func test_READING_9_1_listsTheHeadingsOfThePageShown() throws {
+    func test_READING_9_2_listsTheHeadingsThePageShowsOrCanShow() throws {
+        let markdown = """
+            Lychee orchard.
+
+            ## Limes
+
+            <details><summary>More limes</summary>
+
+            ## Lemons inside
+
+            </details>
+
+            <h2 hidden>Loquats hidden</h2>
+
+            <h2 style="display: none">Longans styled away</h2>
+
+            ##
+
+            ## ![leaf](leaf.png)
+
+            ## Footnoted[^1]
+
+            [^1]: A lychee note.
+
+            """
+        let browser = try DocumentBrowser.files(["Which.md": markdown])
+        browser.launchOpening("Which.md")
+        XCTAssertTrue(browser.readerShows("Lychee orchard."), "the reader shows Which.md")
+        openContents(in: browser)
+        let entries = assertEntries(["Limes", "Lemons inside", "Footnoted"], in: browser)
+        for text in ["Loquats hidden", "Longans styled away", "Footnoted1", "Footnoted 1"] {
+            XCTAssertFalse(entry(text, in: browser).exists, "the list leaves out \(text)")
+        }
+        let list = browser.app.collectionViews.containing(NSPredicate(format: "label == 'Limes'")).firstMatch
+        XCTAssertEqual(
+            list.cells.count, entries.count, "the list has no entry for the empty or the image-only heading either")
+    }
+
+    func test_READING_9_2_listsTheHeadingsOfThePageShown() throws {
         let browser = try openNotesLinkingToOther()
         openContents(in: browser)
         let notes = assertEntries(["Lychees", "Lychee care"], in: browser)
@@ -89,6 +127,22 @@ final class TableOfContentsUITests: XCTestCase {
         assertEntries(["Mangoes", "Mango care"], in: browser)
         XCTAssertFalse(entry("Lychees", in: browser).exists, "none of Notes.md's headings")
         XCTAssertFalse(entry("Lychee care", in: browser).exists, "none of Notes.md's headings")
+    }
+
+    // MARK: VoiceOver
+
+    func test_READING_13_1_tellsVoiceOverEachEntrysHeadingLevel() throws {
+        let browser = try DocumentBrowser.files([
+            "Levels.md": "# Lychees\n\nLychee orchard.\n\n## Limes\n\n### Lemons\n\n#### Longans\n"
+        ])
+        browser.launchOpening("Levels.md")
+        XCTAssertTrue(browser.readerShows("Lychee orchard."), "the reader shows Levels.md")
+        openContents(in: browser)
+        let entries = assertEntries(["Lychees", "Limes", "Lemons", "Longans"], in: browser)
+        XCTAssertEqual(
+            entries.map { $0.value as? String },
+            ["Heading level 1", "Heading level 2", "Heading level 3", "Heading level 4"],
+            "each entry's accessibility value names its level, and its label is the heading's text")
     }
 
     // MARK: Going to a heading

@@ -69,6 +69,9 @@ jobs:
       - name: Lint and format check
         if: ${{ matrix.part == 'unit' }}
         run: xcrun swift-format lint --strict --recursive .
+      - name: Script unit tests
+        if: ${{ !cancelled() && matrix.part == 'unit' }}
+        run: python3 -m unittest discover -s scripts/tests
       # The tests run even when lint fails, so one run reports both, as in scripts/check.sh.
       - name: Typecheck and tests
         if: ${{ !cancelled() }}

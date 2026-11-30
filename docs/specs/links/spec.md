@@ -129,3 +129,12 @@ WHILE the reader shows a page reading `Margin can’t show “<name>”.` or `Ma
 
 - **WHEN** the owner follows a link to `missing.md` and opens the `More` menu
 - **THEN** it offers Find, and neither Share nor View Source
+
+### Requirement: LINKS-12.1 One name in the navigation bar
+
+WHILE the reader shows a page, the navigation bar SHALL name only that page, to VoiceOver as on screen: after a link, nothing in it names the page the owner came from, and after `Go Back`, nothing names the page the owner left.
+
+#### Scenario: there and back
+
+- **WHEN** the owner follows a link from `Notes.md` to `Other.md`, then taps `Go Back`
+- **THEN** on `Other.md` the navigation bar names `Other` and nothing in it is labelled `Notes`, and back on `Notes.md` it names `Notes` and nothing in it is labelled `Other`

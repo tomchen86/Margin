@@ -1,10 +1,9 @@
 #!/usr/bin/env bash
 # Traced coverage (skills/review-pr, step 6): run only the acceptance tests, the ones that cite
 # requirement IDs, with coverage on (UI tests count for the app they launch), then list what they
-# left unexecuted in the app, in the View in Margin extension, and in
-# MarginReader: functions no acceptance test called, and regions
-# none executed. Swift's coverage counts regions, not branches; each side of an if, guard, switch
-# case, ?:, &&, or || is a region.
+# left unexecuted in the app, in the View in Margin extension, and in MarginReader: functions no
+# acceptance test called, and regions none executed. Swift's coverage counts regions, not
+# branches; each side of an if, guard, switch case, ?:, &&, or || is a region.
 #
 #   usage: bash scripts/coverage.sh [source file ...]   (default: every source file)
 #

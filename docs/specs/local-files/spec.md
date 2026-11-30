@@ -110,3 +110,21 @@ IF a page asks for a file that the app can read but that, where it really is, wi
 
 - **WHEN** `Notes/Trip.md` in Margin's own folder links to `../Days/Day 1.md`, also in Margin's own folder, and the owner follows the link
 - **THEN** the reader shows `Day 1.md` (LINKS-3.1), not a page reading `Margin can’t find “Day 1.md”.`
+
+### Requirement: LOCALFILES-6.1 A grant follows its folder
+
+WHEN a granted folder's saved bookmark resolves as stale, as after the folder is moved or renamed, the app SHALL save a fresh bookmark for the folder where it now is, in place of the stale one, so that the grant keeps working.
+
+#### Scenario: renamed, then replaced
+
+- **WHEN** the owner granted `Notes`, `Notes` was renamed `Notes 2` and Margin opened again, and later `Notes 2` was replaced by a copy of itself, as a sync service can do
+- **THEN** once Margin opens again, the grant still covers `Notes 2` and its files
+
+### Requirement: LOCALFILES-7.1 One grant per folder
+
+WHEN the owner grants a folder that is already granted, the app SHALL keep the one bookmark it saved for that folder and save no other, comparing the folders where they really are, with their paths standardized and symbolic links followed.
+
+#### Scenario: twice, and by another path
+
+- **WHEN** the owner grants `Notes`, grants `Notes` again, grants it as `Notes/../Notes` and through a symbolic link to it, and grants it once more after Margin opens again
+- **THEN** the app keeps one bookmark, for `Notes`, and the grant still covers `Notes` once Margin opens again

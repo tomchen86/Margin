@@ -2,6 +2,7 @@
 
 - Date: 2026-11-27
 - Status: Accepted
+- Amended: 2026-12-01, for ADR-0006 (#120): View in Margin takes the Quick Look extension's place throughout
 
 Merging this file accepts it as a whole: everything outside "Open questions" is decided. Order and timing live in `docs/roadmap.md`, not here.
 
@@ -57,4 +58,4 @@ Has the owner read their own documents in Margin, and viewed them from Files wit
 - **Installing on the owner's devices**: from Xcode with a free Apple account, where the app stops opening after 7 days, or through TestFlight, which needs the paid Apple Developer Program. Depends on whether the owner joins the program now.
 - **First document after launch**: on the simulator it stays blank for 1 to 2 seconds while WebKit starts, then later documents open at once. Whether this needs a fix, such as starting the WebView at launch, depends on how long it takes on a physical iPhone.
 - **Images next to a document in View in Margin**: the extension is given only the shared file, so for now it shows the document without those images (ADR-0006). Whether it can use folders granted in the app depends on whether a grant can be shared with an extension (#22, #24).
-- **HTML in Quick Look**: answered by ADR-0006. Quick Look keeps its own previews, and View in Margin shows HTML like every other kind of document the app opens.
+- **HTML in Quick Look**: no longer open. Margin has no Quick Look extension (ADR-0006), and View in Margin shows HTML like every other kind of document the app opens.
