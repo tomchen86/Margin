@@ -84,7 +84,6 @@ final class SourceUITests: XCTestCase {
             .completed, "Find finds the source's characters")
     }
 
-    /// Chooses `item` in the toolbar's More menu.
     func test_READING_6_1_growsTheSourceAtTheLargestTextSize() throws {
         let regular = try sourceLineHeight()
         let largest = try sourceLineHeight(
@@ -140,6 +139,7 @@ final class SourceUITests: XCTestCase {
             .frame.height
     }
 
+    /// Chooses `item` in the toolbar's More menu.
     private func choose(_ item: String, in browser: DocumentBrowser, file: StaticString = #filePath, line: UInt = #line)
         throws
     {
