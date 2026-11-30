@@ -13,10 +13,13 @@ display name, followed by its function name when that differs, so an ID in eithe
 Only "Passed" counts as passed. "Skipped" and "Expected Failure" (a test inside
 withKnownIssue) become <skipped>, anything else <failure>, so neither cites a requirement.
 With xcodebuild's -retry-tests-on-failure, a test case is "Passed" when any of its runs
-passed, and fails only when every run failed.
+passed, and fails only when every run failed. A test case that passed only on a later run is
+listed as PASSED ON RETRY, with why its earlier run failed, and in the GitHub Actions job
+summary when GITHUB_STEP_SUMMARY is set, so a flaky test does not look like a clean pass.
 A bundle with no test results, such as one from a failed build, writes no file.
 """
 import json
+import os
 import subprocess
 import sys
 import xml.etree.ElementTree as ET
@@ -41,6 +44,15 @@ def messages(node):
         if child.get("nodeType") == "Failure Message":
             yield child.get("name", "")
         yield from messages(child)
+
+
+def failed_runs(node):
+    """Yields every run of a test case that did not pass, as xcodebuild's retries record it."""
+    for child in node.get("children", []):
+        if child.get("nodeType") == "Repetition" and child.get("result") not in ("Passed", *SKIPPED):
+            yield child
+        else:
+            yield from failed_runs(child)
 
 
 def cases(node, path):
@@ -73,7 +85,7 @@ def main():
         return 0
     results = json.loads(run.stdout)
 
-    suites, counts = {}, {"passed": 0, "skipped": 0, "failed": 0}
+    suites, counts, retried = {}, {"passed": 0, "skipped": 0, "failed": 0}, []
     for root in results.get("testNodes", []):
         for bundle_name, classname, name, node in cases(root, []):
             suite = suites.setdefault(bundle_name, ET.Element("testsuite", name=bundle_name))
@@ -83,6 +95,11 @@ def main():
             result = node.get("result", "")
             if result == "Passed":
                 counts["passed"] += 1
+                failed = list(failed_runs(node))
+                if failed:
+                    retried.append((classname, name))
+                    why = [line for run in failed for line in [run.get("name", ""), *messages(run)]]
+                    print(f"PASSED ON RETRY {classname} {name}", *why, sep="\n    ", file=sys.stderr)
                 continue
             text = "\n".join(messages(node))
             if result in SKIPPED:
@@ -104,8 +121,23 @@ def main():
     out.parent.mkdir(parents=True, exist_ok=True)
     ET.ElementTree(report).write(out, encoding="utf-8", xml_declaration=True)
     summary = ", ".join(f"{n} {label}" for label, n in counts.items())
+    if retried:
+        summary += f" ({len(retried)} of them passed only on a retry)"
     print(f"xcresult_junit: {summary}; written to {out}")
+    write_job_summary(retried)
     return 0
+
+
+def write_job_summary(retried):
+    """Lists the tests that passed only on a retry in the GitHub Actions job summary, if any."""
+    path = os.environ.get("GITHUB_STEP_SUMMARY")
+    if not path or not retried:
+        return
+    with open(path, "a", encoding="utf-8") as summary:
+        summary.write(f"### Passed only on a retry ({len(retried)})\n\n")
+        summary.write("Each failed its first run. A test that fails like this in Margin's own code is flaky.\n\n")
+        summary.writelines(f"- `{classname}` {name}\n" for classname, name in retried)
+        summary.write("\n")
 
 
 if __name__ == "__main__":

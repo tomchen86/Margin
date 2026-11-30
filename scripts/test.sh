@@ -29,9 +29,12 @@ done
 retry=(-retry-tests-on-failure -test-iterations 2)
 
 results=reports/tests.xcresult
-rm -rf "$results" && mkdir -p reports/junit
+junit=reports/junit/tests.xml
+# Start without the previous run's results: a run that writes none, such as after a failed
+# build, must not leave an earlier tests.xml for scripts/trace_check.py to read.
+rm -rf "$results" "$junit" && mkdir -p reports/junit
 status=0
 xcodebuild test -quiet -project Margin.xcodeproj -scheme Margin -destination "$MARGIN_DESTINATION" \
   -resultBundlePath "$results" "${retry[@]}" ${skip[@]+"${skip[@]}"} "$@" || status=$?
-python3 scripts/xcresult_junit.py "$results" reports/junit/tests.xml || status=1
+python3 scripts/xcresult_junit.py "$results" "$junit" || status=1
 exit "$status"
