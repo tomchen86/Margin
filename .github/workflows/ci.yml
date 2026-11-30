@@ -17,16 +17,13 @@ env:
   XCODE_APP: /Applications/Xcode_26.6.app
   SIMULATOR_DEVICE: iPhone 17 Pro
   SIMULATOR_RUNTIME: com.apple.CoreSimulator.SimRuntime.iOS-26-5
-  # The UI test suites the first UI job runs. The second runs every other UI test, so a new suite
-  # runs there without an edit here. Move suites between the two to keep their times about equal.
-  UI_TESTS_1: >-
-    MarginAcceptanceUITests/DocumentsUITests
-    MarginAcceptanceUITests/FindUITests
-    MarginAcceptanceUITests/ViewInMarginUITests
 
 jobs:
   # What scripts/check.sh runs, split over jobs that run at the same time, each on its own runner:
-  # lint with the unit and hosted tests, and the UI tests in two parts. The `check` job below joins
+  # lint with the unit and hosted tests, and the UI tests in two parts. scripts/ui_test_split.py
+  # deals the UI tests out to the two parts one test at a time, so they stay about equal as suites
+  # are added. A run takes three of the 5 macOS jobs the account runs at a time, which leaves two
+  # for another pull request's run; a further part would leave it one. The `check` job below joins
   # their results.
   tests:
     name: ${{ matrix.name }}
@@ -80,19 +77,21 @@ jobs:
         run: |
           case "$PART" in
             unit) tests=(-skip-testing:MarginAcceptanceUITests) ;;
-            ui-1) tests=() && for suite in $UI_TESTS_1; do tests+=("-only-testing:$suite"); done ;;
-            ui-2) tests=(-only-testing:MarginAcceptanceUITests) && for suite in $UI_TESTS_1; do
-                tests+=("-skip-testing:$suite")
-              done ;;
+            ui-*)
+              split=$(python3 scripts/ui_test_split.py "${PART#ui-}" 2)
+              echo "$split"
+              read -r -d '' -a tests <<< "$split" || true ;;
           esac
           bash scripts/test.sh "${tests[@]}"
-      # The JUnit results, for the requirement trace in the `check` job.
+      # The JUnit results, for the requirement trace in the `check` job. A part with no report
+      # fails here, in its own job, not only as untested IDs in the trace.
       - name: Keep the JUnit results
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
         with:
           name: junit-${{ matrix.part }}
           path: reports/junit/
+          if-no-files-found: error
           retention-days: 7
       - name: Keep the test results of a failed run
         if: failure()
@@ -105,7 +104,8 @@ jobs:
   check:
     # This name is the required status check in .github/rulesets/main-integrity.json. It passes only
     # if every test job passed and the requirement trace, over all their results, passes. It runs
-    # even when the run is cancelled: a skipped required check would count as passing.
+    # even when the run is cancelled (always()), so a cancelled or timed-out run turns `check` red
+    # instead of leaving it cancelled.
     name: check
     needs: tests
     if: ${{ always() && !github.event.repository.is_template }}
