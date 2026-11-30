@@ -44,7 +44,7 @@ Has the owner read their own documents in Margin, and viewed them from Files wit
 
 ## Not doing
 
-- **iPad multiple windows, share sheet extension, themes, Margin's own iCloud folder**: later phases on the roadmap.
+- **iPad multiple windows, sharing text to Margin or saving shared attachments into it (View in Margin only shows them), themes, Margin's own iCloud folder**: later phases on the roadmap.
 - **App Store release**: name check, icon, license notices screen, privacy policy, and localization belong to a later phase, after the owner relies on the app.
 - **Diagrams (Mermaid and similar)**: not in the goal. ADR-0002's in-page rendering leaves room to add them later.
 - **Managing or syncing files**: the Files app and its providers do that.
