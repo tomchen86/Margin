@@ -51,7 +51,7 @@ struct LocalFilesTests {
         #expect(try await shown.imageWidths() == ["query": 120])
     }
 
-    @Test("[LOCALFILES-5.1] answers a script only with files in the document's folder, not the app's or the system's")
+    @Test("[LOCALFILES-5.1] answers a script only with files in the document's folder and Margin's own folder")
     func servesAScriptOnlyTheDocumentsFolder() async throws {
         let secret = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
             .appending(path: "margin-secret-\(UUID().uuidString).txt")
@@ -80,8 +80,11 @@ struct LocalFilesTests {
             #expect((try? Data(contentsOf: file)) != nil, "the app can read \(file.path)")
         }
         let addresses =
-            ["data.json", Self.pageAddress(of: owners).absoluteString, "../secret.txt", "link.txt"]
-            + outside.map { Self.pageAddress(of: $0).absoluteString }
+            [
+                "data.json", Self.pageAddress(of: owners).absoluteString, "../secret.txt",
+                // WebKit resolves `..` and `%2e%2e/` before the request, but not a `/` written as `%2F`.
+                "..%2Fsecret.txt", "..%2fsecret.txt", "%2E%2E%2Fsecret.txt", "link.txt",
+            ] + outside.map { Self.pageAddress(of: $0).absoluteString }
         let loaded = try await shown.json(
             [String?].self,
             """
@@ -108,13 +111,15 @@ struct LocalFilesTests {
     func showsNothingAboveTheDocumentsFolder() async throws {
         let shown = try await ShownDocument.showing(
             files: [
-                "Notes/Trip.md": Data("![secret](../secret.png)\n\n[secret note](../Secret.md)\n".utf8),
+                "Notes/Trip.md": Data(
+                    "![secret](../secret.png)\n\n![encoded](..%2Fsecret.png)\n\n[secret note](../Secret.md)\n".utf8),
                 "secret.png": Self.png(width: 80, height: 40),
                 "Secret.md": Data("# Secret\n\nQuince grove\n".utf8),
             ],
             opening: "Notes/Trip.md")
         defer { shown.close() }
-        #expect(try await shown.imageWidths() == ["secret": 0], "the image above the folder does not show")
+        #expect(
+            try await shown.imageWidths() == ["secret": 0, "encoded": 0], "the image above the folder does not show")
         _ = try await shown.evaluate(#"document.querySelector('a[href="../Secret.md"]').click(); return true"#)
         let message = "Margin can’t find “Secret.md”."
         var text = ""
@@ -164,6 +169,63 @@ struct LocalFilesTests {
             text = (try? await shown.visibleText()) ?? ""
         }
         #expect(text.contains("Mango orchard"), "the link shows Day 1.md: \(text)")
+        #expect(shown.reader.folderToOffer == nil, "no folder is offered")
+    }
+
+    @Test("[LOCALFILES-1.2] [LOCALFILES-5.1] decides by where files really are, through a link to the folder")
+    func decidesByWhereFilesReallyAreThroughALinkToTheFolder() async throws {
+        let outer = FileManager.default.temporaryDirectory.appending(
+            path: UUID().uuidString, directoryHint: .isDirectory)
+        let files = [
+            outer.appending(path: "Real/Notes/Trip.md"): Data("![photo](photo.png)\n\n![secret](../secret.png)\n".utf8),
+            outer.appending(path: "Real/Notes/photo.png"): Self.png(width: 120, height: 60),
+            outer.appending(path: "secret.png"): Self.png(width: 80, height: 40),
+        ]
+        for (file, contents) in files {
+            try FileManager.default.createDirectory(
+                at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try contents.write(to: file)
+        }
+        // The owner opens Link/Trip.md, where Link is a link to Real/Notes. The page's addresses then
+        // name Link, but the document and its photo really are in Real/Notes.
+        let link = outer.appending(path: "Link")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: outer.appending(path: "Real/Notes"))
+        let shown = try await ShownDocument.show(link.appending(path: "Trip.md"))
+        defer { shown.close() }
+        #expect(
+            try await shown.imageWidths() == ["photo": 120, "secret": 0],
+            "the image beside the document shows; the one above it does not")
+        #expect(shown.reader.folderToOffer == nil, "no folder is offered")
+    }
+
+    @Test("[LOCALFILES-1.2] [LOCALFILES-5.1] decides by where files really are, through a link into Margin's folder")
+    func decidesByWhereFilesReallyAreThroughALinkIntoMarginsOwnFolder() async throws {
+        let target = Self.marginsOwnFolder.appending(
+            path: "Margin test \(UUID().uuidString)", directoryHint: .isDirectory)
+        defer { try? FileManager.default.removeItem(at: target) }
+        let outer = FileManager.default.temporaryDirectory.appending(
+            path: UUID().uuidString, directoryHint: .isDirectory)
+        let files = [
+            target.appending(path: "Notes/Trip.md"): Data(
+                "![photo](photo.png)\n\n![logo](../assets/logo.png)\n\n![outside](../../outside.png)\n".utf8),
+            target.appending(path: "Notes/photo.png"): Self.png(width: 120, height: 60),
+            target.appending(path: "assets/logo.png"): Self.png(width: 80, height: 40),
+            outer.appending(path: "outside.png"): Self.png(width: 90, height: 45),
+        ]
+        for (file, contents) in files {
+            try FileManager.default.createDirectory(
+                at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try contents.write(to: file)
+        }
+        // The owner opens Alias/Notes/Trip.md, where Alias is a link to the folder in Margin's own folder.
+        // The page's addresses then name Alias, but the files really are in Margin's own folder.
+        let alias = outer.appending(path: "Alias")
+        try FileManager.default.createSymbolicLink(at: alias, withDestinationURL: target)
+        let shown = try await ShownDocument.show(alias.appending(path: "Notes/Trip.md"))
+        defer { shown.close() }
+        #expect(
+            try await shown.imageWidths() == ["photo": 120, "logo": 80, "outside": 0],
+            "the image beside the document and the one in Margin's own folder show; the one outside does not")
         #expect(shown.reader.folderToOffer == nil, "no folder is offered")
     }
 

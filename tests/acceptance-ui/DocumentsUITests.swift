@@ -38,6 +38,7 @@ final class DocumentsUITests: XCTestCase {
         browser.launchOpening("Page.xhtml")
         XCTAssertTrue(browser.readerShows("Pomelo"), "the page runs its script, as an HTML page does")
         XCTAssertTrue(browser.readerShows("Kumquat"), "the page shows its text")
+        XCTAssertTrue(browser.readerShows("orchard"), "the page shows the text after the unclosed <br>")
         XCTAssertFalse(browser.readerShows("<p>", timeout: 2), "the page shows none of its markup")
     }
 
