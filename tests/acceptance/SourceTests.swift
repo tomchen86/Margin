@@ -39,6 +39,6 @@ struct SourceTests {
         let shown = try await ShownDocument.show(bytes, named: "Declared.html")
         defer { shown.close() }
         try await shown.reader.load(showingSource: true)
-        #expect(try await shown.visibleText() == html, "decoded as windows-1252, as HTML-6.1 decodes the page")
+        #expect(try await shown.visibleText() == html, "decoded as windows-1252, as HTML-6.2 decodes the page")
     }
 }

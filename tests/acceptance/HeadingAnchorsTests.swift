@@ -69,4 +69,51 @@ struct HeadingAnchorsTests {
             [Bool].self, "return ['same', 'same-4'].map(id => document.getElementById(id)?.tagName === 'H2')")
         #expect(found == [true, true], "each id finds its heading")
     }
+
+    @Test("[MARKDOWN-16.1] makes a heading's id from a formula's TeX once, as GitHub does")
+    func countsAFormulaOnce() async throws {
+        let markdown = "## Energy $E=mc^2$\n\n## Sum $\\sum_{i=1}^n i$\n\n## Bad $\\frac{a$\n"
+        let shown = try await ShownDocument.show(markdown, named: "Formulas.md")
+        defer { shown.close() }
+        let ids = try await shown.json(
+            [String].self, "return [...document.querySelectorAll('h2')].map(h => h.id)")
+        #expect(ids == ["energy-emc2", "sum-sum_i1n-i", "bad-fraca"])
+    }
+
+    @Test("[MARKDOWN-16.1] keeps the spaces around a raw heading's text, as GitHub does")
+    func keepsSpacesAroundARawHeading() async throws {
+        let shown = try await ShownDocument.show("<h3> Raw </h3>\n\n##   Padded   \n", named: "Spaces.md")
+        defer { shown.close() }
+        let ids = try await shown.json(
+            [String].self, "return [...document.querySelectorAll('h2, h3')].map(h => h.id)")
+        #expect(ids == ["-raw-", "padded"])
+    }
+
+    @Test("[MARKDOWN-16.1] numbers a heading whose id is already on the page, so every id is unique")
+    func numbersIDsAlreadyOnThePage() async throws {
+        let markdown = """
+            <h2 id="notes">Notes</h2>
+
+            ### Notes
+
+            <a id="setup"></a>
+
+            ## Setup
+
+            ## Plan
+
+            ## Plan 1
+
+            ## Plan
+            """
+        let shown = try await ShownDocument.show(markdown, named: "Taken.md")
+        defer { shown.close() }
+        let ids = try await shown.json(
+            [String].self, "return [...document.querySelectorAll('h2, h3')].map(h => h.id)")
+        #expect(ids == ["notes", "notes-1", "setup-1", "plan", "plan-1", "plan-2"])
+        let unique = try await shown.evaluate(
+            "const ids = [...document.querySelectorAll('[id]')].map(e => e.id); return new Set(ids).size === ids.length"
+        )
+        #expect(unique as? Bool == true, "no id is on the page twice")
+    }
 }

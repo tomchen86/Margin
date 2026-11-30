@@ -127,6 +127,57 @@ struct MathTests {
             """)
         #expect(page == [true, true], "the formula scrolls inside itself, the page does not: \(page)")
     }
+
+    @Test("[MARKDOWN-23.1] scrolls a wide inline formula inside itself, not the page; one that fits stays on the line")
+    func scrollsWideInlineFormulas() async throws {
+        let name = String(repeating: "abcdefghij", count: 30)
+        let markdown = "Before.\n\nName: $\\mathrm{\(name)}$ ends.\n\nArea $y_i$ here\n"
+        let shown = try await ShownDocument.show(markdown, named: "Wide inline.md")
+        defer { shown.close() }
+        #expect(try await shown.formulas().map(\.display) == [false, false], "both formulas are typeset inline")
+        let page = try await shown.json(
+            [Bool].self,
+            """
+            const annotation = [...document.querySelectorAll("annotation")].find(a => a.textContent.includes(name));
+            const formula = annotation?.closest(".katex") ?? null;
+            const paragraph = formula?.closest("p") ?? null;
+            const words = paragraph ? [...paragraph.childNodes].find(n => n.nodeType === 3 && n.data.includes("Name:")) : null;
+            let scrolls = false;
+            for (let e = formula; e && e !== paragraph; e = e.parentElement) {
+              const overflow = getComputedStyle(e).overflowX;
+              if ((overflow === "auto" || overflow === "scroll") && e.scrollWidth > e.clientWidth
+                  && e.getBoundingClientRect().right <= innerWidth && !e.contains(words)) { scrolls = true; break; }
+            }
+            return [!!words, scrolls, document.documentElement.scrollWidth <= innerWidth];
+            """, ["name": name])
+        #expect(page == [true, true, true], "the formula scrolls inside itself, the page does not: \(page)")
+
+        // Zero-size boxes sit on the baseline: one before `Area`, one inside the formula's own line.
+        // A formula raised or lowered as a whole, as an inline-block that scrolls would be, moves the second.
+        let offset = try await shown.json(
+            [Double].self,
+            """
+            const annotation = [...document.querySelectorAll("annotation")].find(a => a.textContent.trim() === "y_i");
+            // KaTeX's first box in its rendering holds the formula's line, with the formula's baseline.
+            const base = annotation?.closest(".katex")?.querySelector(".katex-html > span");
+            if (!base) return [];
+            const marker = () => {
+              const box = document.createElement("span");
+              box.style.cssText = "display: inline-block; width: 0; height: 0; padding: 0; border: 0";
+              return box;
+            };
+            const outside = marker(), inside = marker();
+            base.closest("p").prepend(outside);
+            base.prepend(inside);
+            const offset = inside.getBoundingClientRect().top - outside.getBoundingClientRect().top;
+            outside.remove();
+            inside.remove();
+            return [offset];
+            """)
+        let shift = try #require(offset.first, "y_i is typeset")
+        #expect(abs(shift) <= 1, "y_i sits on the line's baseline, \(shift) pt off")
+    }
+
 }
 
 /// One typeset formula: its TeX source as KaTeX recorded it, and whether it is display math.

@@ -2,18 +2,18 @@
 
 ## Purpose
 
-How a page loads the files next to its document, such as images, through `margin://file/` (ADR-0004), and how the reader asks for access to a folder when iOS keeps a file out of reach. What a page tries to load at all is its own kind's rule: a Markdown page loads none of the document's scripts or frames (MARKDOWN-8.1), and an HTML page loads what its author wrote (HTML-1.1). Opening a document grants access to that one file; a folder the owner grants covers every file in it and its subfolders, for every document, until Margin is deleted.
+How a page loads the files next to its document, such as images, through `margin://file/` (ADR-0004), which files it may load at all, and how the reader asks for access to a folder when iOS keeps a file out of reach. A page's document is the one the owner opened, also after following links (LINKS-3.1), and its folder is the folder that holds it, with that folder's subfolders. What a page tries to load at all is its own kind's rule: a Markdown page loads none of the document's scripts or frames (MARKDOWN-8.1), and an HTML page loads what its author wrote (HTML-1.1). Opening a document grants access to that one file; a folder the owner grants covers every file in it and its subfolders, for every document, until Margin is deleted.
 
 ## Requirements
 
-### Requirement: LOCALFILES-1.1 Images next to the document load
+### Requirement: LOCALFILES-1.2 Images next to the document load
 
-WHEN a page shows an image in a file the app can read, the reader SHALL load it.
+WHEN a page shows an image that is in its document's folder or in a granted folder and that the app can read, the reader SHALL load it.
 
-#### Scenario: beside, below, and above the document
+#### Scenario: beside and below the document
 
-- **WHEN** a Markdown document shows `images/photo.png`, `../assets/logo.png`, and `diagram.svg`
-- **THEN** the reader shows all three images
+- **WHEN** a Markdown document shows `images/photo.png` and `diagram.svg`
+- **THEN** the reader shows both images
 
 #### Scenario: names with spaces and other scripts
 
@@ -71,3 +71,22 @@ WHILE nothing a page tries to load is out of the app's reach, the app SHALL not 
 
 - **WHEN** the owner opens a document that shows no image
 - **THEN** no button offers access
+
+### Requirement: LOCALFILES-5.1 Only the owner's folders
+
+IF a page asks for a file that the app can read but that is neither in its document's folder nor in a granted folder, THEN the reader SHALL answer as if the file did not exist, so that no page reads Margin's own files, such as its bundle and its container, or the system's.
+
+#### Scenario: an HTML document's script
+
+- **WHEN** `Notes/Page.html`'s script fetches `data.json` beside it, `../secret.txt` above its folder, Margin's `Info.plist`, a file in Margin's container, and a file of the system's, all of which the app can read
+- **THEN** only `data.json` loads, and the reader offers no folder access
+
+#### Scenario: a symbolic link
+
+- **WHEN** the document's folder holds a symbolic link to `../secret.txt`, and the document's script fetches the link
+- **THEN** it does not load
+
+#### Scenario: a Markdown image and link
+
+- **WHEN** `Notes/Trip.md` shows `../secret.png` and links to `../Secret.md`, both of which the app can read, and the owner follows the link
+- **THEN** the image does not show, the link leads to a page reading `Margin can’t find “Secret.md”.` (LINKS-6.1), and the reader offers no folder access

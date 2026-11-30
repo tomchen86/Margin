@@ -8,7 +8,7 @@
 
 ### Requirement: VIEW-1.1 Offered for one document
 
-WHEN the owner shares one file of a kind DOCUMENTS-1.1 opens, the share sheet SHALL offer `View in Margin` among its actions.
+WHEN the owner shares one file of a kind DOCUMENTS-1.2 opens, the share sheet SHALL offer `View in Margin` among its actions.
 
 #### Scenario: every kind of document
 
@@ -22,7 +22,7 @@ WHEN the owner shares one file of a kind DOCUMENTS-1.1 opens, the share sheet SH
 
 ### Requirement: VIEW-2.1 Not offered for other files
 
-IF the owner shares a file of no kind DOCUMENTS-1.1 names, THEN the share sheet SHALL not offer `View in Margin`.
+IF the owner shares a file of no kind DOCUMENTS-1.2 names, THEN the share sheet SHALL not offer `View in Margin`.
 
 #### Scenario: an image and a TOML file
 
@@ -189,7 +189,7 @@ WHEN the owner shares a Markdown, HTML, or text attachment from Mail or Messages
 
 ### Requirement: VIEW-15.1 (manual) Several files at once
 
-WHEN the share sheet offers `View in Margin` for several files shared at once and the owner chooses it, the sheet SHALL show the first of them of a kind DOCUMENTS-1.1 opens, as VIEW-4.1 describes.
+WHEN the share sheet offers `View in Margin` for several files shared at once and the owner chooses it, the sheet SHALL show the first of them of a kind DOCUMENTS-1.2 opens, as VIEW-4.1 describes.
 
 #### Scenario: two documents from Files
 
