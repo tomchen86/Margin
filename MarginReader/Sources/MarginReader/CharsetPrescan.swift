@@ -10,9 +10,13 @@ import Foundation
 /// has come, it stops at the first token, a tag, text, a comment, or a doctype, that ends 1024
 /// bytes or more in.
 /// The first `<meta charset>`, or `<meta http-equiv="Content-Type" content="…; charset=…">`, whose
-/// label the Encoding Standard knows wins; one it doesn't know counts as none. Unlike WebKit's
-/// tokenizer, it decodes no character references in attributes and doesn't read `<!--` inside a
-/// script as hiding a later `</script>`.
+/// label the Encoding Standard knows wins; one it doesn't know counts as none. A script's text
+/// runs through script data's escaped and double-escaped states, so a `</script>` inside
+/// `<!-- <script>` doesn't end it. Unlike WebKit's tokenizer, it decodes no character references
+/// in attributes.
+///
+/// Without such a `<meta>`, an XML declaration at the document's first byte declares the encoding
+/// (HTML-7.1), as WebKit's `TextResourceDecoder::checkForHeadCharset` honors it even for HTML.
 enum CharsetPrescan {
     /// How many bytes the prescan reads once the head is over.
     static let length = 1024
@@ -26,12 +30,18 @@ enum CharsetPrescan {
         "script", "style", "title", "textarea", "xmp", "iframe", "noembed", "noframes",
     ]
 
-    /// The encoding the document's first known declaration names, as WebKit decodes it: the
-    /// Encoding Standard's name, lowercased, with UTF-16 read as `utf-8`, `x-user-defined` as
-    /// `windows-1252`, and the labels of the `replacement` encoding as `replacement`. Nil when the
-    /// prescan finds no declaration it knows.
+    /// The encoding the document declares, as WebKit decodes it: the Encoding Standard's name,
+    /// lowercased, with UTF-16 read as `utf-8` and the labels of the `replacement` encoding as
+    /// `replacement`. The first known `<meta>` declaration wins (HTML-6.2), and else an XML
+    /// declaration at the first byte (HTML-7.1). Nil when the document declares none it knows.
     static func declaredEncoding(_ document: Data) -> String? {
         let bytes = [UInt8](document)
+        return metaEncoding(bytes) ?? xmlDeclarationEncoding(bytes)
+    }
+
+    /// The encoding the first `<meta>` the prescan finds declares, with a known label, as WebKit
+    /// decodes it: `x-user-defined` as `windows-1252` (HTML-6.2).
+    static func metaEncoding(_ bytes: [UInt8]) -> String? {
         var scanner = Scanner(bytes: bytes)
         var inHead = true
         while let token = scanner.next() {
@@ -55,9 +65,10 @@ enum CharsetPrescan {
     }
 
     /// What a `<meta>` tag's attributes declare, as WebKit reads them: a `charset` attribute,
-    /// wherever it is and even when empty, or else the first `content` attribute's `charset=`
+    /// wherever it is and even when empty, or else the last `content` attribute's `charset=`
     /// together with `http-equiv="content-type"`; nil when it declares no charset the Encoding
-    /// Standard knows.
+    /// Standard knows. Each `content` attribute replaces the charset an earlier one named, so a
+    /// last one naming none declares nothing.
     static func encoding(ofMeta attributes: [(name: String, value: String)]) -> String? {
         var isPragma = false
         var label: String?
@@ -69,8 +80,9 @@ enum CharsetPrescan {
                 label = value
                 fromCharsetAttribute = true
                 break
-            } else if name == "content", label == nil, let charset = charset(inContent: value), !charset.isEmpty {
-                label = charset
+            } else if name == "content" {
+                let charset = charset(inContent: value) ?? ""
+                if !charset.isEmpty || label != nil { label = charset }
             }
         }
         guard let label, fromCharsetAttribute || isPragma else { return nil }
@@ -79,6 +91,40 @@ enum CharsetPrescan {
         case "utf-16be", "utf-16le": return "utf-8"
         case "x-user-defined": return "windows-1252"
         default: return encoding
+        }
+    }
+
+    /// The encoding an XML declaration at the document's first byte names, as WebKit reads it
+    /// (HTML-7.1): `<?xml` in lowercase, then, before the first `>`, `encoding`, `=` with optional
+    /// white space around it, and a label in double or single quotes. A UTF-16 label is read as
+    /// `utf-8`; unlike a `<meta>`'s, `x-user-defined` stays itself. The label is trimmed as the
+    /// Encoding Standard trims one, though WebKit doesn't trim it. Nil when there is no such
+    /// declaration or the Encoding Standard doesn't know its label.
+    static func xmlDeclarationEncoding(_ bytes: [UInt8]) -> String? {
+        guard bytes.starts(with: "<?xml".utf8) else { return nil }
+        let declaration = bytes[..<(bytes.firstIndex(of: ascii(">")) ?? bytes.endIndex)]
+        let word = Array("encoding".utf8)
+        guard declaration.count >= word.count,
+            let found = (0...(declaration.count - word.count)).first(where: {
+                declaration[$0..<($0 + word.count)].elementsEqual(word)
+            })
+        else { return nil }
+        var index = found + word.count
+        func skipSpace() {
+            while index < declaration.count, declaration[index] <= 0x20 { index += 1 }
+        }
+        skipSpace()
+        guard index < declaration.count, declaration[index] == ascii("=") else { return nil }
+        index += 1
+        skipSpace()
+        guard index < declaration.count, declaration[index] == ascii("\"") || declaration[index] == ascii("'")
+        else { return nil }
+        let quote = declaration[index]
+        guard let close = declaration[(index + 1)...].firstIndex(of: quote) else { return nil }
+        let label = String(decoding: declaration[(index + 1)..<close], as: UTF8.self)
+        switch EncodingLabels.encoding(forLabel: label) {
+        case "utf-16be", "utf-16le": return "utf-8"
+        case let encoding: return encoding
         }
     }
 
@@ -181,6 +227,10 @@ enum CharsetPrescan {
         /// Moves past the text of a `script`, `style`, or other element whose text holds no tags,
         /// to its end tag: `</name` followed by a space, `/`, or `>`.
         mutating func skipText(of name: String) {
+            if name == "script" {
+                skipScriptText()
+                return
+            }
             let end = [ascii("<"), ascii("/")] + name.utf8
             var index = offset
             while index + end.count <= bytes.count {
@@ -194,6 +244,83 @@ enum CharsetPrescan {
                 index += 1
             }
             offset = bytes.count
+        }
+
+        /// Moves past a script's text to the `</script` that ends it, through script data's escaped
+        /// and double-escaped states as the HTML tokenizer, WebKit's included, reads them: after
+        /// `<!--`, a `<script` makes a `</script` only leave the double-escaped state, and `-->`
+        /// leaves either.
+        private mutating func skipScriptText() {
+            enum State {
+                case data, escaped, doubleEscaped
+            }
+            var state = State.data
+            // How many `-` came right before, in the escaped and double-escaped states.
+            var dashes = 0
+            var index = offset
+            while index < bytes.count {
+                let character = bytes[index]
+                if character == ascii("<") {
+                    dashes = 0
+                    // The end tag, which may also run to the end of the document.
+                    if state != .doubleEscaped, byte(at: index + 1) == ascii("/"),
+                        case let after? = scriptTagName(at: index + 2), after.map(endsTagName) ?? true
+                    {
+                        offset = index
+                        return
+                    }
+                    switch state {
+                    case .data:
+                        if byte(at: index + 1) == ascii("!"), byte(at: index + 2) == ascii("-"),
+                            byte(at: index + 3) == ascii("-")
+                        {
+                            state = .escaped
+                            dashes = 2
+                            index += 4
+                            continue
+                        }
+                    case .escaped:
+                        if case let after?? = scriptTagName(at: index + 1), endsTagName(after) {
+                            state = .doubleEscaped
+                            index = after + 1
+                            continue
+                        }
+                    case .doubleEscaped:
+                        if byte(at: index + 1) == ascii("/"), case let after?? = scriptTagName(at: index + 2),
+                            endsTagName(after)
+                        {
+                            state = .escaped
+                            index = after + 1
+                            continue
+                        }
+                    }
+                } else if state != .data, character == ascii("-") {
+                    dashes += 1
+                } else if state != .data, character == ascii(">"), dashes >= 2 {
+                    state = .data
+                    dashes = 0
+                } else {
+                    dashes = 0
+                }
+                index += 1
+            }
+            offset = bytes.count
+        }
+
+        /// Where the byte after `script` at `index`, in any case, is: `.some(nil)` when `script`
+        /// ends the document, nil when `script` isn't there.
+        private func scriptTagName(at index: Int) -> Int?? {
+            let name = Array("script".utf8)
+            guard index + name.count <= bytes.count,
+                zip(bytes[index...], name).allSatisfy({ lowercased($0) == $1 })
+            else { return nil }
+            let after = index + name.count
+            return .some(after < bytes.count ? after : nil)
+        }
+
+        /// Whether the byte at `index` ends a tag's name: a space, `/`, or `>`.
+        private func endsTagName(_ index: Int) -> Bool {
+            isSpace(bytes[index]) || bytes[index] == ascii("/") || bytes[index] == ascii(">")
         }
 
         /// `<!--…-->`, which `--!>` also closes, or `<!…>`, such as a doctype. False when it runs

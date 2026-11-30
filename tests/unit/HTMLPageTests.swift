@@ -31,6 +31,30 @@ import Testing
         ),
         // A tag that starts before byte 1024 and ends after it counts.
         ("<p>" + String(repeating: "a", count: 1000) + #"<meta charset="koi8-r">"#, "koi8-r"),
+        // The last content attribute decides.
+        (
+            #"<meta http-equiv="content-type" content="text/html; charset=koi8-r" content="text/html; charset=windows-1252">"#,
+            "windows-1252"
+        ),
+        // A script's text ends at its own end tag, through the escaped and double-escaped states.
+        (#"<script><!-- <script></script> --></script><meta charset="koi8-r">"#, "koi8-r"),
+        (#"<script><!-- </script><meta charset="koi8-r">"#, "koi8-r"),
+        (#"<script><!--></script><meta charset="koi8-r">"#, "koi8-r"),
+        (#"<script><!---></script><meta charset="koi8-r">"#, "koi8-r"),
+        (#"<SCRIPT><!-- <Script/> </SCRIPT > --></script><meta charset="koi8-r">"#, "koi8-r"),
+        // An XML declaration at the first byte.
+        (#"<?xml version="1.0" encoding="koi8-r"?><p>Text</p>"#, "koi8-r"),
+        (#"<?xml version='1.0' encoding='koi8-r'?>"#, "koi8-r"),
+        (#"<?xml encoding = "KOI8-R" version="1.0"?>"#, "koi8-r"),
+        (#"<?xml version="1.0" encoding=" koi8-r "?>"#, "koi8-r"),
+        (#"<?xml version="1.0" encoding="koi8-r"><p>Text</p>"#, "koi8-r"),
+        (#"<?xml version="1.0" encoding="utf-16"?>"#, "utf-8"),
+        (#"<?xml version="1.0" encoding="UTF-16BE"?>"#, "utf-8"),
+        (#"<?xml version="1.0" encoding="x-user-defined"?>"#, "x-user-defined"),
+        (#"<?xml version="1.0" encoding="iso-2022-kr"?>"#, "replacement"),
+        // A <meta> wins over it, and an unknown <meta> label leaves it standing.
+        (#"<?xml version="1.0" encoding="koi8-r"?><meta charset="windows-1252">"#, "windows-1252"),
+        (#"<?xml version="1.0" encoding="koi8-r"?><meta charset="bogus">"#, "koi8-r"),
     ])
     func findsADeclaredCharset(_ head: String, _ encoding: String) {
         #expect(HTMLPage.declaredEncoding(Data(head.utf8)) == encoding)
@@ -57,6 +81,19 @@ import Testing
         "<p>" + "</ " + String(repeating: "z", count: 1100) + #"><meta charset=koi8-r>"#,
         // A charset attribute wins, even when empty.
         #"<meta charset="" content="text/html; charset=koi8-r" http-equiv="content-type">"#,
+        // A last content attribute naming no charset cancels an earlier one.
+        #"<meta http-equiv="content-type" content="text/html; charset=koi8-r" content="text/html">"#,
+        // A <meta> in a script's double-escaped text.
+        #"<script><!-- <script></script> <meta charset="koi8-r"> --></script>"#,
+        #"<script><!-- <script> </script> <meta charset="koi8-r"> </script>"#,
+        #"<script><!-- <script> --> <meta charset="koi8-r"> </script>"#,
+        // An XML declaration that isn't at the first byte, isn't lowercase, or has no quoted label.
+        "\n" + #"<?xml version="1.0" encoding="koi8-r"?>"#,
+        #"<?XML version="1.0" encoding="koi8-r"?>"#,
+        #"<?xml version="1.0" encoding=koi8-r?>"#,
+        #"<?xml version="1.0" encoding="bogus"?>"#,
+        #"<?xml version="1.0" encoding="koi8-r?>"#,
+        #"<?xml version="1.0"?><p encoding="koi8-r">"#,
     ])
     func findsNoDeclaration(_ head: String) {
         #expect(HTMLPage.declaredEncoding(Data(head.utf8)) == nil)

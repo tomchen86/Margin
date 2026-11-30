@@ -32,6 +32,14 @@ import Testing
         "key:\n  |\n    literal on its own line",
         "\"tab\\there\": 1\n\"\\u00e9t\\u00e9\": 2",
         "a: |\n  \n  text\nb: |2\n      \n  text",
+        // Keys that differ once YAML 1.2's core schema resolves them.
+        "a: 1\nA: 2",
+        "\"1\": a\n1: b",
+        "1: a\n1.0: b",
+        "{\"1\": a, 1: b}",
+        "~: a\n\"~\": b",
+        "true: a\nfalse: b",
+        "0x1: a\n0x2: b",
     ])
     func readsAMapping(_ text: String) throws {
         #expect(try Self.isMapping(text), "\(text)")
@@ -74,6 +82,16 @@ import Testing
         "\"a\\qb\": c",
         "a: |\n      \n  text",
         "a: >-\n\n     \n   text",
+        // Keys that are equal once YAML 1.2's core schema resolves them.
+        "1: a\n01: b",
+        "0x1: a\n1: b",
+        "0o1: a\n1: b",
+        "+1: a\n1: b",
+        "true: a\nTrue: b",
+        "~: a\nnull: b",
+        "1.0: a\n1.00: b",
+        ".inf: a\n+.INF: b",
+        "{1: a, 0x1: b}",
     ])
     func readsNoMapping(_ text: String) throws {
         #expect(try !Self.isMapping(text), "\(text)")
