@@ -1,6 +1,6 @@
 // Renders the page's Markdown source into its <article>. With the bundled markdown-it,
-// markdown-it-footnote, KaTeX, and highlight.js, this is the only script the page's Content
-// Security Policy lets run.
+// markdown-it-footnote, KaTeX, highlight.js, and yaml-mapping.js, this is the only script the
+// page's Content Security Policy lets run.
 (() => {
   "use strict";
 
@@ -25,6 +25,7 @@
     addHeadingAnchors(template.content);
     if (frontMatter !== null) template.content.prepend(preformatted(frontMatter, "front-matter"));
     article.replaceChildren(template.content);
+    scrollWideInlineFormulas();
     scrollToTheLinkedHeading();
   } catch (error) {
     // A library that failed to load leaves the text, not an empty page.
@@ -44,12 +45,63 @@
     document.getElementById(id)?.scrollIntoView();
   }
 
-  // Front matter is the lines between a first line of "---" and the next line of "---".
+  // Front matter is the lines between a first line of "---" and the next line of "---", when they
+  // are a YAML mapping (MARKDOWN-7.2). Otherwise the first "---" is a rule, as in any Markdown.
   function splitFrontMatter(text) {
     const lines = text.split("\n");
     const end = lines[0] === "---" ? lines.indexOf("---", 1) : -1;
-    if (end < 0) return { frontMatter: null, body: text };
-    return { frontMatter: lines.slice(1, end).join("\n"), body: lines.slice(end + 1).join("\n") };
+    const frontMatter = end < 0 ? null : lines.slice(1, end).join("\n");
+    if (frontMatter === null || !window.MarginYAML.isMapping(frontMatter)) return { frontMatter: null, body: text };
+    return { frontMatter, body: lines.slice(end + 1).join("\n") };
+  }
+
+  // An inline formula wider than its line scrolls sideways in a box of its own, so the page
+  // doesn't (MARKDOWN-23.1). A formula that fits is left as KaTeX set it, on the text's baseline.
+  // The page checks again whenever the article changes size, as when the phone turns, the text
+  // grows, or the math fonts arrive.
+  function scrollWideInlineFormulas() {
+    const formulas = [...article.querySelectorAll(".katex")].filter((formula) => !formula.closest(".katex-display"));
+    if (formulas.length === 0) return;
+    const fit = () => {
+      for (const formula of formulas) {
+        const box = formula.parentElement.classList.contains("inline-math") ? formula.parentElement : null;
+        const fits = formula.getBoundingClientRect().width <= columnWidth(box ?? formula);
+        if (fits && box) {
+          box.replaceWith(formula);
+        } else if (!fits) {
+          const scroller = box ?? document.createElement("span");
+          if (!box) {
+            scroller.className = "inline-math";
+            formula.replaceWith(scroller);
+            scroller.append(formula);
+          }
+          keepOnTheBaseline(scroller, formula);
+        }
+      }
+    };
+    fit();
+    new ResizeObserver(fit).observe(article);
+  }
+
+  // The width of the block an inline element's line is in, inside its padding.
+  function columnWidth(element) {
+    let block = element.parentElement;
+    while (block !== article && getComputedStyle(block).display.startsWith("inline")) block = block.parentElement;
+    const style = getComputedStyle(block);
+    return block.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+  }
+
+  // A box that scrolls sits with its bottom on the line's baseline; lowering it by the depth of
+  // the formula's baseline above that bottom puts the formula's baseline on the line's.
+  function keepOnTheBaseline(scroller, formula) {
+    const line = formula.querySelector(".katex-html > span");
+    if (!line) return;
+    const marker = document.createElement("span");
+    marker.style.cssText = "display: inline-block; width: 0; height: 0; padding: 0; border: 0";
+    line.prepend(marker);
+    const depth = scroller.getBoundingClientRect().bottom - marker.getBoundingClientRect().top;
+    marker.remove();
+    scroller.style.verticalAlign = `${-depth}px`;
   }
 
   function preformatted(text, className) {
@@ -179,6 +231,8 @@
       const inline = tokens[index];
       if (inline.type !== "inline" || tokens[index - 1].type !== "paragraph_open") continue;
       if (tokens[index - 2].type !== "list_item_open") continue;
+      // The marker as written: an escaped "\[x]" reaches the text below as "[x]" too.
+      if (!/^\[[ xX]\] /.test(inline.content)) continue;
       const first = inline.children[0];
       const marker = first && first.type === "text" ? /^\[([ xX])\] /.exec(first.content) : null;
       if (!marker) continue;
@@ -191,13 +245,14 @@
   }
 
   // Every heading gets GitHub's id for its text, so links written for GitHub find it. A heading
-  // whose own HTML has an id keeps it, and a repeat of any id in the document is numbered.
+  // whose own HTML has an id keeps it, and an id already on the page gets the first free number,
+  // so every id is unique (MARKDOWN-16.1).
   function addHeadingAnchors(root) {
     const used = new Set([...root.querySelectorAll("[id]")].map((element) => element.id));
     const repeats = new Map();
     for (const heading of root.querySelectorAll("h1, h2, h3, h4, h5, h6")) {
       if (heading.id) continue;
-      const base = gitHubSlug(heading.textContent);
+      const base = gitHubSlug(headingText(heading));
       let id = base;
       while (used.has(id)) {
         const count = (repeats.get(base) ?? 0) + 1;
@@ -209,10 +264,20 @@
     }
   }
 
+  // A heading's text as GitHub reads it: each formula as its TeX, once, not as KaTeX's copies of it.
+  function headingText(heading) {
+    const copy = heading.cloneNode(true);
+    for (const formula of copy.querySelectorAll(".katex")) {
+      const tex = formula.querySelector('annotation[encoding="application/x-tex"]');
+      formula.replaceWith(tex ? tex.textContent : formula.textContent);
+    }
+    return copy.textContent;
+  }
+
   // Lowercase; letters, marks, numbers, "_", "-", and spaces kept, everything else dropped; each
-  // space a "-".
+  // space a "-"; nothing trimmed, as GitHub gives it.
   function gitHubSlug(text) {
-    return text.trim().toLowerCase().replace(/[^\p{L}\p{M}\p{N}\p{Pc} -]/gu, "").replace(/ /g, "-");
+    return text.toLowerCase().replace(/[^\p{L}\p{M}\p{N}\p{Pc} -]/gu, "").replace(/ /g, "-");
   }
 
   // WebKit doesn't apply the policy's frame-src to srcdoc frames, and a <meta> or <base> added

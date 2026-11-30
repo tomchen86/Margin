@@ -2,18 +2,33 @@
 
 ## Purpose
 
-How a page loads the files next to its document, such as images, through `margin://file/` (ADR-0004), and how the reader asks for access to a folder when iOS keeps a file out of reach. What a page tries to load at all is its own kind's rule: a Markdown page loads none of the document's scripts or frames (MARKDOWN-8.1), and an HTML page loads what its author wrote (HTML-1.1). Opening a document grants access to that one file; a folder the owner grants covers every file in it and its subfolders, for every document, until Margin is deleted.
+How a page loads the files next to its document, such as images, through `margin://file/` (ADR-0004), which files it may load at all, and how the reader asks for access to a folder when iOS keeps a file out of reach. A page's document is the one the owner opened, also after following links (LINKS-3.1), and its folder is the folder that holds it, with that folder's subfolders. Margin's own folder, the app's Documents folder that Files shows as On My iPhone › Margin, holds only the owner's files, so the reader serves it as it serves a granted folder. Whether a file is in a folder is decided by where both really are: their paths with percent-escapes decoded, `.` and `..` resolved, and symbolic links followed, so that two spellings of one place, such as `/var` and `/private/var` on a device, count as the same place. What a page tries to load at all is its own kind's rule: a Markdown page loads none of the document's scripts or frames (MARKDOWN-8.1), and an HTML page loads what its author wrote (HTML-1.1). Opening a document grants access to that one file; a folder the owner grants covers every file in it and its subfolders, for every document, until Margin is deleted.
 
 ## Requirements
 
-### Requirement: LOCALFILES-1.1 Images next to the document load
+### Requirement: LOCALFILES-1.2 Images next to the document load
 
-WHEN a page shows an image in a file the app can read, the reader SHALL load it.
+WHEN a page shows an image that the app can read and that, where it really is, is in its document's folder, in a granted folder, or in Margin's own folder, the reader SHALL load it.
 
-#### Scenario: beside, below, and above the document
+#### Scenario: beside and below the document
 
-- **WHEN** a Markdown document shows `images/photo.png`, `../assets/logo.png`, and `diagram.svg`
-- **THEN** the reader shows all three images
+- **WHEN** a Markdown document shows `images/photo.png` and `diagram.svg`
+- **THEN** the reader shows both images
+
+#### Scenario: above the document, in Margin's own folder
+
+- **WHEN** `Notes/Trip.md` in Margin's own folder shows `../assets/logo.png`, also in Margin's own folder
+- **THEN** the reader shows the image, with no offer
+
+#### Scenario: a document opened through a symbolic link to its folder
+
+- **WHEN** the owner opens `Link/Trip.md`, where `Link` is a symbolic link to the folder that holds `Trip.md`, and the document shows `photo.png` beside it and `../secret.png`
+- **THEN** the reader shows `photo.png`, which really is in the document's folder, and not `secret.png`
+
+#### Scenario: a document opened through a symbolic link into Margin's own folder
+
+- **WHEN** the owner opens `Alias/Notes/Trip.md`, where `Alias` is a symbolic link to a folder in Margin's own folder, and the document shows `photo.png` beside it, `../assets/logo.png` in that folder, and `../../outside.png`, which is outside every folder the reader serves
+- **THEN** the reader shows `photo.png` and `logo.png`, since where they really are is in the document's folder and in Margin's own folder, and does not show `outside.png`
 
 #### Scenario: names with spaces and other scripts
 
@@ -71,3 +86,27 @@ WHILE nothing a page tries to load is out of the app's reach, the app SHALL not 
 
 - **WHEN** the owner opens a document that shows no image
 - **THEN** no button offers access
+
+### Requirement: LOCALFILES-5.1 Only the owner's folders
+
+IF a page asks for a file that the app can read but that, where it really is, with its path decoded and standardized and its symbolic links followed, is in none of its document's folder, a granted folder, and Margin's own folder, each compared the same way, THEN the reader SHALL answer as if the file did not exist, so that no page reads Margin's private files, such as its bundle, other than the reader's own files, and the rest of its container, or the system's.
+
+#### Scenario: an HTML document's script
+
+- **WHEN** `Notes/Page.html`'s script fetches `data.json` beside it, a file in Margin's own folder, `../secret.txt` above its folder, also spelled `..%2Fsecret.txt`, `..%2fsecret.txt`, and `%2E%2E%2Fsecret.txt`, Margin's `Info.plist`, a file in Margin's caches, and a file of the system's, all of which the app can read
+- **THEN** only `data.json` and the file in Margin's own folder load, and the reader offers no folder access
+
+#### Scenario: a symbolic link
+
+- **WHEN** the document's folder holds a symbolic link to `../secret.txt`, and the document's script fetches the link
+- **THEN** it does not load
+
+#### Scenario: a Markdown image and link
+
+- **WHEN** `Notes/Trip.md` shows `../secret.png`, also spelled `..%2Fsecret.png`, and links to `../Secret.md`, all of which the app can read and none of which is in Margin's own folder, and the owner follows the link
+- **THEN** neither image shows, the link leads to a page reading `Margin can’t find “Secret.md”.` (LINKS-6.1), and the reader offers no folder access
+
+#### Scenario: a link above the document, in Margin's own folder
+
+- **WHEN** `Notes/Trip.md` in Margin's own folder links to `../Days/Day 1.md`, also in Margin's own folder, and the owner follows the link
+- **THEN** the reader shows `Day 1.md` (LINKS-3.1), not a page reading `Margin can’t find “Day 1.md”.`

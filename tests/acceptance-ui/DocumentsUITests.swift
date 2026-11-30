@@ -7,7 +7,7 @@ final class DocumentsUITests: XCTestCase {
         continueAfterFailure = false
     }
 
-    func test_DOCUMENTS_1_1_opensEveryMarkdownExtension() throws {
+    func test_DOCUMENTS_1_2_opensEveryMarkdownExtension() throws {
         try opensEach([
             "Apricot.md": "Apricot orchard",
             "Banana.markdown": "Banana orchard",
@@ -18,14 +18,31 @@ final class DocumentsUITests: XCTestCase {
         ])
     }
 
-    func test_DOCUMENTS_1_1_opensHTML() throws {
+    func test_DOCUMENTS_1_2_opensHTML() throws {
         try opensEach([
             "Fig.html": "<!doctype html><title>Fig</title><p>Fig orchard</p>",
             "Grape.htm": "<!doctype html><title>Grape</title><p>Grape orchard</p>",
         ])
     }
 
-    func test_DOCUMENTS_1_1_opensPlainTextSourceCodeAndLogs() throws {
+    func test_DOCUMENTS_1_2_opensXHTMLAsAnHTMLPage() throws {
+        // The script spells the word in two halves, so only a page that runs it shows the word whole.
+        let xhtml = """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <!DOCTYPE html>
+            <html xmlns="http://www.w3.org/1999/xhtml"><head><title>Page</title></head>
+            <body><p>Kumquat<br>orchard</p>
+            <script>document.body.append("Pom" + "elo")</script></body></html>
+            """
+        let browser = try DocumentBrowser.files(["Page.xhtml": xhtml])
+        browser.launchOpening("Page.xhtml")
+        XCTAssertTrue(browser.readerShows("Pomelo"), "the page runs its script, as an HTML page does")
+        XCTAssertTrue(browser.readerShows("Kumquat"), "the page shows its text")
+        XCTAssertTrue(browser.readerShows("orchard"), "the page shows the text after the unclosed <br>")
+        XCTAssertFalse(browser.readerShows("<p>", timeout: 2), "the page shows none of its markup")
+    }
+
+    func test_DOCUMENTS_1_2_opensPlainTextSourceCodeAndLogs() throws {
         try opensEach([
             "Kiwi.txt": "Kiwi orchard",
             "Lemon.swift": "let lemon = \"Lemon orchard\"",
@@ -33,7 +50,7 @@ final class DocumentsUITests: XCTestCase {
         ])
     }
 
-    func test_DOCUMENTS_1_1_opensJSONYAMLXMLAndFormatsBuiltOnThem() throws {
+    func test_DOCUMENTS_1_2_opensJSONYAMLXMLAndFormatsBuiltOnThem() throws {
         try opensEach([
             "Nectarine.json": #"{"fruit": "Nectarine orchard"}"#,
             "Orange.yaml": "fruit: Orange orchard",

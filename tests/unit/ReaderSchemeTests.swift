@@ -80,7 +80,7 @@ import Testing
         let source = try ReaderSchemeHandler.contents(
             of: ReaderScheme.pageURL(for: file, showingSource: true), documentURL: file, grants: grants)
         let page = String(decoding: source.data, as: UTF8.self)
-        #expect(page.contains(#"data-charsets="windows-1252""#))
+        #expect(page.contains(#"data-encoding="windows-1252""#))
         #expect(page.contains(try #require(html.data(using: .windowsCP1252)).base64EncodedString()))
         #expect(page.contains(ReaderScheme.appURL("source.js").absoluteString))
     }

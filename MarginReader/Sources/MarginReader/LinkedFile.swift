@@ -29,7 +29,7 @@ enum LinkedFile: Equatable {
         if type.conforms(to: .svg) || [UTType.image, .pdf, .audiovisualContent].contains(where: type.conforms) {
             self = .media
         } else if [UTType.json, .yaml, .xml, .plainText].contains(where: type.conforms) {
-            // The types DOCUMENTS-1.1 opens as text, and the formats built on them.
+            // The types DOCUMENTS-1.2 opens as text, and the formats built on them.
             self = .document(.text)
         } else {
             self = .unshowable

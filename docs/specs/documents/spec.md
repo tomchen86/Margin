@@ -2,13 +2,13 @@
 
 ## Purpose
 
-Which files Margin opens, how they reach the reader, how their bytes become text, and how their text is shown. The app owns the document browser; the reader is the `MarginReader` package, which shows one document in a WebView. A document is a file of any kind DOCUMENTS-1.1 opens.
+Which files Margin opens, how they reach the reader, how their bytes become text, and how their text is shown. The app owns the document browser; the reader is the `MarginReader` package, which shows one document in a WebView. A document is a file of any kind DOCUMENTS-1.2 opens.
 
 ## Requirements
 
-### Requirement: DOCUMENTS-1.1 Opens Markdown, HTML, and text files
+### Requirement: DOCUMENTS-1.2 Opens Markdown, HTML, and text files
 
-WHEN the owner opens a Markdown file (`.md`, `.markdown`, `.mdown`, `.mkd`, `.mkdn`), an HTML file (`.html`, `.htm`), a file the system counts as JSON, YAML, or XML (such as `.json`, `.yaml`, `.yml`, and `.xml`, and formats built on them, such as `.svg`, `.xhtml`, `.rss`, and `.geojson`), or a file the system counts as plain text (such as `.txt`, source code, and logs) from the document browser, the app SHALL show it in the reader.
+WHEN the owner opens a Markdown file (`.md`, `.markdown`, `.mdown`, `.mkd`, `.mkdn`), an HTML file (`.html`, `.htm`, or `.xhtml`, though the system counts `.xhtml` as XML), a file the system counts as JSON, YAML, or XML (such as `.json`, `.yaml`, `.yml`, and `.xml`, and formats built on them, such as `.svg`, `.rss`, and `.geojson`), or a file the system counts as plain text (such as `.txt`, source code, and logs) from the document browser, the app SHALL show it in the reader as that kind of document.
 
 #### Scenario: every Markdown extension
 
@@ -24,6 +24,11 @@ WHEN the owner opens a Markdown file (`.md`, `.markdown`, `.mdown`, `.mkd`, `.mk
 
 - **WHEN** the owner opens `Page.html` or `Page.htm`
 - **THEN** the reader shows the words in its body
+
+#### Scenario: XHTML
+
+- **WHEN** the owner opens `Page.xhtml`, which starts with `<?xml version="1.0" encoding="UTF-8"?>`, holds `<p>Kumquat<br>orchard</p>` with its `<br>` unclosed, and whose script adds `Pomelo` to the page
+- **THEN** the reader shows it as an HTML page, as it shows `Page.html`: `Kumquat`, `orchard`, and `Pomelo`, with none of its markup
 
 #### Scenario: plain text, source code, and logs
 
@@ -42,7 +47,7 @@ WHEN the owner opens a Markdown file (`.md`, `.markdown`, `.mdown`, `.mkd`, `.mk
 
 ### Requirement: DOCUMENTS-2.1 Other files stay closed
 
-IF a file is of no kind DOCUMENTS-1.1 names, THEN the app SHALL not open it from the document browser.
+IF a file is of no kind DOCUMENTS-1.2 names, THEN the app SHALL not open it from the document browser.
 
 #### Scenario: TOML, INI, and RTF
 
@@ -51,7 +56,7 @@ IF a file is of no kind DOCUMENTS-1.1 names, THEN the app SHALL not open it from
 
 ### Requirement: DOCUMENTS-3.1 Declared as an in-place viewer
 
-The app SHALL declare to iOS that it views every kind of document DOCUMENTS-1.1 names and opens documents in place, so that other apps can hand it such a file without a copy being made.
+The app SHALL declare to iOS that it views every kind of document DOCUMENTS-1.2 names and opens documents in place, so that other apps can hand it such a file without a copy being made.
 
 #### Scenario: what iOS is told
 
@@ -131,7 +136,7 @@ WHILE the page is wider than 80 characters of text, the reader SHALL wrap the te
 
 ### Requirement: DOCUMENTS-8.1 UTF-8 first
 
-WHEN a document without a byte-order mark or an HTML charset declaration (HTML-6.1) is valid UTF-8, the reader SHALL decode it as UTF-8.
+WHEN a document without a byte-order mark or an HTML charset declaration (HTML-6.2) is valid UTF-8, the reader SHALL decode it as UTF-8.
 
 #### Scenario: Chinese in UTF-8
 
@@ -140,7 +145,7 @@ WHEN a document without a byte-order mark or an HTML charset declaration (HTML-6
 
 ### Requirement: DOCUMENTS-9.1 Big5, GB18030, and Shift-JIS
 
-WHEN a document without a byte-order mark or an HTML charset declaration (HTML-6.1) is not valid UTF-8, and Big5, GB18030, or Shift-JIS decodes it without loss, the reader SHALL decode it as the one of those three that the system's detector picks, or, when the detector picks none, as the first of Big5, GB18030, and Shift-JIS that decodes it without loss.
+WHEN a document without a byte-order mark or an HTML charset declaration (HTML-6.2) is not valid UTF-8, and Big5, GB18030, or Shift-JIS decodes it without loss, the reader SHALL decode it as the one of those three that the system's detector picks, or, when the detector picks none, as the first of Big5, GB18030, and Shift-JIS that decodes it without loss.
 
 #### Scenario: old notes in each encoding
 
@@ -168,7 +173,7 @@ WHEN a document starts with a UTF-8, UTF-16, or UTF-32 byte-order mark, the read
 
 ### Requirement: DOCUMENTS-11.1 Nothing fits
 
-IF a document has no byte-order mark or HTML charset declaration (HTML-6.1), is not valid UTF-8, and none of Big5, GB18030, and Shift-JIS decodes it without loss, THEN the reader SHALL show it as UTF-8 with a replacement mark (`�`) where its bytes are not UTF-8, and no error.
+IF a document has no byte-order mark or HTML charset declaration (HTML-6.2), is not valid UTF-8, and none of Big5, GB18030, and Shift-JIS decodes it without loss, THEN the reader SHALL show it as UTF-8 with a replacement mark (`�`) where its bytes are not UTF-8, and no error.
 
 #### Scenario: Windows-1252
 

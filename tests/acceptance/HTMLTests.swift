@@ -212,7 +212,7 @@ struct HTMLTests {
     // MARK: Charset
 
     @Test(
-        "[HTML-6.1] decodes a document in the charset it declares",
+        "[HTML-6.2] decodes a document in the charset it declares",
         arguments: [
             (#"<meta charset="windows-1252">"#, "Café au lait", String.Encoding.windowsCP1252),
             (
@@ -230,7 +230,7 @@ struct HTMLTests {
         #expect(paragraph as? String == text)
     }
 
-    @Test("[HTML-6.1] keeps to a declared utf-8 even when the bytes look like Big5")
+    @Test("[HTML-6.2] keeps to a declared utf-8 even when the bytes look like Big5")
     func keepsToTheDeclaration() async throws {
         let big5 = String.Encoding(
             rawValue: CFStringConvertEncodingToNSStringEncoding(CFStringEncoding(CFStringEncodings.big5.rawValue)))
@@ -242,9 +242,111 @@ struct HTMLTests {
         let paragraph = try #require(value as? String, "the reader renders the HTML")
         #expect(paragraph.contains("\u{FFFD}"), "decoded as UTF-8, with replacement marks: \(paragraph)")
         #expect(!paragraph.contains("天氣"), "not as Big5")
+        try await shown.reader.load(showingSource: true)
+        let source = try await shown.visibleText()
+        #expect(source.contains("\u{FFFD}") && !source.contains("天氣"), "the source too: \(source)")
+    }
+
+    @Test("[HTML-6.2] finds a declaration that ends just before byte 1024, though the body has begun")
+    func findsADeclarationNearByte1024() async throws {
+        let before = "<!doctype html><html><head><title>Near</title></head><body><p>"
+        let meta = #"<meta charset="koi8-r">"#
+        let fill = 1010 - before.utf8.count - "</p>".utf8.count - meta.utf8.count
+        let html = before + Self.padding(fill) + "</p>" + meta + "<p>\(Self.russian)</p></body></html>"
+        let end = try #require(html.range(of: meta)).upperBound
+        try #require(html[..<end].utf8.count == 1010, "the declaration ends at byte 1010")
+        try await Self.expectDecoded(try Self.bytes(html, Self.koi8r), page: Self.russian, source: html)
+    }
+
+    @Test("[HTML-6.2] finds a declaration further on in the head, past byte 1024")
+    func findsADeclarationFurtherOnInTheHead() async throws {
+        let style = "<style>" + String(repeating: "p.lychee { color: rgb(1, 2, 3); }\n", count: 45) + "</style>"
+        let html =
+            "<!doctype html><html><head><title>Head</title>\(style)<meta charset=\"koi8-r\"></head>"
+            + "<body><p>\(Self.russian)</p></body></html>"
+        try #require(html.utf8.count > 1500 && style.utf8.count >= 1500, "the declaration is past byte 1500")
+        try await Self.expectDecoded(try Self.bytes(html, Self.koi8r), page: Self.russian, source: html)
+    }
+
+    @Test("[HTML-6.2] counts a declaration too far into the body as none, and detects the charset")
+    func ignoresADeclarationTooFarIntoTheBody() async throws {
+        let before = "<!doctype html><html><head><title>Far</title></head><body><p>"
+        let html =
+            before + Self.padding(1150 - before.utf8.count) + "</p>" + #"<meta charset="windows-1252">"#
+            + "<p>Café au lait</p></body></html>"
+        try await Self.expectDecoded(Data(html.utf8), page: "Café au lait", source: html)
+    }
+
+    @Test("[HTML-6.2] skips a label it does not know for the next declaration")
+    func skipsAnUnknownLabel() async throws {
+        let html =
+            #"<!doctype html><html><head><meta charset="bogus"><meta charset="koi8-r"></head>"#
+            + "<body><p>\(Self.russian)</p></body></html>"
+        try await Self.expectDecoded(try Self.bytes(html, Self.koi8r), page: Self.russian, source: html)
+    }
+
+    @Test("[HTML-6.2] detects the charset of a document whose only label it does not know")
+    func detectsWhenNoLabelIsKnown() async throws {
+        let html = #"<!doctype html><html><head><meta charset="bogus"></head><body><p>中文 café</p></body></html>"#
+        try await Self.expectDecoded(Data(html.utf8), page: "中文 café", source: html)
+    }
+
+    @Test(
+        "[HTML-6.2] decodes a UTF-16 label as UTF-8, and x-user-defined as windows-1252",
+        arguments: [
+            ("utf-16", "中文 café", String.Encoding.utf8),
+            ("x-user-defined", "Café au lait", String.Encoding.windowsCP1252),
+        ])
+    func decodesLabelsAsWebKitDoes(label: String, text: String, encoding: String.Encoding) async throws {
+        let html = "<!doctype html><html><head><meta charset=\"\(label)\"></head><body><p>\(text)</p></body></html>"
+        try await Self.expectDecoded(try Self.bytes(html, encoding), page: text, source: html)
+    }
+
+    @Test("[HTML-6.2] decodes a label of the replacement encoding as a single replacement mark")
+    func decodesTheReplacementEncoding() async throws {
+        let html = #"<!doctype html><html><head><meta charset="iso-2022-kr"></head><body><p>Kumquat</p></body></html>"#
+        try await Self.expectDecoded(Data(html.utf8), page: "\u{FFFD}", source: "\u{FFFD}", exactly: true)
     }
 
     // MARK: Fixtures
+
+    nonisolated private static let koi8r = String.Encoding(
+        rawValue: CFStringConvertEncodingToNSStringEncoding(CFStringEncoding(CFStringEncodings.KOI8_R.rawValue)))
+
+    /// Russian, which reads as nonsense in any charset but KOI8-R.
+    private static let russian = "Привет, мир: сад личи"
+
+    /// ASCII words, `count` bytes long.
+    private static func padding(_ count: Int) -> String {
+        String(String(repeating: "Lychee orchard. ", count: count / 16 + 1).prefix(count))
+    }
+
+    private static func bytes(_ text: String, _ encoding: String.Encoding) throws -> Data {
+        try #require(text.data(using: encoding, allowLossyConversion: false), "the text fits \(encoding)")
+    }
+
+    /// Shows `bytes` as an HTML document, then its source, and expects the page to show `page` and
+    /// the source to read `source`, exactly or, for the page, as part of its text.
+    private static func expectDecoded(
+        _ bytes: Data, page: String, source: String, exactly: Bool = false,
+        sourceLocation: SourceLocation = #_sourceLocation
+    ) async throws {
+        let shown = try await ShownDocument.show(bytes, named: "Declared.html")
+        defer { shown.close() }
+        let text = try await shown.visibleText()
+        if exactly {
+            #expect(
+                text == page, "the page shows \(page.debugDescription): \(text.debugDescription)",
+                sourceLocation: sourceLocation)
+        } else {
+            #expect(text.contains(page), "the page shows \(page): \(text)", sourceLocation: sourceLocation)
+        }
+        try await shown.reader.load(showingSource: true)
+        let shownSource = try await shown.visibleText()
+        #expect(
+            shownSource == source, "the source is decoded as the page is: \(shownSource.prefix(200).debugDescription)",
+            sourceLocation: sourceLocation)
+    }
 
     /// Shows `html` in a phone-sized window with the given appearance.
     private static func show(_ html: String, style: UIUserInterfaceStyle) async throws -> ShownDocument {

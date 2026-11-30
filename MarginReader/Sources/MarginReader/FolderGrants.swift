@@ -43,6 +43,11 @@ public final class FolderGrants: Sendable {
         folders.withLock { $0.contains { Self.folder($0, holds: file) } }
     }
 
+    /// Whether a granted folder, where it really is, holds `place` (LOCALFILES-5.1).
+    func reallyHold(_ place: RealPlace) -> Bool {
+        folders.withLock { $0.contains { place.isIn($0) } }
+    }
+
     /// Whether `file` is `folder` itself or lies anywhere below it.
     static func folder(_ folder: URL, holds file: URL) -> Bool {
         let folder = canonicalComponents(folder)

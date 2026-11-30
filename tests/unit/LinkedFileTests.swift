@@ -8,7 +8,8 @@ import Testing
     let grants = FolderGrants(defaultsKey: "LinkedFileTests.grants")
 
     @Test(arguments: [
-        ("Other.md", LinkedFile.document(.markdown)), ("Page.HTM", .document(.html)), ("notes.txt", .document(.text)),
+        ("Other.md", LinkedFile.document(.markdown)), ("Page.HTM", .document(.html)), ("Page.xhtml", .document(.html)),
+        ("notes.txt", .document(.text)),
         ("data.json", .document(.text)), ("config.yaml", .document(.text)), ("feed.xml", .document(.text)),
         ("main.swift", .document(.text)), ("photo.png", .media), ("diagram.svg", .media), ("paper.pdf", .media),
         ("clip.mp4", .media), ("song.mp3", .media), ("archive.zip", .unshowable), ("no-extension", .unshowable),
