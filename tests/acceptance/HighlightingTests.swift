@@ -41,9 +41,32 @@ struct HighlightingTests {
         defer { shown.close() }
         let colors = try await Self.colors(of: "func", in: shown)
         #expect(colors.contrast >= 3, "func contrasts with the block's background: \(colors)")
+        #expect(colors.token != nil && colors.token != colors.plain, "func stands out from plain code: \(colors)")
         if style == .dark {
             #expect(colors.token != lightColors.token, "func changes color in dark mode: \(colors), \(lightColors)")
         }
+    }
+
+    @Test("[MARKDOWN-21.1] recolors the code when the mode changes while the page is shown")
+    func recolorsWhenTheModeChanges() async throws {
+        let markdown = "```swift\nfunc greet() -> String { \"hi\" }\n```\n"
+        let dark = try await Self.show(markdown, style: .dark)
+        let darkColors = try await Self.colors(of: "func", in: dark)
+        dark.close()
+        let shown = try await Self.show(markdown, style: .light)
+        defer { shown.close() }
+        let light = try await Self.colors(of: "func", in: shown)
+        shown.window.overrideUserInterfaceStyle = .dark
+        try await shown.settle()
+        let switched = try await Self.colors(of: "func", in: shown)
+        #expect(switched.token == darkColors.token, "func takes dark mode's color without reopening: \(switched)")
+        #expect(switched.token != light.token, "and leaves light mode's: \(switched), \(light)")
+        #expect(
+            switched.token != switched.plain && switched.contrast >= 3, "still standing out and readable: \(switched)")
+        shown.window.overrideUserInterfaceStyle = .light
+        try await shown.settle()
+        let back = try await Self.colors(of: "func", in: shown)
+        #expect(back.token == light.token, "and light mode's again when the mode switches back: \(back)")
     }
 
     @Test("[MARKDOWN-22.1] shows unnamed, unknown, and indented code in one color, without guessing")

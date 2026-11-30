@@ -2,7 +2,7 @@
 
 ## Purpose
 
-How a page loads the files next to its document, such as images, through `margin://file/` (ADR-0004), which files it may load at all, and how the reader asks for access to a folder when iOS keeps a file out of reach. A page's document is the one the owner opened, also after following links (LINKS-3.1), and its folder is the folder that holds it, with that folder's subfolders. Margin's own folder, the app's Documents folder that Files shows as On My iPhone › Margin, holds only the owner's files, so the reader serves it as it serves a granted folder. Whether a file is in a folder is decided by where both really are: their paths with percent-escapes decoded, `.` and `..` resolved, and symbolic links followed, so that two spellings of one place, such as `/var` and `/private/var` on a device, count as the same place. What a page tries to load at all is its own kind's rule: a Markdown page loads none of the document's scripts or frames (MARKDOWN-8.1), and an HTML page loads what its author wrote (HTML-1.1). Opening a document grants access to that one file; a folder the owner grants covers every file in it and its subfolders, for every document, until Margin is deleted.
+How a page loads the files next to its document, such as images, through `margin://file/` (ADR-0004), which files it may load at all, and how the reader asks for access to a folder when iOS keeps a file out of reach. A page's document is the one the owner opened, also after following links (LINKS-3.1), and its folder is the folder that holds it, with that folder's subfolders; for a document that is itself a symbolic link, the folder that holds the link, not the one that holds its target. Margin's own folder, the app's Documents folder that Files shows as On My iPhone › Margin, holds only the owner's files, so the reader serves it as it serves a granted folder. Whether a file is in a folder is decided by where both really are: their paths with percent-escapes decoded, `.` and `..` resolved, and symbolic links followed, so that two spellings of one place, such as `/var` and `/private/var` on a device, count as the same place. What a page tries to load at all is its own kind's rule: a Markdown page loads none of the document's scripts or frames (MARKDOWN-8.1), and an HTML page loads what its author wrote (HTML-1.1). Opening a document grants access to that one file; a folder the owner grants covers every file in it and its subfolders, for every document, until Margin is deleted.
 
 ## Requirements
 
@@ -110,6 +110,11 @@ IF a page asks for a file that the app can read but that, where it really is, wi
 
 - **WHEN** `Notes/Trip.md` in Margin's own folder links to `../Days/Day 1.md`, also in Margin's own folder, and the owner follows the link
 - **THEN** the reader shows `Day 1.md` (LINKS-3.1), not a page reading `Margin can’t find “Day 1.md”.`
+
+#### Scenario: a document that is a symbolic link
+
+- **WHEN** the owner opens `Notes/Link.md`, a symbolic link to `Other/Real.md`, which shows `a.png` and `../Other/b.png`, and `a.png` is beside the link and `b.png` beside its target
+- **THEN** the reader shows `a.png`, in the link's folder, and not `b.png`, which is outside it
 
 ### Requirement: LOCALFILES-6.1 A grant follows its folder
 
