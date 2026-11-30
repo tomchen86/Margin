@@ -8,14 +8,14 @@ Reading a Markdown or HTML file on an iPhone or iPad should feel like reading it
 
 ## Now
 
-- **Daily reader**: Margin is for its owner first, so the first phase is the reader the owner uses every day, together with its Quick Look preview, the owner's top priority, which shares the same reader. Every later phase builds on it. Milestone: [Daily reader](https://github.com/tomchen86/Margin/milestone/1). Proposal: [2026-11-27-daily-reader](proposals/2026-11-27-daily-reader.md)
+- **Daily reader**: Margin is for its owner first, so the first phase is the reader the owner uses every day, together with View in Margin, the owner's top priority, which shows a document from another app's share sheet with the same reader (ADR-0006). Every later phase builds on it. Milestone: [Daily reader](https://github.com/tomchen86/Margin/milestone/1). Proposal: [2026-11-27-daily-reader](proposals/2026-11-27-daily-reader.md)
 
 ## Next
 
 ## Later
 
 - **iPad multiple windows**: several documents side by side, each window reopening its own document. After the reader works well in one window.
-- **Share sheet extension**: open Markdown or HTML that another app shares as text or an attachment. Files already hands documents to Margin without it.
+- **Share text to Margin**: Markdown or HTML that another app shares as text, not a file, and saving a shared attachment into Margin. View in Margin (ADR-0006) already shows shared files without saving them.
 - **Themes**: reading settings beyond the system look, such as typeface, text width, and color themes. After the default look has been used for a while.
 - **iCloud**: Margin's own folder in iCloud Drive, and settings that follow the owner across devices. Reading from iCloud Drive already works through the system document browser.
 - **App Store release**: once the owner relies on the daily reader and the phases above are in. Name check, icon, license notices, privacy policy, localization, and whether scripts in HTML files may run.
