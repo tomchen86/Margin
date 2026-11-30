@@ -84,20 +84,30 @@ struct ExtensionStorage {
 
     /// Makes every copy of `contents` look as if the extension made it `hours` earlier: the copy and
     /// each folder it is in, up to the container's own folders such as `tmp` and `Library/Caches`,
-    /// get that date as both their creation and their modification date, however the extension
-    /// tells a copy's age.
+    /// get that date as both their creation and their modification date. The extension tells a
+    /// copy's age only by these file dates (VIEW-16.1), not by a name or a list of its own, so either
+    /// date it reads, of the copy or of a folder it keeps it in, says the copy is old.
     func age(copiesOf contents: Data, byHours hours: Double) throws {
-        let date = Date.now.addingTimeInterval(-hours * 3600)
-        let attributes: [FileAttributeKey: Any] = [.creationDate: date, .modificationDate: date]
         let own = ["tmp", "Library", "Library/Caches", "Documents"].map {
             container.appending(path: $0).standardizedFileURL.path
         }
         for copy in copies(of: contents) {
             var item = copy.standardizedFileURL
+            var items: [URL] = []
             while item.path.hasPrefix(container.standardizedFileURL.path + "/"), !own.contains(item.path) {
-                try FileManager.default.setAttributes(attributes, ofItemAtPath: item.path)
+                items.append(item)
                 item = item.deletingLastPathComponent().standardizedFileURL
             }
+            try age(items, byHours: hours)
+        }
+    }
+
+    /// Gives each of `items` a creation and a modification date `hours` earlier.
+    func age(_ items: [URL], byHours hours: Double) throws {
+        let date = Date.now.addingTimeInterval(-hours * 3600)
+        for item in items {
+            try FileManager.default.setAttributes(
+                [.creationDate: date, .modificationDate: date], ofItemAtPath: item.path)
         }
     }
 

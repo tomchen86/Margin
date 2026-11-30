@@ -193,10 +193,12 @@ final class ViewInMarginUITests: XCTestCase {
         let storage = try ExtensionStorage.find()
         XCTAssertFalse(storage.copies(of: firstContents).isEmpty, "the extension keeps a copy of First")
         let others = try storage.filesItDidNotMake()
-        // The sheet ends without closing: Margin, behind it, quits. A day and an hour pass.
+        // The sheet ends without closing: Margin, behind it, quits. A day and an hour pass, for the
+        // copy and for the files the extension did not make alike, so only the copy may go.
         browser.app.terminate()
         XCTAssertFalse(storage.copies(of: firstContents).isEmpty, "the copy of First is left behind")
         try storage.age(copiesOf: firstContents, byHours: 25)
+        try storage.age(others, byHours: 25)
 
         browser.launchSharingCopy(of: "\(second).md")
         let sheet = browser.chooseViewInMarginForTheCopy(titled: second)

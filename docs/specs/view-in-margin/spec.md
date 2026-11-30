@@ -198,7 +198,7 @@ WHEN the share sheet offers `View in Margin` for several files shared at once an
 
 ### Requirement: VIEW-16.1 No copies left behind
 
-WHEN the share sheet hands the extension a copy of the file rather than the file in place, as Mail and Messages do, the extension SHALL remove the copy it kept once its sheet closes, SHALL remove at its start any copy an earlier run made more than 24 hours before, as after a crash, and SHALL leave everything else in its storage as it was, a newer copy another run kept included, since another sheet may still show it, as two can at once on iPad.
+WHEN the share sheet hands the extension a copy of the file rather than the file in place, as Mail and Messages do, the extension SHALL remove the copy it kept once its sheet closes, SHALL remove at its start any copy an earlier run made more than 24 hours before, as its file dates tell, as after a crash, and SHALL leave everything else in its storage as it was, a newer copy another run kept included, since another sheet may still show it, as two can at once on iPad.
 
 #### Scenario: the sheet closes
 
@@ -217,5 +217,5 @@ WHEN the share sheet hands the extension a copy of the file rather than the file
 
 #### Scenario: everything else stays
 
-- **WHEN** the extension's temporary folder and its caches folder each hold a file the extension did not make, and the owner views shared copies, both after an old copy was left and on its own, and taps `Done`
+- **WHEN** the extension's temporary folder and its caches folder each hold a file the extension did not make, made more than 24 hours before, and the owner views shared copies, both after an old copy was left and on its own, and taps `Done`
 - **THEN** both files are still there
