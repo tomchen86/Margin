@@ -1,0 +1,188 @@
+# View in Margin
+
+## Purpose
+
+`View in Margin`, an action in the system share sheet, which shows a document another app shares, such as Files, Mail, or Messages, in a sheet over that app, so the owner reads it without leaving that app (ADR-0006). The sheet shows the document with the reader the app uses (ADR-0003), so how a page looks follows the rules of its kind of document (documents, markdown, html, reading). This capability says when the action is offered and what the sheet offers. The extension is given only the shared file: unlike the app, it reaches no file next to it and keeps no folder grants.
+
+## Requirements
+
+### Requirement: VIEW-1.1 Offered for one document
+
+WHEN the owner shares one file of a kind DOCUMENTS-1.1 opens, the share sheet SHALL offer `View in Margin` among its actions.
+
+#### Scenario: Markdown, HTML, and text
+
+- **WHEN** the owner shares `Notes.md`, `Notes.markdown`, `Page.html`, `Notes.txt`, or `Data.json` from the document browser
+- **THEN** the share sheet offers `View in Margin`
+
+#### Scenario: in Files
+
+- **WHEN** the owner selects `Notes.md` in the Files app and taps Share
+- **THEN** the share sheet offers `View in Margin`
+
+### Requirement: VIEW-2.1 Not offered for other files
+
+IF the owner shares a file of no kind DOCUMENTS-1.1 names, or more than one file at once, THEN the share sheet SHALL not offer `View in Margin`.
+
+#### Scenario: an image and a TOML file
+
+- **WHEN** the owner shares `photo.png` or `Settings.toml`
+- **THEN** the share sheet does not offer `View in Margin`
+
+#### Scenario: two documents
+
+- **WHEN** the owner selects `Notes.md` and `Other.md` together in the Files app and taps Share
+- **THEN** the share sheet does not offer `View in Margin`
+
+### Requirement: VIEW-3.1 (manual) Not offered for text or a web address
+
+IF the owner shares something other than a file, such as selected text or a web page, THEN the share sheet SHALL not offer `View in Margin`.
+
+#### Scenario: from Safari
+
+- **WHEN** the owner shares a web page from Safari, then text selected on it
+- **THEN** neither share sheet offers `View in Margin`
+
+### Requirement: VIEW-4.1 Shown as the reader shows it
+
+WHEN the owner chooses `View in Margin`, the extension SHALL show the shared file in a sheet over the app that shared it, titled with the file's name without its extension, as the reader shows that kind of document: a Markdown document rendered as the markdown capability describes, an HTML document as its author wrote it (HTML-1.1), and any other document as its text (DOCUMENTS-6.3), each decoded as DOCUMENTS-8.1–11.1 describe.
+
+#### Scenario: Markdown
+
+- **WHEN** the owner views `Notes.md`, holding `# Lychee Title` and `Some *emphasis* here.`
+- **THEN** the sheet is titled `Notes` and shows the heading `Lychee Title` and the words `emphasis here`, with no `#` or `*`
+
+#### Scenario: HTML
+
+- **WHEN** the owner views `Page.html`, whose own `<title>` is `Kumquats` and whose script adds `Pomelo` to the page
+- **THEN** the sheet is titled `Page`, not `Kumquats`, and shows `Pomelo`
+
+#### Scenario: plain text
+
+- **WHEN** the owner views `Notes.txt`, holding `<b>bold</b> &amp; **stars**`
+- **THEN** the sheet shows exactly those characters
+
+#### Scenario: Big5
+
+- **WHEN** the owner views `筆記.md`, a Big5 file holding `# 天氣` and `今天很好`
+- **THEN** the sheet is titled `筆記` and shows `天氣` and `今天很好`
+
+### Requirement: VIEW-5.1 (manual) Light and dark
+
+WHILE the system is in dark mode, the sheet SHALL show a Markdown document and a document shown as its text with light text on a dark background, and an HTML document in its own colors, as READING-4.1 and HTML-3.1 describe.
+
+#### Scenario: from Files in dark mode
+
+- **WHEN** the owner views `Notes.md`, `Notes.txt`, and `Page.html` from Files in dark mode
+- **THEN** `Notes.md` and `Notes.txt` are light text on a dark background, and `Page.html` keeps its own colors
+
+### Requirement: VIEW-6.1 Done
+
+WHEN the owner taps `Done` in the sheet, the extension SHALL close the sheet, and the app that shared the file SHALL show what it showed before, with the file unchanged.
+
+#### Scenario: back in Files
+
+- **WHEN** the owner views `Notes.md` from the Files app and taps `Done`
+- **THEN** Files shows the folder with `Notes.md` again, and the folder holds the same files, each with the same contents and modification date
+
+### Requirement: VIEW-7.1 Find
+
+WHEN the owner chooses Find in the sheet's `More` menu, the sheet SHALL show the system find bar, which finds what the owner types on the page, as READING-5.1 describes.
+
+#### Scenario: three matches
+
+- **WHEN** the shared document holds `Lychee` three times, and the owner chooses Find and types `Lychee`
+- **THEN** the find bar shows `1 of 3`
+
+### Requirement: VIEW-8.1 View Source
+
+WHEN the owner chooses View Source in the sheet's `More` menu for a Markdown or HTML document, the sheet SHALL show the file's text unrendered, and View Rendered SHALL switch back, as READING-6.1 describes.
+
+#### Scenario: Markdown
+
+- **WHEN** the owner views `Notes.md`, holding `# Lychee Title` and `**bold**`, and chooses View Source, then View Rendered
+- **THEN** the sheet shows `# Lychee Title` and `**bold**` as typed, then the heading and bold text again
+
+### Requirement: VIEW-9.1 Contents
+
+WHILE the sheet shows a Markdown document with headings, the sheet SHALL offer `Contents`, which lists the headings and goes to the one tapped, as READING-9.1 and READING-10.1 describe, and SHALL offer no `Contents` for any other page, as READING-11.1 describes.
+
+#### Scenario: going to a heading
+
+- **WHEN** a long shared document has the headings `Lychees` and, far down, `Limes`, and the owner taps `Contents`, then `Limes`
+- **THEN** the list shows `Lychees` and `Limes`, closes, and `Limes` sits just below the sheet's toolbar
+
+#### Scenario: plain text
+
+- **WHEN** the owner views `Notes.txt`
+- **THEN** the sheet offers no `Contents`
+
+### Requirement: VIEW-10.1 Nothing that leaves the sheet
+
+The sheet SHALL offer no Share, no `Go Back`, no folder access, and no way to open the file in the app: its `More` menu SHALL offer Find and, for a Markdown or HTML document, View Source or View Rendered, and nothing else.
+
+#### Scenario: a Markdown document
+
+- **WHEN** the owner views `Notes.md` and opens the sheet's `More` menu
+- **THEN** it offers Find and View Source, and no Share
+
+#### Scenario: plain text
+
+- **WHEN** the owner views `Notes.txt` and opens the sheet's `More` menu
+- **THEN** it offers Find only
+
+### Requirement: VIEW-11.1 Only the shared file
+
+The extension SHALL load no file but the shared one: no image, stylesheet, script, or frame from a file next to it, and SHALL not offer folder access.
+
+#### Scenario: an image beside a Markdown document
+
+- **WHEN** the owner views `Notes.md`, which shows `![photo](photo.png)`, and `photo.png` lies next to it
+- **THEN** the sheet shows the document's text but not the image, and no button offers access
+
+#### Scenario: an image beside an HTML document
+
+- **WHEN** the owner views `Page.html`, which shows `<img src="photo.png" alt="photo">`, and `photo.png` lies next to it
+- **THEN** the sheet shows the page's text but not the image, and no button offers access
+
+### Requirement: VIEW-12.1 Links in the sheet
+
+WHEN the owner taps a link in the sheet, the sheet SHALL scroll to its heading for a link to a heading on the page, as LINKS-4.1 describes, and for any other link, to a file, the web, or another app, SHALL stay on the page and open nothing (ADR-0006).
+
+#### Scenario: a heading on the page
+
+- **WHEN** the owner taps `[Jump to later](#later)`, and `## Later` is far down the page
+- **THEN** `Later` sits just below the sheet's toolbar
+
+#### Scenario: another document
+
+- **WHEN** the owner taps `[Other](Other.md)`, and `Other.md` lies next to the document
+- **THEN** the sheet still shows the document, titled `Notes`, with no `Go Back`
+
+#### Scenario: a web link
+
+- **WHEN** the owner taps `[Web](https://margin.invalid/page)`
+- **THEN** the sheet still shows the document, and the browser does not open
+
+### Requirement: VIEW-13.1 A file gone
+
+IF the shared file no longer exists when the owner chooses `View in Margin`, THEN the sheet SHALL show a page reading `Margin can’t find “<name>”.`, with `Done`.
+
+#### Scenario: deleted while the share sheet is open
+
+- **WHEN** the owner shares `Notes.md`, the file is deleted, and the owner then chooses `View in Margin`
+- **THEN** the sheet shows `Margin can’t find “Notes.md”.`, and `Done` closes it
+
+### Requirement: VIEW-14.1 (manual) From Mail and Messages
+
+WHEN the owner shares a Markdown, HTML, or text attachment from Mail or Messages on an iPhone, the share sheet SHALL offer `View in Margin`, and the sheet SHALL show the attachment as VIEW-4.1 describes.
+
+#### Scenario: an attachment in Mail
+
+- **WHEN** the owner opens a mail with `Notes.md` attached, shares the attachment, and chooses `View in Margin`
+- **THEN** the sheet shows `Notes.md` rendered, and `Done` returns to the mail
+
+#### Scenario: a file in Messages
+
+- **WHEN** the owner shares `Notes.md` received in Messages and chooses `View in Margin`
+- **THEN** the sheet shows `Notes.md` rendered, and `Done` returns to the conversation
