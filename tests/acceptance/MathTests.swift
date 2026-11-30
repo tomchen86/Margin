@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import UIKit
 
 /// docs/specs/markdown/spec.md, math, through the reader.
 @MainActor
@@ -128,6 +129,29 @@ struct MathTests {
         #expect(page == [true, true], "the formula scrolls inside itself, the page does not: \(page)")
     }
 
+    @Test("[MARKDOWN-24.1] keeps a scrolling inline formula on the line's baseline, at load and after the page turns")
+    func keepsAScrollingFormulaOnTheBaseline() async throws {
+        // About 60 letters with a subscript: too wide for a phone's column, with depth below its baseline.
+        let name = String(repeating: "abcdefghij", count: 6)
+        let shown = try await ShownDocument.show("Name: $\\mathrm{\(name)}_i$ ends.\n", named: "Scrolling.md")
+        defer { shown.close() }
+        let wide = CGSize(width: 1194, height: 834)
+        for (size, label) in [
+            (ShownDocument.phone, "at load"), (wide, "widened"), (ShownDocument.phone, "narrowed again"),
+        ] {
+            shown.window.frame = CGRect(origin: .zero, size: size)
+            let scrolls = size.width < wide.width
+            var line = try await shown.scrollingLine(containing: name)
+            for _ in 0..<20 where line.scrolls != scrolls || abs(line.offset) > 1 {
+                try await shown.settle(0.25)
+                line = try await shown.scrollingLine(containing: name)
+            }
+            #expect(line.scrolls == scrolls, "\(label): the formula scrolls only while too wide: \(line)")
+            #expect(line.onItsLine, "\(label): the box after the formula is on the formula's line: \(line)")
+            #expect(abs(line.offset) <= 1, "\(label): its baseline sits on its line's, within a point: \(line)")
+        }
+    }
+
     @Test("[MARKDOWN-23.1] scrolls a wide inline formula inside itself, not the page; one that fits stays on the line")
     func scrollsWideInlineFormulas() async throws {
         let name = String(repeating: "abcdefghij", count: 30)
@@ -178,6 +202,48 @@ struct MathTests {
         #expect(abs(shift) <= 1, "y_i sits on the line's baseline, \(shift) pt off")
     }
 
+}
+
+extension ShownDocument {
+    /// For the inline formula whose TeX contains `tex`: whether a box between it and its paragraph
+    /// scrolls sideways, and how far the baseline of its letters sits from the baseline of the line
+    /// it is on, each found by a zero-size box: one at the start of its letters, one right after it
+    /// in the paragraph. A scrolling formula is as wide as the column, so it takes a line of its own.
+    fileprivate func scrollingLine(containing tex: String) async throws -> (
+        scrolls: Bool, offset: Double, onItsLine: Bool
+    ) {
+        let found = try await json(
+            [Double].self,
+            """
+            const annotation = [...document.querySelectorAll("annotation")].find(a => a.textContent.includes(tex));
+            const formula = annotation?.closest(".katex");
+            const paragraph = formula?.closest("p");
+            const line = formula?.querySelector(".katex-html > span");
+            if (!formula || !paragraph || !line) return [];
+            let scrolls = 0;
+            for (let e = formula; e && e !== paragraph; e = e.parentElement) {
+              const overflow = getComputedStyle(e).overflowX;
+              if ((overflow === "auto" || overflow === "scroll") && e.scrollWidth > e.clientWidth + 1) scrolls = 1;
+            }
+            let outer = formula;
+            while (outer.parentElement !== paragraph) outer = outer.parentElement;
+            const marker = () => {
+              const box = document.createElement("span");
+              box.style.cssText = "display: inline-block; width: 0; height: 0; padding: 0; border: 0";
+              return box;
+            };
+            const after = marker(), inside = marker();
+            outer.after(after);
+            line.prepend(inside);
+            const offset = inside.getBoundingClientRect().top - after.getBoundingClientRect().top;
+            const onItsLine = Math.abs(after.getBoundingClientRect().left - outer.getBoundingClientRect().right) <= 1;
+            after.remove();
+            inside.remove();
+            return [scrolls, offset, onItsLine ? 1 : 0];
+            """, ["tex": tex])
+        try #require(found.count == 3, "the formula is typeset")
+        return (found[0] == 1, found[1], found[2] == 1)
+    }
 }
 
 /// One typeset formula: its TeX source as KaTeX recorded it, and whether it is display math.
