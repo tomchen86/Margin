@@ -342,6 +342,35 @@ struct HTMLTests {
         try await Self.expectDecoded(try Self.bytes(html, Self.koi8r), page: Self.russian, source: html, named: name)
     }
 
+    @Test(
+        "[HTML-7.1] reads an XML declaration in single quotes, with spaces, or with encoding first",
+        arguments: [
+            #"<?xml version='1.0' encoding='koi8-r'?>"#, #"<?xml encoding = "koi8-r" version="1.0"?>"#,
+        ])
+    func readsTheXMLDeclarationsSyntax(declaration: String) async throws {
+        let html = declaration + "<!doctype html><html><head></head><body><p>\(Self.russian)</p></body></html>"
+        try await Self.expectDecoded(try Self.bytes(html, Self.koi8r), page: Self.russian, source: html)
+    }
+
+    @Test("[HTML-7.1] keeps an XML declaration's x-user-defined, not windows-1252 as for a meta")
+    func keepsAnXMLDeclarationsUserDefined() async throws {
+        let html =
+            #"<?xml version="1.0" encoding="x-user-defined"?>"#
+            + "<!doctype html><html><head></head><body><p>Café au lait</p></body></html>"
+        // x-user-defined reads a byte from 80 to FF as U+F780 plus its value above 80: é's E9 as U+F7E9.
+        try await Self.expectDecoded(
+            try Self.bytes(html, .windowsCP1252), page: "Caf\u{F7E9} au lait",
+            source: html.replacingOccurrences(of: "é", with: "\u{F7E9}"))
+    }
+
+    @Test("[HTML-7.1] decodes an XML declaration's replacement label as a single replacement mark")
+    func decodesAnXMLDeclarationsReplacementLabel() async throws {
+        let html =
+            #"<?xml version="1.0" encoding="iso-2022-kr"?>"#
+            + "<!doctype html><html><head></head><body><p>Kumquat</p></body></html>"
+        try await Self.expectDecoded(Data(html.utf8), page: "\u{FFFD}", source: "\u{FFFD}", exactly: true)
+    }
+
     @Test("[HTML-7.1] lets a meta declaration win over an XML declaration")
     func letsAMetaWinOverAnXMLDeclaration() async throws {
         let html =
@@ -351,9 +380,10 @@ struct HTMLTests {
     }
 
     @Test(
-        "[HTML-7.1] counts an XML declaration that isn't at the first byte, or names an unknown label, as none",
+        "[HTML-7.1] counts an XML declaration as none when it isn't at the first byte or in lowercase, or its label is unknown or unquoted",
         arguments: [
-            "\n" + #"<?xml version="1.0" encoding="koi8-r"?>"#, #"<?xml version="1.0" encoding="bogus"?>"#,
+            "\n" + #"<?xml version="1.0" encoding="koi8-r"?>"#, #"<?XML version="1.0" encoding="koi8-r"?>"#,
+            #"<?xml version="1.0" encoding=koi8-r?>"#, #"<?xml version="1.0" encoding="bogus"?>"#,
         ])
     func ignoresAnXMLDeclarationThatDoesNotCount(declaration: String) async throws {
         let html = declaration + "<!doctype html><html><head></head><body><p>中文 café</p></body></html>"

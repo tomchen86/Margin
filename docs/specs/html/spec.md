@@ -132,12 +132,17 @@ WHEN an HTML document without a byte-order mark declares a charset the Encoding 
 
 ### Requirement: HTML-7.1 An XML declaration's charset
 
-WHEN an HTML document without a byte-order mark starts, at its first byte, with an XML declaration that names an encoding the Encoding Standard knows, `<?xml version="1.0" encoding="…"?>`, the reader SHALL decode the document, and its source (READING-6.1), in that encoding rather than detect one, a UTF-16 label as UTF-8, as WebKit does even for HTML, unless the document also declares a charset by HTML-6.2, which then wins.
+WHEN an HTML document without a byte-order mark starts, at its first byte, with an XML declaration, `<?xml` in lowercase, whose `encoding` names in double or single quotes an encoding the Encoding Standard knows, as in `<?xml version="1.0" encoding="…"?>`, the reader SHALL decode the document, and its source (READING-6.1), in that encoding rather than detect one, as WebKit does even for HTML: a UTF-16 label as UTF-8, `x-user-defined` as itself, not as windows-1252 as for HTML-6.2, and a label of the `replacement` encoding as a single replacement mark (`�`); unless the document also declares a charset by HTML-6.2, which then wins.
 
 #### Scenario: an XHTML file
 
 - **WHEN** `Page.xhtml` or `Page.html` starts with `<?xml version="1.0" encoding="koi8-r"?>`, declares nothing with a `<meta>`, and holds Russian text in KOI8-R
 - **THEN** the reader shows the Russian text as written, and so does each source
+
+#### Scenario: single quotes, spaces, and any order
+
+- **WHEN** a document starts with `<?xml version='1.0' encoding='koi8-r'?>`, or with `<?xml encoding = "koi8-r" version="1.0"?>`, and holds Russian text in KOI8-R
+- **THEN** the reader shows the Russian text as written, and so does the source
 
 #### Scenario: a `<meta>` as well
 
@@ -149,7 +154,12 @@ WHEN an HTML document without a byte-order mark starts, at its first byte, with 
 - **WHEN** a document starts with `<?xml version="1.0" encoding="utf-16"?>` and holds `中文 café` in UTF-8
 - **THEN** the reader shows `中文 café`, decoded as UTF-8, and so does the source
 
+#### Scenario: x-user-defined and a replacement label
+
+- **WHEN** a document starts with `<?xml version="1.0" encoding="x-user-defined"?>` and holds `Café au lait` in windows-1252; or starts with `<?xml version="1.0" encoding="iso-2022-kr"?>` and holds `<p>Kumquat</p>`
+- **THEN** the first shows `Caf` and U+F7E9, x-user-defined's character for the byte `E9`, then ` au lait`, and so does its source; the second shows a single replacement mark (`�`) and not `Kumquat`, and so does its source
+
 #### Scenario: not at the start, or an unknown label
 
-- **WHEN** a document starts with a blank line, then `<?xml version="1.0" encoding="koi8-r"?>`; or starts with `<?xml version="1.0" encoding="bogus"?>`; and holds `中文 café` in UTF-8
+- **WHEN** a document starts with a blank line, then `<?xml version="1.0" encoding="koi8-r"?>`; or starts with `<?XML version="1.0" encoding="koi8-r"?>`, `<?xml version="1.0" encoding=koi8-r?>`, or `<?xml version="1.0" encoding="bogus"?>`; and holds `中文 café` in UTF-8
 - **THEN** the declaration counts as none: the reader shows `中文 café`, decoded as UTF-8 (DOCUMENTS-8.1), and so does each source

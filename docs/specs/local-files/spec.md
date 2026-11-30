@@ -136,9 +136,9 @@ WHEN the owner grants a folder that is already granted, the app SHALL keep the o
 
 ### Requirement: LOCALFILES-8.1 No offer the owner couldn't take
 
-IF a page tries to load something that iOS keeps out of the app's reach but that is not a regular file, such as `/dev/null` or a pipe, or that lies outside the document's location (LOCALFILES-2.2), such as a system folder, THEN the app SHALL offer no folder access for it, and the reader SHALL answer as if it did not exist.
+IF a page tries to load something that is not a regular file, such as `/dev/null` or a pipe, whether or not the app can open it, or a regular file that iOS keeps out of the app's reach and that lies outside the document's location (LOCALFILES-2.2), such as a system file, THEN the app SHALL offer no folder access for it, and the reader SHALL answer as if it did not exist.
 
-#### Scenario: a device, a pipe, and a system file
+#### Scenario: a device and a pipe
 
 - **WHEN** `Notes/Page.html`'s script fetches `/dev/null` and a pipe beside it, or follows a link to `/dev/null`
 - **THEN** none of them loads, the link leads to a page reading `Margin can’t find “null”.` (LINKS-6.1), and the app offers no folder access
@@ -146,4 +146,4 @@ IF a page tries to load something that iOS keeps out of the app's reach but that
 #### Scenario: beside a file it can offer
 
 - **WHEN** `Notes/Trip.md` shows `images/photo.png`, which iOS keeps out of reach, and also `/dev/null` and `/System/Library/CoreServices/SystemVersion.plist`
-- **THEN** the button reads `Allow Access to “Notes”`, the folder that holds the document and the photo, not a folder that also holds `/dev` or `/System`
+- **THEN** the button reads `Allow Access to “Notes”`, the folder that holds the document and the photo, not a folder that also holds `/dev` or `/System`, and still does once the page has settled

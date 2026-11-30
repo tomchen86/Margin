@@ -89,7 +89,6 @@ final class LocalFilesUITests: XCTestCase {
         XCTAssertFalse(plain.anyAccessOffer.waitForExistence(timeout: 10), "no offer when nothing is referenced")
     }
 
-    /// Checks that `offer` is a button near the bottom of the window, not part of an alert.
     func test_LOCALFILES_8_1_offersOnlyTheFolderTheOwnerCouldGrant() throws {
         let browser = try DocumentBrowser.files(
             [
@@ -115,8 +114,15 @@ final class LocalFilesUITests: XCTestCase {
         XCTAssertTrue(
             offer.waitForExistence(timeout: 30),
             "the reader offers Notes, which holds the document and the photo: \(browser.anyAccessOffer.label)")
+        // Once the page has settled, Notes is still the only folder offered.
+        let otherOffer = browser.app.buttons.matching(
+            NSPredicate(format: "label BEGINSWITH 'Allow Access to' AND label != %@", "Allow Access to “Notes”")
+        ).firstMatch
+        XCTAssertFalse(otherOffer.waitForExistence(timeout: 5), "no other folder is offered: \(otherOffer.label)")
+        XCTAssertTrue(offer.exists, "Notes is still offered")
     }
 
+    /// Checks that `offer` is a button near the bottom of the window, not part of an alert.
     private func assertAtTheBottom(
         _ offer: XCUIElement, in browser: DocumentBrowser, file: StaticString = #filePath, line: UInt = #line
     ) {

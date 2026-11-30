@@ -136,8 +136,8 @@ WHEN a Markdown document's first line is `---` and the lines between it and the 
 
 #### Scenario: keys YAML reads as the same
 
-- **WHEN** the lines between the two `---` hold `1: a` and `01: b`, or `true: a` and `True: b`, or `~: a` and `null: b`, then `After.` follows
-- **THEN** the reader shows two rules and the lines as Markdown, with no monospaced block, since YAML reads each pair as one key twice; and `a: x` with `A: y`, or `"1": x` with `1: y`, a string and a number, is front matter, two different keys
+- **WHEN** the lines between the two `---` hold `1: a` and `01: b`, `0x1: a` and `1: b`, `0o1: a` and `1: b`, `true: a` and `True: b`, or `~: a` and `null: b`, then `After.` follows
+- **THEN** the reader shows two rules and the lines as Markdown, with no monospaced block, since YAML reads each pair as one key twice; and `a: x` with `A: y`, `"1": x` with `1: y`, a string and a number, or `1: x` with `1.0: y`, an integer and a float, is front matter, two different keys
 
 #### Scenario: nothing between
 
