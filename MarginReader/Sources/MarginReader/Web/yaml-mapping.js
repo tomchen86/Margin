@@ -69,6 +69,14 @@ globalThis.MarginYAML = (() => {
     if (first === '"' || first === "'") {
       const close = closingQuote(text, 0);
       if (close < 0) return null;
+      if (first === '"') {
+        for (let index = 1; index < close; index++) {
+          if (text[index] !== "\\") continue;
+          const length = escapeLength(text.slice(index + 1));
+          if (length <= 0) fail("an unknown escape");
+          index += length;
+        }
+      }
       let index = close + 1;
       while (isSpace(text[index])) index++;
       if (!separatesAt(text, index, false)) return null;
@@ -264,15 +272,20 @@ globalThis.MarginYAML = (() => {
       const explicit = match[1] ?? match[2];
       this.line++;
       let contentIndent = explicit ? Math.max(parent, 0) + Number(explicit) : null;
+      // Without an indicator, no blank line before the first line of text may be indented more
+      // than that line (YAML 1.2, 8.1.1.1).
+      let widestBlank = 0;
       while (this.line < this.lines.length) {
         const line = this.lines[this.line];
         if (isBlank(line)) {
+          if (contentIndent === null) widestBlank = Math.max(widestBlank, indentOf(line));
           this.line++;
           continue;
         }
         const indent = indentOf(line);
         if (contentIndent === null) {
           if (indent <= parent) break;
+          if (widestBlank > indent) fail("a blank line indented more than the text after it");
           contentIndent = indent;
         }
         if (indent < contentIndent) break;

@@ -17,6 +17,12 @@ import Testing
         (#"<meta charset="UTF-16BE">"#, "utf-8"),
         (#"<meta charset="x-user-defined">"#, "windows-1252"),
         (#"<meta charset="iso-2022-kr">"#, "replacement"),
+        (
+            #"<meta content="text/html; charset=koi8-r" charset="windows-1251" http-equiv="content-type">"#,
+            "windows-1251"
+        ),
+        // A comment inside the head doesn't end it, however long.
+        ("<head><!--" + String(repeating: "z", count: 1100) + #"--><meta charset=koi8-r>"#, "koi8-r"),
         // Text is not an element: the prescan goes on while only head elements have come.
         (String(repeating: " ", count: 1100) + #"<meta charset="windows-1252">"#, "windows-1252"),
         (
@@ -44,6 +50,13 @@ import Testing
         #"<meta charset="koi8-r""#,
         "<p>" + String(repeating: "a", count: 1030) + #"<meta charset="koi8-r">"#,
         "<head></head>" + String(repeating: " ", count: 1030) + #"<meta charset="koi8-r">"#,
+        // A comment, doctype, or bogus comment is a token too, after which the prescan stops.
+        "<body><!--" + String(repeating: "z", count: 1100) + #"--><meta charset=koi8-r>"#,
+        "<p>" + "<!doctype " + String(repeating: "z", count: 1100) + #"><meta charset=koi8-r>"#,
+        "<p>" + "<?" + String(repeating: "z", count: 1100) + #"?><meta charset=koi8-r>"#,
+        "<p>" + "</ " + String(repeating: "z", count: 1100) + #"><meta charset=koi8-r>"#,
+        // A charset attribute wins, even when empty.
+        #"<meta charset="" content="text/html; charset=koi8-r" http-equiv="content-type">"#,
     ])
     func findsNoDeclaration(_ head: String) {
         #expect(HTMLPage.declaredEncoding(Data(head.utf8)) == nil)

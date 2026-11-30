@@ -6,11 +6,13 @@ import Foundation
 /// The prescan reads tags as WebKit's tokenizer does, skipping comments and the text of `script`,
 /// `style`, `title`, `textarea`, and the other elements whose text holds no tags. It reads the
 /// whole head, as long as only `html`, `head`, `title`, `base`, `link`, `meta`, `style`, `script`,
-/// `noscript`, and `object` tags have come, and stops at the first tag of any other element, or
-/// any end tag of those last eight, once 1024 bytes are behind it. The first `<meta charset>`, or
-/// `<meta http-equiv="Content-Type" content="…; charset=…">`, whose label the Encoding Standard
-/// knows wins; one it doesn't know counts as none. Character references in attributes aren't
-/// decoded.
+/// `noscript`, and `object` tags have come; once any other tag, or an end tag of `html` or `head`,
+/// has come, it stops at the first token, a tag, text, a comment, or a doctype, that ends 1024
+/// bytes or more in.
+/// The first `<meta charset>`, or `<meta http-equiv="Content-Type" content="…; charset=…">`, whose
+/// label the Encoding Standard knows wins; one it doesn't know counts as none. Unlike WebKit's
+/// tokenizer, it decodes no character references in attributes and doesn't read `<!--` inside a
+/// script as hiding a later `</script>`.
 enum CharsetPrescan {
     /// How many bytes the prescan reads once the head is over.
     static let length = 1024
@@ -52,9 +54,10 @@ enum CharsetPrescan {
         return nil
     }
 
-    /// What a `<meta>` tag's attributes declare, as WebKit reads them: a `charset` attribute, or a
-    /// `content` attribute's `charset=` together with `http-equiv="content-type"`, whichever
-    /// comes first; nil when it declares no charset the Encoding Standard knows.
+    /// What a `<meta>` tag's attributes declare, as WebKit reads them: a `charset` attribute,
+    /// wherever it is and even when empty, or else the first `content` attribute's `charset=`
+    /// together with `http-equiv="content-type"`; nil when it declares no charset the Encoding
+    /// Standard knows.
     static func encoding(ofMeta attributes: [(name: String, value: String)]) -> String? {
         var isPragma = false
         var label: String?
@@ -62,14 +65,12 @@ enum CharsetPrescan {
         for (name, value) in attributes {
             if name == "http-equiv" {
                 if value.lowercased() == "content-type" { isPragma = true }
-            } else if label?.isEmpty ?? true {
-                if name == "charset" {
-                    label = value
-                    fromCharsetAttribute = true
-                } else if name == "content", let charset = charset(inContent: value), !charset.isEmpty {
-                    label = charset
-                    fromCharsetAttribute = false
-                }
+            } else if name == "charset" {
+                label = value
+                fromCharsetAttribute = true
+                break
+            } else if name == "content", label == nil, let charset = charset(inContent: value), !charset.isEmpty {
+                label = charset
             }
         }
         guard let label, fromCharsetAttribute || isPragma else { return nil }
@@ -155,13 +156,17 @@ enum CharsetPrescan {
                 }
                 let next = byte(at: offset + 1)
                 if next == ascii("!") {
+                    // A comment or doctype is a token of its own, after which the prescan may stop.
                     guard skipComment() else { return nil }
+                    return .text
                 } else if next == ascii("/"), let first = byte(at: offset + 2), isLetter(first) {
                     return tag(isEnd: true)
                 } else if next == ascii("/"), byte(at: offset + 2) == ascii(">") {
                     offset += 3
                 } else if next == ascii("/") || next == ascii("?") {
+                    // A bogus comment, also a token of its own. "</>" above is none, in WebKit too.
                     guard skip(through: ascii(">"), from: offset + 2) else { return nil }
+                    return .text
                 } else if let next, isLetter(next) {
                     return tag(isEnd: false)
                 } else {

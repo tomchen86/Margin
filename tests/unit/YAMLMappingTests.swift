@@ -30,6 +30,8 @@ import Testing
         "seq:\n  - [a, b]\n  - {c: d}\n  - - nested\n    - list",
         "json: {\"a\":1, \"b\":[2]}",
         "key:\n  |\n    literal on its own line",
+        "\"tab\\there\": 1\n\"\\u00e9t\\u00e9\": 2",
+        "a: |\n  \n  text\nb: |2\n      \n  text",
     ])
     func readsAMapping(_ text: String) throws {
         #expect(try Self.isMapping(text), "\(text)")
@@ -69,6 +71,9 @@ import Testing
         "plain words\nover lines",
         "a: |\n  text\n bad",
         "a: b # comment\n  more",
+        "\"a\\qb\": c",
+        "a: |\n      \n  text",
+        "a: >-\n\n     \n   text",
     ])
     func readsNoMapping(_ text: String) throws {
         #expect(try !Self.isMapping(text), "\(text)")
