@@ -2,7 +2,7 @@
 
 ## Purpose
 
-How the reader shows a Markdown document: converted to HTML in the page by the bundled markdown-it (ADR-0002), with GitHub's tables, strikethrough, task lists, bare links, and footnotes, under a policy that lets only the app's own scripts run. A Markdown document is a file DOCUMENTS-1.1 opens as Markdown.
+How the reader shows a Markdown document: converted to HTML in the page by the bundled markdown-it (ADR-0002), with GitHub's tables, strikethrough, task lists, bare links, and footnotes, under a policy that lets only the app's own scripts run. A Markdown document is a file DOCUMENTS-1.2 opens as Markdown.
 
 ## Requirements
 
@@ -67,6 +67,11 @@ WHEN a list item in a Markdown document starts with `[ ]`, `[x]`, or `[X]` and a
 - **WHEN** list items hold `not [ ] a task` and `[ ]no space`
 - **THEN** the reader shows them as typed, without a checkbox
 
+#### Scenario: an escaped marker
+
+- **WHEN** list items hold `\[x] escaped` and `\[ ] also escaped`
+- **THEN** the reader shows `[x] escaped` and `[ ] also escaped` as text, without a checkbox, as GitHub does
+
 ### Requirement: MARKDOWN-5.1 Links in bare text
 
 WHEN bare text in a Markdown document starts with `https://`, `http://`, or `www.`, or is an e-mail address, the reader SHALL show it as a link, and SHALL show bare domains and file names as typed.
@@ -95,14 +100,44 @@ WHEN a Markdown document has a footnote reference `[^label]` and a definition `[
 - **WHEN** the text holds `[^nope]` and no `[^nope]:` definition
 - **THEN** the reader shows `[^nope]` as typed
 
-### Requirement: MARKDOWN-7.1 Front matter
+### Requirement: MARKDOWN-7.2 Front matter
 
-WHEN a Markdown document's first line is `---` and a later line is `---`, the reader SHALL show the lines between them, as typed, in a monospaced block at the top, and render the rest of the document as Markdown.
+WHEN a Markdown document's first line is `---` and the lines between it and the next line that is `---` parse as a YAML mapping, such as `title: Notes`, the reader SHALL show those lines, as typed, in a monospaced block at the top, and render the rest of the document as Markdown, and the reader SHALL otherwise render the whole document as Markdown, which shows the first line as a rule.
 
 #### Scenario: YAML front matter
 
 - **WHEN** the document starts with `---`, `title: Notes`, `tags: [a, b]`, `---`, then `# Heading`
 - **THEN** the reader shows `title: Notes` and `tags: [a, b]` in a monospaced block at the top, no `---`, and `Heading` as a heading
+
+#### Scenario: nested values
+
+- **WHEN** the document starts with `---`, `title: Notes`, `tags:`, `  - a`, `  - b`, `---`, then `Body.`
+- **THEN** the reader shows those four lines, as typed, in a monospaced block at the top, and `Body.` as a paragraph
+
+#### Scenario: a sentence that is a mapping
+
+- **WHEN** the document starts with `---`, `Note: bring the map.`, `---`, then `Body.`
+- **THEN** the reader shows `Note: bring the map.` in a monospaced block at the top, since YAML reads it as a key and a value
+
+#### Scenario: rules around a paragraph
+
+- **WHEN** the document holds `---`, a blank line, `An opening paragraph.`, a blank line, `---`, a blank line, and `More text.`
+- **THEN** the reader shows a rule, the opening paragraph, another rule, and `More text.`, with no monospaced block
+
+#### Scenario: rules around a list
+
+- **WHEN** the document holds `---`, `- first item`, `- second item`, `---`, and `After.`
+- **THEN** the reader shows a rule, a list of the two items, another rule, and `After.`, with no monospaced block
+
+#### Scenario: not YAML
+
+- **WHEN** the document holds `---`, `Note: see: below`, a blank line, `---`, and `After.`
+- **THEN** the reader shows a rule, `Note: see: below` as a paragraph, another rule, and `After.`, since YAML does not allow a second `: ` in a plain value
+
+#### Scenario: nothing between
+
+- **WHEN** the document holds `---`, `---`, then `# Heading`
+- **THEN** the reader shows two rules and the heading, with no monospaced block
 
 #### Scenario: no closing line
 
@@ -132,9 +167,9 @@ WHEN a Markdown document references images or media on the web, over `https:` or
 - **WHEN** the document holds `https:` and `http:` images, `https:` video, `http:` audio, an `https:` frame, and a `data:` image
 - **THEN** the page lets each of them load, the `data:` image shows, and the app allows `http:` loads for web content only
 
-### Requirement: MARKDOWN-10.1 Nothing from the network for itself
+### Requirement: MARKDOWN-10.1 No scripts, styles, fonts, or data from the web
 
-The reader SHALL load a Markdown page's own scripts, styles, and fonts from the app, never from the network.
+The reader SHALL load a Markdown page's own scripts, styles, and fonts from the app, and SHALL load no script, stylesheet, font, or data from the web, even where the document asks for one.
 
 #### Scenario: a document without web content
 
@@ -198,7 +233,7 @@ IF a Markdown document contains a `<meta>` or `<base>` element, THEN the reader 
 
 ### Requirement: MARKDOWN-16.1 Heading anchors
 
-The reader SHALL give every heading in a Markdown document an id made from its text by GitHub's rule: lowercase, with punctuation and symbols dropped except `-` and `_`, each space turned into `-`, and a repeated id followed by `-1`, `-2`, and so on in order; a heading whose own HTML gives it an id keeps that id.
+The reader SHALL give every heading in a Markdown document an id made from its text by GitHub's rule, a formula counting as its TeX source once: lowercase, with punctuation and symbols dropped except `-` and `_`, each space turned into `-`, nothing trimmed, and an id that is already on the page followed by the first of `-1`, `-2`, and so on that is not; a heading whose own HTML gives it an id keeps that id.
 
 #### Scenario: punctuation and spaces
 
@@ -224,6 +259,21 @@ The reader SHALL give every heading in a Markdown document an id made from its t
 
 - **WHEN** the document holds `<h2 id="custom">Custom heading</h2>` and `<h3>Raw heading</h3>`
 - **THEN** the first keeps its id `custom`, and the second gets `raw-heading`
+
+#### Scenario: spaces around a heading's text
+
+- **WHEN** the document holds `<h3> Raw </h3>`, and a heading written `##   Padded   `
+- **THEN** their ids are `-raw-`, as GitHub gives it, and `padded`, since Markdown drops the spaces around a heading's text
+
+#### Scenario: formulas in a heading
+
+- **WHEN** headings read `Energy $E=mc^2$`, `Sum $\sum_{i=1}^n i$`, and `Bad $\frac{a$`, an invalid formula
+- **THEN** their ids are `energy-emc2`, `sum-sum_i1n-i`, and `bad-fraca`: the TeX once, not KaTeX's typeset copies of it
+
+#### Scenario: ids already on the page
+
+- **WHEN** the document holds `<h2 id="notes">Notes</h2>`, then `### Notes`, then `<a id="setup"></a>` and `## Setup`, then headings `Plan`, `Plan 1`, and `Plan`
+- **THEN** `### Notes` gets `notes-1` and `## Setup` gets `setup-1`, unlike on GitHub, so that every id on the page is unique, and `Plan`, `Plan 1`, and the second `Plan` get `plan`, `plan-1`, and `plan-2`
 
 ### Requirement: MARKDOWN-17.1 Math
 
@@ -289,3 +339,11 @@ WHEN a code block names no language, or one highlight.js's common build does not
 - **WHEN** beside a colored `swift` block, a fenced block names no language, another is fenced as `fortran`, and an indented block holds the same code
 - **THEN** each of those three shows its text as typed, monospaced, all in one color
 
+### Requirement: MARKDOWN-23.1 Wide inline formulas
+
+WHEN an inline formula is wider than the column, the reader SHALL let it scroll sideways inside itself while the page does not, and SHALL keep a formula that fits on its line of text, on the text's baseline.
+
+#### Scenario: a long name
+
+- **WHEN** a paragraph on a page 402 points wide holds `$\mathrm{…}$` around 300 letters, and another paragraph reads `Area $y_i$ here`
+- **THEN** the long formula scrolls sideways inside the column, the page does not, and the `y` of `y_i` sits on the baseline of `Area` and `here`

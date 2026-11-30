@@ -38,6 +38,7 @@ enum MarkdownPage {
         <script src="\(ReaderScheme.appURL("markdown-it-footnote.min.js"))"></script>
         <script src="\(ReaderScheme.appURL("katex.min.js"))"></script>
         <script src="\(ReaderScheme.appURL("highlight.min.js"))"></script>
+        <script src="\(ReaderScheme.appURL("yaml-mapping.js"))"></script>
         <script src="\(ReaderScheme.appURL("render.js"))"></script>
         </body>
         </html>

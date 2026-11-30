@@ -2,7 +2,7 @@
 
 ## Purpose
 
-How the reader shows an HTML document: as its author wrote it, with its own styles, scripts, and images, the way a browser would show the file. An HTML document is a file DOCUMENTS-1.1 opens as HTML.
+How the reader shows an HTML document: as its author wrote it, with its own styles, scripts, and images, the way a browser would show the file. An HTML document is a file DOCUMENTS-1.2 opens as HTML.
 
 ## Requirements
 
@@ -76,9 +76,9 @@ WHEN an HTML document's script calls `alert`, `confirm`, or `prompt`, the reader
 - **WHEN** a script calls `alert`, then `confirm`, then `prompt`, and writes down what they returned
 - **THEN** no dialog appears, and the script writes `false` and `null`
 
-### Requirement: HTML-6.1 Its own charset
+### Requirement: HTML-6.2 Its own charset
 
-WHEN an HTML document without a byte-order mark declares its charset, with `<meta charset>` or a `<meta http-equiv="Content-Type">`, the reader SHALL decode it in that charset rather than detect one, as a browser does.
+WHEN an HTML document without a byte-order mark declares a charset the Encoding Standard knows, with `<meta charset>` or a `<meta http-equiv="Content-Type">` outside comments, where WebKit's prescan finds it in the file as written (in the first 1024 bytes, or further on while only the head's elements, `html`, `head`, `title`, `base`, `link`, `meta`, `style`, `script`, `noscript`, and `object`, come before it), the reader SHALL decode the document, and its source (READING-6.1), in the charset of the first such declaration rather than detect one, as WebKit does: a UTF-16 label as UTF-8, `x-user-defined` as windows-1252, and a label of the `replacement` encoding, such as `iso-2022-kr`, as a single replacement mark (`�`); a declaration whose label the Encoding Standard does not know counts as none.
 
 #### Scenario: declared charsets
 
@@ -89,3 +89,33 @@ WHEN an HTML document without a byte-order mark declares its charset, with `<met
 
 - **WHEN** a document declares `utf-8` but its bytes are Big5
 - **THEN** the reader decodes it as UTF-8, with replacement marks, not as Big5
+
+#### Scenario: a declaration that ends near byte 1024
+
+- **WHEN** a document's body starts with a paragraph, and its `<meta charset="koi8-r">` follows it and ends between bytes 960 and 1024, before Russian text in KOI8-R
+- **THEN** the reader shows the Russian text as written, and so does the source
+
+#### Scenario: a declaration further on in the head
+
+- **WHEN** a document's head holds a 1500-byte `<style>` element, then `<meta charset="koi8-r">`, and its body holds Russian text in KOI8-R
+- **THEN** the reader shows the Russian text as written, and so does the source
+
+#### Scenario: a declaration too far into the body
+
+- **WHEN** a document's body starts with a paragraph, its `<meta charset="windows-1252">` starts after byte 1100, and its text `Café` is UTF-8
+- **THEN** the declaration counts as none: the reader shows `Café`, decoded as UTF-8 (DOCUMENTS-8.1), and so does the source
+
+#### Scenario: labels the Encoding Standard does not know
+
+- **WHEN** a document declares `bogus`, then `koi8-r`, and holds Russian text in KOI8-R; or declares only `bogus` and holds `中文 café` in UTF-8
+- **THEN** the reader shows the Russian text, and `中文 café`, decoded as UTF-8 (DOCUMENTS-8.1), and so does each source
+
+#### Scenario: labels WebKit decodes as another charset
+
+- **WHEN** a document declares `utf-16` and holds `中文 café` in UTF-8, or declares `x-user-defined` and holds `Café` in windows-1252
+- **THEN** the reader shows `中文 café` and `Café`, and so does each source
+
+#### Scenario: the replacement encoding
+
+- **WHEN** a document declares `iso-2022-kr` and holds `<p>Kumquat</p>`
+- **THEN** the page shows a single replacement mark (`�`) and not `Kumquat`, and so does the source

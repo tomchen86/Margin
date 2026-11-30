@@ -3,7 +3,7 @@ import UniformTypeIdentifiers
 
 /// The file the share sheet hands the extension.
 nonisolated enum SharedFile {
-    /// The kinds of document DOCUMENTS-1.1 opens, matched by conformance as the app matches them.
+    /// The kinds of document DOCUMENTS-1.2 opens, matched by conformance as the app matches them.
     /// The activation rule in Info.plist names the same types.
     static let documentTypes: [UTType] = [
         UTType(importedAs: "net.daringfireball.markdown", conformingTo: .plainText),

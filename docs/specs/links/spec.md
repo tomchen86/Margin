@@ -36,7 +36,7 @@ WHEN a page loads a frame from the web that its kind of document lets load, an `
 
 ### Requirement: LINKS-3.1 Links to documents
 
-WHEN the owner taps a link to a file DOCUMENTS-1.1 opens as Markdown or HTML, the reader SHALL show that file in place of the page, as it shows that kind of document, and name it in the title, and the app SHALL offer a `Go Back` button in the toolbar that returns to the page before, shown only while there is a page to go back to.
+WHEN the owner taps a link to a file DOCUMENTS-1.2 opens as Markdown or HTML, the reader SHALL show that file in place of the page, as it shows that kind of document, and name it in the title, and the app SHALL offer a `Go Back` button in the toolbar that returns to the page before, shown only while there is a page to go back to.
 
 #### Scenario: a Markdown file and back
 
@@ -64,7 +64,7 @@ WHEN the owner taps a link to a heading's id, on the same page (`#later`) or in 
 
 ### Requirement: LINKS-5.1 Links to other files
 
-WHEN the owner taps a link to a file that is neither Markdown nor HTML, the reader SHALL show a file DOCUMENTS-1.1 shows as text (plain text, JSON, YAML, or XML, and the formats built on them), other than an SVG file, as its text, as DOCUMENTS-6.3 and DOCUMENTS-7.3 show it and decoded as DOCUMENTS-8.1–11.1 describe; an image, PDF, audio, or video file as WebKit shows it, an SVG file included, which is shown as an image although DOCUMENTS-1.1 opens it from the document browser as XML text; and any other file as a page reading `Margin can’t show “<name>”.`; each with `Go Back`.
+WHEN the owner taps a link to a file that is neither Markdown nor HTML, the reader SHALL show a file DOCUMENTS-1.2 shows as text (plain text, JSON, YAML, or XML, and the formats built on them), other than an SVG file, as its text, as DOCUMENTS-6.3 and DOCUMENTS-7.3 show it and decoded as DOCUMENTS-8.1–11.1 describe; an image, PDF, audio, or video file as WebKit shows it, an SVG file included, which is shown as an image although DOCUMENTS-1.2 opens it from the document browser as XML text; and any other file as a page reading `Margin can’t show “<name>”.`; each with `Go Back`.
 
 #### Scenario: text files, an image, and an archive
 

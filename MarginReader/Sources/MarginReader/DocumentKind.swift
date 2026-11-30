@@ -9,10 +9,11 @@ enum DocumentKind: Equatable {
     /// Its text, exactly as written.
     case text
 
-    /// The extensions DOCUMENTS-1.1 opens as Markdown, in any case.
+    /// The extensions DOCUMENTS-1.2 opens as Markdown, in any case.
     static let markdownExtensions: Set<String> = ["md", "markdown", "mdown", "mkd", "mkdn"]
-    /// The extensions DOCUMENTS-1.1 opens as HTML, in any case.
-    static let htmlExtensions: Set<String> = ["html", "htm"]
+    /// The extensions DOCUMENTS-1.2 opens as HTML, in any case. An `.xhtml` file is parsed as HTML,
+    /// as `.html` is, not as XML.
+    static let htmlExtensions: Set<String> = ["html", "htm", "xhtml"]
 
     init(documentURL: URL) {
         let pathExtension = documentURL.pathExtension.lowercased()

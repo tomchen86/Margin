@@ -332,7 +332,19 @@ struct MarkdownTests {
         #expect(try await shown.visibleText().contains("[^nope]"))
     }
 
-    @Test("[MARKDOWN-7.1] shows front matter as typed in a monospaced block at the top")
+    @Test("[MARKDOWN-4.1] shows an escaped task marker as text, without a checkbox")
+    func showsEscapedMarkersAsText() async throws {
+        let markdown = "- \\[x] escaped\n- \\[ ] also escaped\n"
+        let shown = try await ShownDocument.show(markdown, named: "Escaped.md")
+        defer { shown.close() }
+        let items = try await shown.json(
+            [String].self, "return [...document.querySelectorAll('li')].map(item => item.textContent.trim())")
+        #expect(items == ["[x] escaped", "[ ] also escaped"], "the markers show as typed, without the backslash")
+        let boxes = try await shown.evaluate("return document.querySelectorAll('input').length")
+        #expect(boxes as? Int == 0, "no checkbox")
+    }
+
+    @Test("[MARKDOWN-7.2] shows front matter as typed in a monospaced block at the top")
     func showsFrontMatter() async throws {
         let markdown = "---\ntitle: Notes\ntags: [a, b]\n---\n# Heading\n\nBody text."
         let shown = try await ShownDocument.show(markdown, named: "Front.md")
@@ -358,7 +370,67 @@ struct MarkdownTests {
         #expect(page.rules == 0)
     }
 
-    @Test("[MARKDOWN-7.1] shows a first line of --- without a closing line as a rule")
+    @Test("[MARKDOWN-7.2] shows nested YAML values as front matter")
+    func showsNestedFrontMatter() async throws {
+        let shown = try await ShownDocument.show(
+            "---\ntitle: Notes\ntags:\n  - a\n  - b\n---\nBody.", named: "Nested.md")
+        defer { shown.close() }
+        #expect(try await shown.visibleText().hasPrefix("title: Notes\ntags:\n  - a\n  - b"))
+        let family = try #require(try await shown.style("font-family", of: "title: Notes"))
+        #expect(family.contains("monospace"), "monospaced: \(family)")
+        let page = try await shown.blocks()
+        #expect(page.rules == 0 && page.items.isEmpty && page.paragraphs == ["Body."], "\(page)")
+    }
+
+    @Test("[MARKDOWN-7.2] shows a sentence that YAML reads as a key and a value as front matter")
+    func showsAMappingSentenceAsFrontMatter() async throws {
+        let shown = try await ShownDocument.show("---\nNote: bring the map.\n---\nBody.", named: "Note.md")
+        defer { shown.close() }
+        let page = try await shown.blocks()
+        #expect(page.preformatted == ["Note: bring the map."], "\(page)")
+        #expect(page.rules == 0 && page.headings.isEmpty && page.paragraphs == ["Body."], "\(page)")
+    }
+
+    @Test("[MARKDOWN-7.2] shows rules around a paragraph as rules, not front matter")
+    func showsRulesAroundAParagraph() async throws {
+        let shown = try await ShownDocument.show(
+            "---\n\nAn opening paragraph.\n\n---\n\nMore text.", named: "Rules.md")
+        defer { shown.close() }
+        let page = try await shown.blocks()
+        #expect(page.preformatted.isEmpty, "no monospaced block: \(page)")
+        #expect(page.rules == 2 && page.paragraphs == ["An opening paragraph.", "More text."], "\(page)")
+    }
+
+    @Test("[MARKDOWN-7.2] shows rules around a list as rules, not front matter")
+    func showsRulesAroundAList() async throws {
+        let shown = try await ShownDocument.show(
+            "---\n- first item\n- second item\n---\nAfter.", named: "List.md")
+        defer { shown.close() }
+        let page = try await shown.blocks()
+        #expect(page.preformatted.isEmpty, "no monospaced block: \(page)")
+        #expect(page.rules == 2 && page.items == ["first item", "second item"], "\(page)")
+        #expect(page.paragraphs == ["After."], "\(page)")
+    }
+
+    @Test("[MARKDOWN-7.2] shows lines that are not YAML between two rules as Markdown")
+    func showsLinesThatAreNotYAMLAsMarkdown() async throws {
+        let shown = try await ShownDocument.show("---\nNote: see: below\n\n---\n\nAfter.", named: "NotYAML.md")
+        defer { shown.close() }
+        let page = try await shown.blocks()
+        #expect(page.preformatted.isEmpty, "no monospaced block: \(page)")
+        #expect(page.rules == 2 && page.paragraphs == ["Note: see: below", "After."], "\(page)")
+    }
+
+    @Test("[MARKDOWN-7.2] shows two --- lines with nothing between as two rules")
+    func showsNothingBetweenAsRules() async throws {
+        let shown = try await ShownDocument.show("---\n---\n# Heading", named: "Empty.md")
+        defer { shown.close() }
+        let page = try await shown.blocks()
+        #expect(page.preformatted.isEmpty, "no monospaced block: \(page)")
+        #expect(page.rules == 2 && page.headings == ["Heading"], "\(page)")
+    }
+
+    @Test("[MARKDOWN-7.2] shows a first line of --- without a closing line as a rule")
     func showsUnclosedFrontMatterAsRule() async throws {
         let shown = try await ShownDocument.show("---\nJust a paragraph.\n\nAnother.", named: "Rule.md")
         defer { shown.close() }
@@ -718,5 +790,27 @@ extension ShownDocument {
                      fontSize: parseFloat(getComputedStyle(paragraph).fontSize) };
             """)
         return try #require(box, "the reader renders the document's paragraphs")
+    }
+}
+
+/// The blocks a rendered Markdown page shows, by kind, each by its text.
+private struct Blocks: Decodable, CustomStringConvertible {
+    let preformatted, headings, paragraphs, items: [String]
+    let rules: Int
+
+    var description: String {
+        "pre \(preformatted), headings \(headings), paragraphs \(paragraphs), items \(items), rules \(rules)"
+    }
+}
+
+extension ShownDocument {
+    fileprivate func blocks() async throws -> Blocks {
+        try await json(
+            Blocks.self,
+            """
+            const text = selector => [...document.querySelectorAll(selector)].map(e => e.textContent.trim());
+            return { preformatted: text("pre"), headings: text("h1, h2, h3, h4, h5, h6"),
+                     paragraphs: text("p"), items: text("li"), rules: document.querySelectorAll("hr").length };
+            """)
     }
 }
