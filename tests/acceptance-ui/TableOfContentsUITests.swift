@@ -349,9 +349,10 @@ final class TableOfContentsUITests: XCTestCase {
         XCTAssertTrue(browser.readerShows("Lychee orchard"), "the reader shows Notes.md")
         XCTAssertTrue(contents(in: browser).waitForExistence(timeout: 10), "Notes.md offers Contents")
         // WebKit's player names its parts in the device's language, so it is found by its shape:
-        // for audio, controls with a timeline; for video, the picture, square like the clip. An
-        // iPhone shows the picture at the clip's 64 points, without controls until it is tapped;
-        // an iPad scales it up to the page's width.
+        // for audio, controls with a timeline; for video, the page's `<video>`, square like the
+        // clip. An iPhone plays the clip at once in full screen over the reader, and the page keeps
+        // its 64-point `<video>` behind that player; an iPad shows it in the page, scaled up, with
+        // controls.
         tapLink("the birdsong", in: browser)
         XCTAssertTrue(
             browser.app.webViews.sliders.firstMatch.waitForExistence(timeout: 30),
@@ -418,11 +419,11 @@ final class TableOfContentsUITests: XCTestCase {
         browser.app.webViews.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
     }
 
-    /// Whether an element of the page is as tall as it is wide, to half a point, and at least `side`
-    /// points across, read from one snapshot of the page.
+    /// Whether an element of the page, below the web view itself, is as tall as it is wide, to half
+    /// a point, and at least `side` points across, read from one snapshot of the page.
     private func pageShowsASquare(atLeast side: CGFloat, in browser: DocumentBrowser) -> Bool {
         guard let page = try? browser.app.webViews.firstMatch.snapshot() else { return false }
-        var pending = [page]
+        var pending = page.children
         while let element = pending.popLast() {
             if abs(element.frame.width - element.frame.height) <= 0.5, element.frame.width >= side - 0.5 {
                 return true
