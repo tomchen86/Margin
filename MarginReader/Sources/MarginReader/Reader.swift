@@ -75,12 +75,35 @@ public final class Reader {
         // page a link leads to gets the setting for its kind (``LinkDecider``).
         configuration.defaultNavigationPreferences.allowsContentJavaScript =
             DocumentKind(documentURL: documentURL) != .text
+        // An audio or video file a link leads to shows in WebKit's player in the page, not in full
+        // screen, and waits for the owner to start it (LINKS-14.1). WebKit's page for such a file
+        // holds a `<video>` that autoplays and lacks `playsinline`, so inline playback alone would
+        // still go full screen on an iPhone. The script reaches only that page, known by the type
+        // the scheme handler serves the file with, whatever its extension; every document's page is
+        // `text/html`, and a document's own `<video>` and `<audio>` keep their attributes (HTML-1.1).
+        // It runs in the app's own world, so it runs where page scripts are off.
+        configuration.mediaPlaybackBehavior = .allowsInlinePlayback
+        configuration.userContentController.addUserScript(
+            WKUserScript(
+                source: Self.mediaWaitsScript, injectionTime: .atDocumentEnd, forMainFrameOnly: true,
+                in: .defaultClient))
         page = WebPage(configuration: configuration, navigationDecider: LinkDecider(navigation: navigation))
         navigation.onPageStart = { [weak outOfReach] page in outOfReach?.files[page] = nil }
         navigation.openExternally = { [weak self] url in self?.openExternally?(url) }
         navigation.loadInPlace = { [weak self] url in self?.page.load(URLRequest(url: url)) }
         watchThePage()
     }
+
+    /// Makes the player on an audio or video file's own page play in the page and wait for the
+    /// owner (LINKS-14.1). It does nothing on any other page.
+    private static let mediaWaitsScript = """
+        if (/^(audio|video)\\//.test(document.contentType)) {
+          for (const media of document.querySelectorAll("video, audio")) {
+            media.playsInline = true;
+            media.autoplay = false;
+          }
+        }
+        """
 
     /// Loads the document into ``page`` and returns once the page shows it: its text as written
     /// when `showingSource` is true and it is Markdown or HTML, otherwise the document itself.

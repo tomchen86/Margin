@@ -6,6 +6,7 @@ struct MarginApp: App {
         init() {
             LaunchDocument.openIfAsked()
             LaunchDocument.shareCopyIfAsked()
+            LaunchDocument.appearanceIfAsked()
         }
     #endif
 
