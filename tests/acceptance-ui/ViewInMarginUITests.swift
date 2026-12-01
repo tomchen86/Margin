@@ -256,10 +256,12 @@ final class ViewInMarginUITests: XCTestCase {
         let storage = try ExtensionStorage.find()
         defer { storage.removeCopies(of: contents) }
         XCTAssertFalse(storage.copies(of: contents).isEmpty, "while the sheet shows it, the extension keeps a copy")
-        XCTAssertLessThan(
-            sheet.toolbar.frame.minX, browser.app.windows.firstMatch.frame.midX,
-            "the sheet is narrower than the window, with room beside it")
-        browser.app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.5)).tap()
+        let beside = CGVector(dx: 0.02, dy: 0.5)
+        let window = browser.app.windows.firstMatch.frame
+        XCTAssertGreaterThan(
+            sheet.toolbar.frame.minX, window.minX + beside.dx * window.width + 10,
+            "the sheet leaves room beside it, where the tap goes: \(sheet.toolbar.frame) in \(window)")
+        browser.app.coordinate(withNormalizedOffset: beside).tap()
         let gone = NSPredicate(format: "exists == false")
         XCTAssertEqual(
             XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: gone, object: sheet.toolbar)], timeout: 10),

@@ -148,8 +148,8 @@ The reader SHALL show the pages reading `Margin can’t show “<name>”.` and 
 
 #### Scenario: the largest text size
 
-- **WHEN** the owner follows a link to `missing.md` at the largest text size
-- **THEN** the line reading `Margin can’t find “missing.md”.` is more than twice as tall as at the default size
+- **WHEN** the owner follows a link to `x.md`, which does not exist, with the phone turned sideways, at the default and at the largest text size
+- **THEN** the line reading `Margin can’t find “x.md”.`, one line at either size, is more than 2.5 times as tall at the largest size, as the body size grows from 17 to 53 points
 
 ### Requirement: LINKS-11.1 Nothing to share on a message
 
@@ -180,5 +180,5 @@ IF a page holds a frame its kind of document does not let load, such as an `http
 
 #### Scenario: an http: frame in Markdown
 
-- **WHEN** the owner opens a Markdown document holding `<iframe src="http://margin.invalid/embed">`
-- **THEN** the reader does not ask for the frame's address, and the browser does not open
+- **WHEN** the owner opens a Markdown document holding `<iframe src="http://margin.invalid/embed">`, and an `https:` frame beside it
+- **THEN** the reader asks for the `https:` frame's address and not the `http:` one's, and the browser does not open

@@ -39,6 +39,8 @@ struct LinksTests {
                 + "<iframe src=\"https://127.0.0.1:\(server.port)/secure\"></iframe>\n",
             named: "Page.html", opened: opened)
         defer { shown.close() }
+        // The https: frame alone can open two connections, as WebKit retries the failed handshake, so
+        // the request for /plain is what shows the http: frame was asked for.
         #expect(await server.connects(within: 10, count: 2), "the reader asks for both frames: \(server.received)")
         #expect(server.received.contains { $0.hasPrefix("GET /plain ") }, "the http: frame by its address")
         #expect(opened.addresses.isEmpty, "and hands nothing to the browser: \(opened.addresses)")
@@ -49,11 +51,17 @@ struct LinksTests {
         let server = try await LoopbackServer.start()
         defer { server.stop() }
         let opened = Opened()
+        // An https: frame beside it, which the page may load, shows the server would see a frame.
         let shown = try await Self.show(
-            "# Notes\n\nLychee orchard\n\n<iframe src=\"http://127.0.0.1:\(server.port)/blocked\"></iframe>\n",
+            "# Notes\n\nLychee orchard\n\n<iframe src=\"http://127.0.0.1:\(server.port)/blocked\"></iframe>\n\n"
+                + "<iframe src=\"https://127.0.0.1:\(server.port)/allowed\"></iframe>\n",
             named: "Notes.md", opened: opened)
         defer { shown.close() }
-        #expect(await !server.connects(within: 5), "an http: frame in Markdown isn't asked for: \(server.received)")
+        #expect(await server.connects(within: 10), "the https: frame beside it is asked for: \(server.received)")
+        try await Task.sleep(for: .seconds(2))
+        #expect(
+            !server.received.contains { $0.hasPrefix("GET /blocked ") },
+            "an http: frame in Markdown isn't asked for: \(server.received)")
         #expect(opened.addresses.isEmpty, "nor handed to the browser: \(opened.addresses)")
     }
 
@@ -153,10 +161,17 @@ struct LinksTests {
                 kCVPixelBufferWidthKey as String: 64, kCVPixelBufferHeightKey as String: 64,
             ])
         writer.add(input)
-        writer.startWriting()
+        guard writer.startWriting() else { throw writer.error ?? CocoaError(.fileWriteUnknown) }
         writer.startSession(atSourceTime: .zero)
         for frame in 0..<10 {
-            while !input.isReadyForMoreMediaData { try await Task.sleep(for: .milliseconds(10)) }
+            // Up to 5 s for each frame, and none once the writer has failed, so a writer that can't
+            // write fails the test rather than holding it up.
+            for _ in 0..<500 where !input.isReadyForMoreMediaData && writer.status == .writing {
+                try await Task.sleep(for: .milliseconds(10))
+            }
+            guard input.isReadyForMoreMediaData, writer.status == .writing else {
+                throw writer.error ?? CocoaError(.fileWriteUnknown)
+            }
             var buffer: CVPixelBuffer?
             if let pool = adaptor.pixelBufferPool { CVPixelBufferPoolCreatePixelBuffer(nil, pool, &buffer) }
             guard let buffer else { throw CocoaError(.fileWriteUnknown) }
@@ -168,6 +183,7 @@ struct LinksTests {
         input.markAsFinished()
         await withCheckedContinuation { continuation in writer.finishWriting { continuation.resume() } }
         defer { try? FileManager.default.removeItem(at: url) }
+        guard writer.status == .completed else { throw writer.error ?? CocoaError(.fileWriteUnknown) }
         return try Data(contentsOf: url)
     }
 }

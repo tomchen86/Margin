@@ -2,11 +2,13 @@ import XCTest
 
 /// The system find bar, opened with ⌘F.
 extension DocumentBrowser {
-    /// How many times ``openFindBarWithCommandF(file:line:)`` presses ⌘F before it gives up.
+    /// How many times ``openFindBarWithCommandF(file:line:)`` presses ⌘F before it gives up, and how
+    /// long it waits for the bar after each press.
     static let commandFPresses = 20
+    static let commandFWait: TimeInterval = 1.5
 
-    /// Presses ⌘F until the system find bar opens, waiting 1.5 s for it after each press, up to
-    /// ``commandFPresses`` presses, and returns its search field.
+    /// Presses ⌘F until the system find bar opens, waiting ``commandFWait`` for it after each press,
+    /// up to ``commandFPresses`` presses, and returns its search field.
     ///
     /// A ⌘F that XCUITest presses can be lost, and it is no fault of Margin's (#72): UIKit registers
     /// an app's ⌘ shortcuts with the system only while a hardware keyboard is attached, and XCUITest
@@ -22,11 +24,12 @@ extension DocumentBrowser {
         let field = app.system(.findField)
         for _ in 1...Self.commandFPresses {
             app.typeKey("f", modifierFlags: .command)
-            if field.waitForExistence(timeout: 1.5) { return field }
+            if field.waitForExistence(timeout: Self.commandFWait) { return field }
         }
         XCTFail(
             SystemID.findField.missing(
-                "⌘F opens the system find bar, pressed \(Self.commandFPresses) times", within: 30),
+                "⌘F opens the system find bar, pressed \(Self.commandFPresses) times",
+                within: Double(Self.commandFPresses) * Self.commandFWait),
             file: file, line: line)
         return field
     }

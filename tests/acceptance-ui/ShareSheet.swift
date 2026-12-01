@@ -56,18 +56,30 @@ extension DocumentBrowser {
     /// is full, behind View More, the row's last entry, which lists the rest (#145). iOS fills the
     /// row with as many actions as fit, and another device, language, or iOS version can push `View
     /// in Margin` out of it. View More is tapped by its place, since its name, and the label of its
-    /// icon, are in the share sheet's language, which can be the simulator's rather than the test's.
-    /// For a sheet expected to offer `View in Margin`: were the last entry an action, `View in
-    /// Margin` isn't offered at all, and the test fails either way.
+    /// icon, are in the share sheet's language, which can be the simulator's rather than the test's:
+    /// the last of the row's entries in reading order, once the row has stopped changing, which is
+    /// the trailing one in a right-to-left language too. For a sheet expected to offer `View in
+    /// Margin`: were the last entry an action, `View in Margin` isn't offered at all, and the test
+    /// fails either way.
     func revealViewInMargin(file: StaticString = #filePath, line: UInt = #line) -> Bool {
         let actions = shareSheet.cells.matching(identifier: SystemID.shareSheetAction.rawValue)
         XCTAssertTrue(
             actions.firstMatch.waitForExistence(timeout: 30),
             SystemID.shareSheetAction.missing("the share sheet lists its actions", within: 30), file: file, line: line)
-        if viewInMarginAction.waitForExistence(timeout: 5) { return true }
-        guard let last = actions.allElementsBoundByIndex.max(by: { $0.frame.minX < $1.frame.minX }) else {
-            return false
+        if viewInMarginAction.waitForExistence(timeout: 30) { return true }
+        // The row can still be filling on a fresh simulator: wait until its count holds for 2 s.
+        var count = actions.count
+        var steady = Date.now
+        let deadline = Date.now.addingTimeInterval(10)
+        while Date.now < deadline, Date.now.timeIntervalSince(steady) < 2 {
+            Thread.sleep(forTimeInterval: 0.5)
+            if actions.count != count {
+                count = actions.count
+                steady = Date.now
+            }
         }
+        if viewInMarginAction.exists { return true }
+        guard let last = actions.allElementsBoundByIndex.last else { return false }
         last.tap()
         return viewInMarginAction.waitForExistence(timeout: 10)
     }

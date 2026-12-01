@@ -235,11 +235,16 @@ final class LinksUITests: XCTestCase {
     }
 
     func test_LINKS_10_1_growsTheMessageAtTheLargestTextSize() throws {
+        // Sideways, the short message fits on one line at either size, so its height is one line's,
+        // which grows with the font: about 3.1 times, from 17 to 53 points. A font that stops growing
+        // early, at 28 points say, would wrap a phone's narrow column and look tall there.
+        XCUIDevice.shared.orientation = .landscapeLeft
+        addTeardownBlock { XCUIDevice.shared.orientation = .portrait }
         let regular = try messageHeight()
         let largest = try messageHeight(
             arguments: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
         XCTAssertGreaterThan(
-            largest, 2 * regular, "the message grows from \(regular) to more than twice that: \(largest)")
+            largest, 2.5 * regular, "the message's line grows from \(regular) to over 2.5 times that: \(largest)")
     }
 
     func test_LINKS_11_1_offersNoShareOrSourceOnACantShowPage() throws {
@@ -276,11 +281,11 @@ final class LinksUITests: XCTestCase {
         XCTAssertFalse(browser.app.buttons["View Source"].exists, "no View Source", file: file, line: line)
     }
 
-    /// Follows a link to `missing.md` in a new launch with `arguments`, and measures how tall the
-    /// line of the page that says so is.
+    /// Follows a link to `x.md`, which does not exist, in a new launch with `arguments`, and measures
+    /// how tall the page that says so is.
     private func messageHeight(arguments: [String] = []) throws -> CGFloat {
         let browser = try DocumentBrowser.files(
-            ["Notes.md": Data("# Notes\n\nLychee orchard: [nothing](missing.md)\n".utf8)], arguments: arguments)
+            ["Notes.md": Data("# Notes\n\nLychee orchard: [nothing](x.md)\n".utf8)], arguments: arguments)
         defer { browser.app.terminate() }
         browser.launchOpening("Notes.md")
         XCTAssertTrue(browser.readerShows("Lychee orchard"), "the reader shows Notes.md")
