@@ -54,6 +54,13 @@ struct DocumentBrowser {
         try Self.files(files.mapValues { Data($0.utf8) }, arguments: arguments)
     }
 
+    /// Launch arguments that run the app in dark mode, whatever mode the simulator is in: every
+    /// window of the app takes the dark interface style, from the first one on. A running simulator
+    /// can ignore a change of its own mode (`XCUIDevice.appearance`) until it reboots, so tests use
+    /// these instead (#155). The flag works only in Debug builds (`#if DEBUG`); a Release build
+    /// ignores it.
+    static let darkMode = ["-Appearance", "dark"]
+
     /// Launches the app, closing it first if it runs, with the file at the first of `paths` in the
     /// test's folder open in the reader; each time the test closes a document, the next one opens.
     /// The app hands each file to the document browser's delegate, as the browser does when the

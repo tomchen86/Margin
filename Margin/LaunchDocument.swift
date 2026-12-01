@@ -65,6 +65,26 @@
             }
         }
 
+        /// The UI tests' way to run the app in dark mode, whatever mode the simulator is in, which a
+        /// running simulator can ignore a change of until it reboots: with `-Appearance dark`, every
+        /// window of the app takes the dark interface style as it appears, the first one included,
+        /// so the document browser, the reader, its page (READING-4.1), and any sheet or popover
+        /// presented in the window are dark. The simulator's or device's own mode doesn't change.
+        /// Without the argument, or with another value, the app follows the system's mode.
+        static func appearanceIfAsked() {
+            let arguments = ProcessInfo.processInfo.arguments
+            guard let flag = arguments.firstIndex(of: "-Appearance"), flag + 1 < arguments.count,
+                arguments[flag + 1] == "dark"
+            else { return }
+            // Called from the app's init, before its first scene connects, so no window has shown yet.
+            NotificationCenter.default.addObserver(
+                forName: UIWindow.didBecomeVisibleNotification, object: nil, queue: .main
+            ) { notification in
+                nonisolated(unsafe) let window = notification.object as? UIWindow
+                MainActor.assumeIsolated { window?.overrideUserInterfaceStyle = .dark }
+            }
+        }
+
         /// Hands `url` to `browser`'s delegate, unless the browser shows the file as unavailable.
         private static func hand(_ url: URL, to browser: UIDocumentBrowserViewController) -> Bool {
             let type = UTType(filenameExtension: url.pathExtension) ?? .data
