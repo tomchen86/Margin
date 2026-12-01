@@ -89,12 +89,23 @@ struct ReadingTests {
 
     // MARK: Margin's own messages, docs/specs/links/spec.md
 
-    @Test("[LINKS-10.1] shows the can't-find page in the system font, at the body size, and dark in dark mode")
-    func showsItsMessagesLikeItsOwnPages() async throws {
-        let shown = try await Self.show("# Notes\n\n[nothing](missing.md)\n", named: "Notes.md", style: .dark)
+    @Test(
+        "[LINKS-10.1] shows the can't-find and can't-show pages in the system font, at the body size, in the mode",
+        arguments: [
+            ("missing.md", "Margin can’t find “missing.md”.", UIUserInterfaceStyle.dark),
+            ("missing.md", "Margin can’t find “missing.md”.", .light),
+            ("archive.zip", "Margin can’t show “archive.zip”.", .dark),
+            ("archive.zip", "Margin can’t show “archive.zip”.", .light),
+        ])
+    func showsItsMessagesLikeItsOwnPages(target: String, message: String, style: UIUserInterfaceStyle) async throws {
+        let shown = try await Self.show("# Notes\n\n[the link](\(target))\n", named: "Notes.md", style: style)
         defer { shown.close() }
-        _ = try await shown.evaluate(#"document.querySelector('a[href="missing.md"]').click(); return true"#)
-        let message = "Margin can’t find “missing.md”."
+        if target == "archive.zip" {
+            let folder = shown.reader.documentURL.deletingLastPathComponent()
+            try Data([0x50, 0x4B, 0x05, 0x06] + [UInt8](repeating: 0, count: 18)).write(
+                to: folder.appending(path: target))
+        }
+        _ = try await shown.evaluate("document.querySelector('a').click(); return true")
         var text = ""
         for _ in 0..<50 where !text.contains(message) {
             try await Task.sleep(for: .milliseconds(200))
@@ -102,15 +113,23 @@ struct ReadingTests {
             text = (try? await shown.visibleText()) ?? ""
         }
         try #require(text.contains(message), "the reader shows \(message), not: \(text)")
-        let family = try await shown.style("font-family", of: "can’t find") ?? ""
+        let words = target == "missing.md" ? "can’t find" : "can’t show"
+        let family = try await shown.style("font-family", of: words) ?? ""
         let first = family.split(separator: ",").first.map { $0.trimmingCharacters(in: .whitespaces) } ?? ""
         #expect(["system-ui", "-apple-system", "-apple-system-body"].contains(first), "the system font: \(family)")
         let body = UIFont.preferredFont(forTextStyle: .body).pointSize
-        let size = try await shown.style("font-size", of: "can’t find")
+        let size = try await shown.style("font-size", of: words)
         #expect(size == "\(Int(body))px", "the system's body size, \(body): \(String(describing: size))")
-        let colors = try await Self.colors(of: "can’t find", in: shown)
-        #expect(
-            colors.dark && colors.background < 0.2 && colors.text > 0.7, "light text on a dark background: \(colors)")
+        let colors = try await Self.colors(of: words, in: shown)
+        if style == .dark {
+            #expect(
+                colors.dark && colors.background < 0.2 && colors.text > 0.7,
+                "light text on a dark background: \(colors)")
+        } else {
+            #expect(
+                !colors.dark && colors.background > 0.8 && colors.text < 0.3,
+                "dark text on a light background: \(colors)")
+        }
     }
 
     // MARK: Fixtures

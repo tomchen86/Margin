@@ -10,12 +10,78 @@ import XCTest
 extension DocumentBrowser {
     /// The share sheet, while it is open.
     var shareSheet: XCUIElement {
-        app.otherElements["ActivityListView"].firstMatch
+        app.system(.shareSheet)
+    }
+
+    /// Checks that the share sheet opens within `timeout` seconds.
+    func assertShareSheetOpens(timeout: TimeInterval = 30, file: StaticString = #filePath, line: UInt = #line) {
+        app.assertSystem(.shareSheet, "the share sheet opens", timeout: timeout, file: file, line: line)
+    }
+
+    /// Checks that the open share sheet holds a file named `name`, without its extension, of `size`
+    /// bytes, as its captions say: a rendering of the file would have neither its name nor its size.
+    /// The sheet can open with a placeholder, the file's name with its extension and no size, and
+    /// show its item's name and size only later: after more than 20 s the first time after a fresh
+    /// install. So it waits up to a minute for the captions themselves.
+    func assertSharing(
+        named name: String, size: Int, file: StaticString = #filePath, line: UInt = #line
+    ) {
+        assertShareSheetOpens(file: file, line: line)
+        let title = shareSheet.system(.shareSheetTitle)
+        let detail = shareSheet.system(.shareSheetDetail)
+        let named = NSPredicate { _, _ in title.exists && title.label == name }
+        XCTAssertEqual(
+            XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: named, object: nil)], timeout: 60), .completed,
+            title.exists
+                ? "the share sheet names its item, \(name), not “\(title.label)”"
+                : SystemID.shareSheetTitle.missing("the share sheet names its item, \(name)", within: 60),
+            file: file, line: line)
+        let sized = NSPredicate { _, _ in
+            detail.exists && detail.label.range(of: "\\b\(size) byte", options: .regularExpression) != nil
+        }
+        XCTAssertEqual(
+            XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: sized, object: nil)], timeout: 60), .completed,
+            detail.exists
+                ? "it shows the file's size, \(size) bytes, not “\(detail.label)”"
+                : SystemID.shareSheetDetail.missing("it shows the file's size, \(size) bytes", within: 60),
+            file: file, line: line)
     }
 
     /// The share sheet's `View in Margin` action.
     var viewInMarginAction: XCUIElement {
         shareSheet.descendants(matching: .any).matching(NSPredicate(format: "label == 'View in Margin'")).firstMatch
+    }
+
+    /// Whether the open share sheet offers `View in Margin`, in its row of actions or, when the row
+    /// is full, behind View More, the row's last entry, which lists the rest (#145). iOS fills the
+    /// row with as many actions as fit, and another device, language, or iOS version can push `View
+    /// in Margin` out of it. View More is tapped by its place, since its name, and the label of its
+    /// icon, are in the share sheet's language, which can be the simulator's rather than the test's:
+    /// the last of the row's entries in reading order, once the row has stopped changing, which is
+    /// the trailing one in a right-to-left language too. For a sheet expected to offer `View in
+    /// Margin`: were the last entry an action, `View in Margin` isn't offered at all, and the test
+    /// fails either way.
+    func revealViewInMargin(file: StaticString = #filePath, line: UInt = #line) -> Bool {
+        let actions = shareSheet.cells.matching(identifier: SystemID.shareSheetAction.rawValue)
+        XCTAssertTrue(
+            actions.firstMatch.waitForExistence(timeout: 30),
+            SystemID.shareSheetAction.missing("the share sheet lists its actions", within: 30), file: file, line: line)
+        if viewInMarginAction.waitForExistence(timeout: 30) { return true }
+        // The row can still be filling on a fresh simulator: wait until its count holds for 2 s.
+        var count = actions.count
+        var steady = Date.now
+        let deadline = Date.now.addingTimeInterval(10)
+        while Date.now < deadline, Date.now.timeIntervalSince(steady) < 2 {
+            Thread.sleep(forTimeInterval: 0.5)
+            if actions.count != count {
+                count = actions.count
+                steady = Date.now
+            }
+        }
+        if viewInMarginAction.exists { return true }
+        guard let last = actions.allElementsBoundByIndex.last else { return false }
+        last.tap()
+        return viewInMarginAction.waitForExistence(timeout: 10)
     }
 
     /// The Files app, in English, showing the test's folder with `files` (path in the folder →
@@ -43,14 +109,13 @@ extension DocumentBrowser {
         let share = app.buttons["Share"].firstMatch
         XCTAssertTrue(share.waitForExistence(timeout: 10), "the menu of \(name) offers Share", file: file, line: line)
         share.tap()
-        XCTAssertTrue(shareSheet.waitForExistence(timeout: 30), "the share sheet opens", file: file, line: line)
+        assertShareSheetOpens(file: file, line: line)
     }
 
     /// In the Files app: chooses Select, selects each file whose name starts with one of `names`, and
     /// taps Share.
     func shareSelected(_ names: [String], file: StaticString = #filePath, line: UInt = #line) {
-        let more = app.buttons["OverflowBarButtonItem"].firstMatch
-        XCTAssertTrue(more.waitForExistence(timeout: 10), "Files has a More menu", file: file, line: line)
+        let more = app.assertSystem(.filesMoreMenu, "Files has a More menu", timeout: 10, file: file, line: line)
         more.tap()
         let select = app.buttons["Select"].firstMatch
         XCTAssertTrue(select.waitForExistence(timeout: 10), "Files offers Select", file: file, line: line)
@@ -68,11 +133,11 @@ extension DocumentBrowser {
         let share = app.buttons.matching(NSPredicate(format: "label == 'Share'")).firstMatch
         XCTAssertTrue(share.waitForExistence(timeout: 10), "Files offers Share", file: file, line: line)
         share.tap()
-        XCTAssertTrue(shareSheet.waitForExistence(timeout: 30), "the share sheet opens", file: file, line: line)
+        assertShareSheetOpens(file: file, line: line)
     }
 
     /// Whether the open share sheet offers `View in Margin`, checked once it lists its actions, Copy
-    /// among them.
+    /// among them. It taps nothing, so it also tells that a sheet offers no `View in Margin`.
     func offersViewInMargin(file: StaticString = #filePath, line: UInt = #line) -> Bool {
         let copy = shareSheet.cells.matching(NSPredicate(format: "label == 'Copy'")).firstMatch
         XCTAssertTrue(
@@ -82,7 +147,9 @@ extension DocumentBrowser {
 
     /// Closes the open share sheet without choosing anything, by tapping beside it.
     func closeShareSheet(file: StaticString = #filePath, line: UInt = #line) {
-        app.otherElements["PopoverDismissRegion"].firstMatch.tap()
+        app.assertSystem(
+            .popoverDismissRegion, "the share sheet can be closed beside it", timeout: 5, file: file, line: line
+        ).tap()
         let gone = NSPredicate(format: "exists == false")
         XCTAssertEqual(
             XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: gone, object: shareSheet)], timeout: 10),

@@ -20,6 +20,11 @@ WHEN the owner taps a link to a web address, or to an address another app handle
 - **WHEN** the owner taps a link to `sms:5551234`
 - **THEN** Messages opens
 
+#### Scenario: from an HTML document
+
+- **WHEN** the owner taps `<a href="https://margin.invalid/page">` in an HTML document
+- **THEN** the default browser opens, and back in Margin the reader still shows the page
+
 ### Requirement: LINKS-2.1 Web frames stay in the page
 
 WHEN a page loads a frame from the web that its kind of document lets load, an `https:` frame in a Markdown document (MARKDOWN-9.1) or an `https:` or `http:` frame in an HTML document (HTML-1.1), the reader SHALL load it in the page and SHALL not hand it to the browser.
@@ -27,12 +32,12 @@ WHEN a page loads a frame from the web that its kind of document lets load, an `
 #### Scenario: an embedded page
 
 - **WHEN** the owner opens a Markdown document holding `<iframe src="https://margin.invalid/embed">`
-- **THEN** the browser does not open
+- **THEN** the reader asks for the frame's address in the page, and the browser does not open
 
 #### Scenario: an HTML document's frames
 
 - **WHEN** the owner opens an HTML document holding frames from `https://margin.invalid/embed` and `http://margin.invalid/embed`
-- **THEN** the browser does not open
+- **THEN** the reader asks for both frames' addresses in the page, and the browser does not open
 
 ### Requirement: LINKS-3.1 Links to documents
 
@@ -48,6 +53,11 @@ WHEN the owner taps a link to a file DOCUMENTS-1.2 opens as Markdown or HTML, th
 - **WHEN** the owner taps a link to `Page.html`, whose own `<title>` is `Kumquats` and whose script adds `Pomelo` to the page, then taps `Go Back`
 - **THEN** the reader shows `Page.html` with the title `Page`, not `Kumquats`, and with `Pomelo`, since its script runs as HTML-1.1 says, then the page before, with no `Go Back`
 
+#### Scenario: from an HTML document
+
+- **WHEN** the owner opens `Page.html`, which shows no `Go Back`, taps its `<a href="Other.md">`, then taps `Go Back`
+- **THEN** the reader shows `Other.md` with the title `Other`, then `Page.html` again, with no `Go Back`
+
 ### Requirement: LINKS-4.1 Links to headings
 
 WHEN the owner taps a link to a heading's id, on the same page (`#later`) or in another document (`Other.md#deep`), the reader SHALL scroll so that the heading is at the top of the page, below the toolbar.
@@ -62,6 +72,11 @@ WHEN the owner taps a link to a heading's id, on the same page (`#later`) or in 
 - **WHEN** the owner taps `[Deep](Other.md#deep)`, and `Other.md` has the heading `## Deep` far down
 - **THEN** the reader shows `Other.md` with `Deep` just below the toolbar
 
+#### Scenario: on an HTML page
+
+- **WHEN** the owner taps `<a href="#later">` near the top of a long HTML document whose `<h2 id="later">` is far down
+- **THEN** `Later` sits just below the toolbar
+
 ### Requirement: LINKS-5.1 Links to other files
 
 WHEN the owner taps a link to a file that is neither Markdown nor HTML, the reader SHALL show a file DOCUMENTS-1.2 shows as text (plain text, JSON, YAML, or XML, and the formats built on them), other than an SVG file, as its text, as DOCUMENTS-6.3 and DOCUMENTS-7.3 show it and decoded as DOCUMENTS-8.1–11.1 describe; an image, PDF, audio, or video file as WebKit shows it, an SVG file included, which is shown as an image although DOCUMENTS-1.2 opens it from the document browser as XML text; and any other file as a page reading `Margin can’t show “<name>”.`; each with `Go Back`.
@@ -75,6 +90,11 @@ WHEN the owner taps a link to a file that is neither Markdown nor HTML, the read
 
 - **WHEN** the owner taps a link to `diagram.svg`, a drawing
 - **THEN** the reader shows the drawing as an image, not its XML
+
+#### Scenario: a PDF, audio, and video
+
+- **WHEN** the owner taps a link to `Leaflet.pdf`, `Birdsong.wav`, or `Clip.mp4`
+- **THEN** the reader shows the file as WebKit does, the audio and the video in WebKit's player, not a message, with `Go Back`
 
 ### Requirement: LINKS-6.1 Missing files
 
@@ -121,6 +141,16 @@ The reader SHALL show the pages reading `Margin can’t show “<name>”.` and 
 - **WHEN** the owner follows a link to `missing.md` in dark mode, at the default text size
 - **THEN** `Margin can’t find “missing.md”.` is light text on a dark background, in the system font, at the system's body size, 17 points
 
+#### Scenario: in light mode, and a file it can't show
+
+- **WHEN** the owner follows a link to `missing.md`, or to `archive.zip`, in light mode and in dark mode
+- **THEN** `Margin can’t find “missing.md”.` and `Margin can’t show “archive.zip”.` are dark text on a light background in light mode and light text on a dark background in dark mode, in the system font, at the system's body size
+
+#### Scenario: the largest text size
+
+- **WHEN** the owner follows a link to `x.md`, which does not exist, with the phone turned sideways, at the default and at the largest text size
+- **THEN** the line reading `Margin can’t find “x.md”.`, one line at either size, is more than 2.5 times as tall at the largest size, as the body size grows from 17 to 53 points
+
 ### Requirement: LINKS-11.1 Nothing to share on a message
 
 WHILE the reader shows a page reading `Margin can’t show “<name>”.` or `Margin can’t find “<name>”.`, the `More` menu SHALL offer neither Share nor View Source, since the page shows no file, and SHALL still offer Find (READING-5.1).
@@ -130,6 +160,11 @@ WHILE the reader shows a page reading `Margin can’t show “<name>”.` or `Ma
 - **WHEN** the owner follows a link to `missing.md` and opens the `More` menu
 - **THEN** it offers Find, and neither Share nor View Source
 
+#### Scenario: a file it can't show
+
+- **WHEN** the owner follows a link to `archive.zip` and opens the `More` menu
+- **THEN** it offers Find, and neither Share nor View Source
+
 ### Requirement: LINKS-12.1 One name in the navigation bar
 
 WHILE the reader shows a page, the navigation bar SHALL name only that page, to VoiceOver as on screen: after a link, nothing in it names the page the owner came from, and after `Go Back`, nothing names the page the owner left.
@@ -137,4 +172,13 @@ WHILE the reader shows a page, the navigation bar SHALL name only that page, to 
 #### Scenario: there and back
 
 - **WHEN** the owner follows a link from `Notes.md` to `Other.md`, then taps `Go Back`
-- **THEN** on `Other.md` the navigation bar names `Other` and nothing in it is labelled `Notes`, and back on `Notes.md` it names `Notes` and nothing in it is labelled `Other`
+- **THEN** on `Other.md` the navigation bar names `Other` and nothing in it is labelled `Notes`, and back on `Notes.md` it names `Notes` and nothing in it is labelled `Other`, as VoiceOver reads it and as its text shows on screen
+
+### Requirement: LINKS-13.1 Frames a document can't have
+
+IF a page holds a frame its kind of document does not let load, such as an `http:` frame in a Markdown document (MARKDOWN-8.1), THEN the reader SHALL not load it and SHALL not hand it to the browser.
+
+#### Scenario: an http: frame in Markdown
+
+- **WHEN** the owner opens a Markdown document holding `<iframe src="http://margin.invalid/embed">`, and an `https:` frame beside it
+- **THEN** the reader asks for the `https:` frame's address and not the `http:` one's, and the browser does not open

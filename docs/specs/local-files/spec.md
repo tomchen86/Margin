@@ -152,3 +152,12 @@ IF a page tries to load something that is not a regular file, such as `/dev/null
 
 - **WHEN** `Notes/Trip.md` shows `images/photo.png`, which iOS keeps out of reach, and also `/dev/null` and `/System/Library/CoreServices/SystemVersion.plist`
 - **THEN** the button reads `Allow Access to “Notes”`, the folder that holds the document and the photo, not a folder that also holds `/dev` or `/System`, and still does once the page has settled
+
+### Requirement: LOCALFILES-9.1 Bookmarks saved twice before
+
+WHEN Margin opens with more than one bookmark saved for a folder, as a version before LOCALFILES-7.1 could save them, the app SHALL keep the first of them, as it was, and drop the others, comparing the folders where they really are, as LOCALFILES-7.1 does, and SHALL keep the bookmarks of other folders.
+
+#### Scenario: Notes three times
+
+- **WHEN** Margin opens with bookmarks saved for `Notes`, `Notes` again, a symbolic link to `Notes`, and `Other`
+- **THEN** the app keeps the first bookmark for `Notes` and the one for `Other`, both folders are still granted, and they stay two once Margin opens again

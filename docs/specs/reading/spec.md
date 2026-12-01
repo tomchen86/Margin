@@ -71,6 +71,11 @@ WHEN the owner chooses Find in the `More` menu, or presses ⌘F on a hardware ke
 - **WHEN** a hardware keyboard is attached, and the owner presses ⌘F and types `Mango`, which the document holds once
 - **THEN** the find bar shows `1 of 1`
 
+#### Scenario: on a rendered page
+
+- **WHEN** a Markdown document, and then an HTML document, each hold `Lychee` three times, one of them in bold and one in italics, and the owner chooses Find and types `Lychee`
+- **THEN** the find bar shows `1 of 3` on each
+
 ### Requirement: READING-6.1 View Source
 
 WHEN the owner chooses View Source in the `More` menu for a Markdown or HTML document, the reader SHALL show the file's text unrendered, as written, decoded exactly as its rendered page is (an HTML document's declared charset wins, as in HTML-6.2; otherwise DOCUMENTS-8.1–11.1 apply), in the system's monospaced font at the owner's text size, with long lines wrapped, starting at the top of the page, and the menu SHALL offer View Rendered, which switches back to the top of the rendered page.
@@ -119,6 +124,11 @@ WHEN the owner chooses Share in the `More` menu, the app SHALL open the system s
 - **WHEN** the owner shares `Page.html`
 - **THEN** the share sheet names `Page` and shows the file's size in bytes
 
+#### Scenario: a text, JSON, YAML, or XML file
+
+- **WHEN** the owner shares `Notes.txt`, `Data.json`, `Config.yaml`, or `Feed.xml`
+- **THEN** the share sheet names `Notes`, `Data`, `Config`, or `Feed`, and shows the file's size in bytes
+
 ### Requirement: READING-8.1 The page under the find bar
 
 WHILE the system find bar is shown, the reader SHALL run the page down to the bottom of the window, under the find bar and any on-screen keyboard, as it runs under the navigation bar, leaving no blank band above the find bar, and SHALL scroll the current match into view above the find bar.
@@ -132,6 +142,11 @@ WHILE the system find bar is shown, the reader SHALL run the page down to the bo
 
 - **WHEN** a long document holds `Mango` once, in its last paragraph, and the owner finds `Mango`
 - **THEN** the find bar shows `1 of 1`, and that paragraph shows above the find bar, not under it
+
+#### Scenario: an HTML page, the source, and sideways
+
+- **WHEN** the long document is an HTML document, or its source shows (READING-6.1), or the phone is turned sideways, or the device is an iPad, and the owner finds `Mango`
+- **THEN** the page reaches the bottom of the window, and the last paragraph shows above the find bar
 
 ### Requirement: READING-9.2 Table of contents
 
@@ -161,6 +176,11 @@ WHEN the reader shows a Markdown document with headings, the app SHALL offer a `
 
 - **WHEN** the owner taps `Contents` on `Notes.md`, then follows its link to `Other.md` (LINKS-3.1) and taps `Contents` again
 - **THEN** the list shows `Notes.md`'s headings, then `Other.md`'s and none of `Notes.md`'s
+
+#### Scenario: dark mode and the largest text size
+
+- **WHEN** the owner taps `Contents` in dark mode, and again at the largest text size
+- **THEN** each entry is light text on a dark row, and at the largest size each entry is more than half as tall again as at the default size
 
 ### Requirement: READING-10.1 Going to a heading
 
@@ -194,6 +214,11 @@ WHILE the reader shows anything other than a Markdown document with headings, th
 
 - **WHEN** the owner opens a Markdown document of paragraphs only, then follows its link to `missing.md`
 - **THEN** neither page offers `Contents`
+
+#### Scenario: an image and a page that can't show a file
+
+- **WHEN** the owner opens a Markdown document with headings, follows its link to `photo.png`, goes back, then follows its link to `archive.zip`
+- **THEN** the photo's page and the page reading `Margin can’t show “archive.zip”.` (LINKS-5.1) offer no `Contents`, while the document does
 
 #### Scenario: HTML and plain text
 

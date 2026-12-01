@@ -163,7 +163,7 @@ final class ViewInMarginUITests: XCTestCase {
 
     // MARK: Copies
 
-    func test_VIEW_16_1_removesItsCopyWhenTheSheetCloses() throws {
+    func test_VIEW_16_2_removesItsCopyWhenTheOwnerTapsDone() throws {
         let name = "Mailed \(UUID().uuidString.prefix(8))"
         let contents = Data("# Mailed\n\nLychee orchard, \(name)\n".utf8)
         let browser = try DocumentBrowser.files(["\(name).md": contents])
@@ -180,7 +180,7 @@ final class ViewInMarginUITests: XCTestCase {
         }
     }
 
-    func test_VIEW_16_1_removesAnOldCopyAnEarlierRunLeft() throws {
+    func test_VIEW_16_2_removesAnOldCopyAnEarlierRunLeft() throws {
         let first = "First \(UUID().uuidString.prefix(8))"
         let second = "Second \(UUID().uuidString.prefix(8))"
         let firstContents = Data("# First\n\nLychee orchard, \(first)\n".utf8)
@@ -191,12 +191,15 @@ final class ViewInMarginUITests: XCTestCase {
         XCTAssertTrue(
             browser.chooseViewInMarginForTheCopy(titled: first).shows("Lychee orchard"), "the sheet shows First")
         let storage = try ExtensionStorage.find()
-        XCTAssertFalse(storage.copies(of: firstContents).isEmpty, "the extension keeps a copy of First")
+        let kept = storage.copies(of: firstContents)
+        XCTAssertFalse(kept.isEmpty, "the extension keeps a copy of First")
         let others = try storage.filesItDidNotMake()
-        // The sheet ends without closing: Margin, behind it, quits. A day and an hour pass, for the
-        // copy and for the files the extension did not make alike, so only the copy may go.
+        // The sheet ends without closing: Margin, behind it, quits. Should the extension remove its
+        // copy then, the copy the earlier run left is planted where it was kept (#142). A day and an
+        // hour pass, for the copy and for the files the extension did not make alike, so only the
+        // copy may go.
         browser.app.terminate()
-        XCTAssertFalse(storage.copies(of: firstContents).isEmpty, "the copy of First is left behind")
+        try storage.plantAgain(kept, holding: firstContents)
         try storage.age(copiesOf: firstContents, byHours: 25)
         try storage.age(others, byHours: 25)
 
@@ -210,7 +213,7 @@ final class ViewInMarginUITests: XCTestCase {
         sheet.done()
     }
 
-    func test_VIEW_16_1_keepsANewerCopyAnotherRunKept() throws {
+    func test_VIEW_16_2_keepsANewerCopyAnotherRunKept() throws {
         let first = "First \(UUID().uuidString.prefix(8))"
         let second = "Second \(UUID().uuidString.prefix(8))"
         let firstContents = Data("# First\n\nLychee orchard, \(first)\n".utf8)
@@ -221,10 +224,13 @@ final class ViewInMarginUITests: XCTestCase {
             browser.chooseViewInMarginForTheCopy(titled: first).shows("Lychee orchard"), "the sheet shows First")
         let storage = try ExtensionStorage.find()
         defer { storage.removeCopies(of: firstContents) }
-        XCTAssertFalse(storage.copies(of: firstContents).isEmpty, "the extension keeps a copy of First")
+        let kept = storage.copies(of: firstContents)
+        XCTAssertFalse(kept.isEmpty, "the extension keeps a copy of First")
         // The sheet ends without closing a moment before another starts, as another sheet that is
-        // still open would look.
+        // still open would look. Should the extension remove its copy as Margin quits, the copy is
+        // planted where it was kept (#142).
         browser.app.terminate()
+        try storage.plantAgain(kept, holding: firstContents)
 
         browser.launchSharingCopy(of: "\(second).md")
         let sheet = browser.chooseViewInMarginForTheCopy(titled: second)
@@ -233,6 +239,35 @@ final class ViewInMarginUITests: XCTestCase {
         sheet.done()
         XCTAssertTrue(storage.holdsNoCopy(of: secondContents), "Done removes the copy of Second")
         XCTAssertFalse(storage.copies(of: firstContents).isEmpty, "and leaves the copy of First")
+    }
+
+    /// On iPad the sheet is a form sheet over the app, and a tap beside it closes it without Done.
+    /// The extension removes its copy only on Done, so the copy stays until a run more than a day
+    /// later removes it (#144). An iPhone's sheet has no such way to close: in #129's review, two
+    /// fast drags down left it in place.
+    func test_VIEW_16_2_leavesTheCopyWhenTheIPadSheetClosesBesideIt() throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "on iPad only, where the sheet is a form sheet")
+        let name = "Mailed \(UUID().uuidString.prefix(8))"
+        let contents = Data("# Mailed\n\nLychee orchard, \(name)\n".utf8)
+        let browser = try DocumentBrowser.files(["\(name).md": contents])
+        browser.launchSharingCopy(of: "\(name).md")
+        let sheet = browser.chooseViewInMarginForTheCopy(titled: name)
+        XCTAssertTrue(sheet.shows("Lychee orchard"), "the sheet shows the shared copy")
+        let storage = try ExtensionStorage.find()
+        defer { storage.removeCopies(of: contents) }
+        XCTAssertFalse(storage.copies(of: contents).isEmpty, "while the sheet shows it, the extension keeps a copy")
+        let beside = CGVector(dx: 0.02, dy: 0.5)
+        let window = browser.app.windows.firstMatch.frame
+        XCTAssertGreaterThan(
+            sheet.toolbar.frame.minX, window.minX + beside.dx * window.width + 10,
+            "the sheet leaves room beside it, where the tap goes: \(sheet.toolbar.frame) in \(window)")
+        browser.app.coordinate(withNormalizedOffset: beside).tap()
+        let gone = NSPredicate(format: "exists == false")
+        XCTAssertEqual(
+            XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: gone, object: sheet.toolbar)], timeout: 10),
+            .completed, "a tap beside the sheet closes it")
+        Thread.sleep(forTimeInterval: 3)
+        XCTAssertFalse(storage.copies(of: contents).isEmpty, "the copy stays, for a later run to remove")
     }
 
     // MARK: What the sheet loads

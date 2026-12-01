@@ -196,14 +196,19 @@ WHEN the share sheet offers `View in Margin` for several files shared at once an
 - **WHEN** the owner selects `Notes.md`, then `Other.md`, in the Files app, taps Share, and the share sheet offers `View in Margin`, which the owner chooses
 - **THEN** the sheet shows `Notes.md`, titled `Notes`
 
-### Requirement: VIEW-16.1 No copies left behind
+### Requirement: VIEW-16.2 No copies left behind
 
-WHEN the share sheet hands the extension a copy of the file rather than the file in place, as Mail and Messages do, the extension SHALL remove the copy it kept once its sheet closes, SHALL remove at its start any copy an earlier run made more than 24 hours before, as its file dates tell, as after a crash, and SHALL leave everything else in its storage as it was, a newer copy another run kept included, since another sheet may still show it, as two can at once on iPad.
+WHEN the share sheet hands the extension a copy of the file rather than the file in place, as Mail and Messages do, the extension SHALL remove the copy it kept once the owner taps `Done`, SHALL remove at its start any copy an earlier run made more than 24 hours before, as its file dates tell, as after a crash or after its sheet closed another way, such as by a tap beside it on iPad, which leaves its copy until then, and SHALL leave everything else in its storage as it was, a newer copy another run kept included, since another sheet may still show it, as two can at once on iPad.
 
-#### Scenario: the sheet closes
+#### Scenario: the owner taps Done
 
 - **WHEN** an app shares `Mailed.md` as a copy, the owner chooses `View in Margin`, and the sheet shows the file
 - **THEN** the extension's storage holds a copy of `Mailed.md` while the sheet shows it, and none once the owner taps `Done`
+
+#### Scenario: a tap beside the sheet on iPad
+
+- **WHEN** on an iPad, where the sheet is a form sheet with room beside it, the sheet shows a copy of `Mailed.md` and the owner taps beside it
+- **THEN** the sheet closes, and the copy stays, for a run more than 24 hours later to remove
 
 #### Scenario: an old copy an earlier run left
 
