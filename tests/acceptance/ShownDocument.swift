@@ -29,9 +29,14 @@ struct ShownDocument {
         try await show(Data(text.utf8), named: name, in: size)
     }
 
-    static func show(_ file: URL, in size: CGSize = phone) async throws -> ShownDocument {
+    /// Shows `file`; the reader hands `openExternally` each address it would open in another app,
+    /// such as the browser, from before the page loads.
+    static func show(
+        _ file: URL, in size: CGSize = phone, openExternally: ((URL) -> Void)? = nil
+    ) async throws -> ShownDocument {
         let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         let reader = Reader(documentURL: file)
+        reader.openExternally = openExternally
         let window = UIWindow(windowScene: scene)
         window.frame = CGRect(origin: .zero, size: size)
         window.rootViewController = UIHostingController(rootView: WebView(reader.page).ignoresSafeArea())

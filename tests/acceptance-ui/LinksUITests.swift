@@ -1,3 +1,4 @@
+import Vision
 import XCTest
 
 /// docs/specs/links/spec.md, through the app's interface.
@@ -28,6 +29,18 @@ final class LinksUITests: XCTestCase {
         tapLink("a message", in: browser)
         let messages = XCUIApplication(bundleIdentifier: "com.apple.MobileSMS")
         XCTAssertTrue(messages.wait(for: .runningForeground, timeout: 30), "Messages opens")
+    }
+
+    func test_LINKS_1_1_handsAnHTMLDocumentsWebLinksToTheBrowser() throws {
+        quitAtTheEnd("com.apple.mobilesafari")
+        let browser = try openPage(
+            #"<p>Kumquat orchard: <a href="https://margin.invalid/page">the web</a></p>"#)
+        tapLink("the web", in: browser)
+        let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
+        XCTAssertTrue(safari.wait(for: .runningForeground, timeout: 30), "the default browser opens")
+        safari.terminate()
+        browser.app.activate()
+        XCTAssertTrue(browser.readerShows("Kumquat orchard"), "the reader stays on the page")
     }
 
     func test_LINKS_2_1_keepsWebFramesInThePage() throws {
@@ -83,6 +96,21 @@ final class LinksUITests: XCTestCase {
         assertNoGoBack(in: browser)
     }
 
+    func test_LINKS_3_1_opensADocumentLinkedFromAnHTMLPageAndGoesBack() throws {
+        let browser = try openPage(
+            #"<p>Kumquat orchard: <a href="Other.md">the other one</a></p>"#,
+            with: ["Other.md": "# Other\n\nMango orchard\n"])
+        XCTAssertFalse(goBack(in: browser).exists, "no Go Back on the first page")
+        tapLink("the other one", in: browser)
+        XCTAssertTrue(browser.readerShows("Mango orchard"), "the reader shows Other.md")
+        assertTitle("Other", in: browser)
+        XCTAssertTrue(goBack(in: browser).waitForExistence(timeout: 10), "Go Back appears")
+        goBack(in: browser).tap()
+        XCTAssertTrue(browser.readerShows("Kumquat orchard"), "back on Page.html")
+        assertTitle("Page", notNaming: "Other", in: browser)
+        assertNoGoBack(in: browser)
+    }
+
     // MARK: Headings
 
     func test_LINKS_4_1_scrollsToAHeadingOnThePage() throws {
@@ -104,6 +132,15 @@ final class LinksUITests: XCTestCase {
         tapLink("deep down", in: browser)
         try assertBelowTheToolbar("Deep", in: browser)
         assertTitle("Other", in: browser)
+    }
+
+    func test_LINKS_4_1_scrollsToAHeadingOnAnHTMLPage() throws {
+        let filler = (1...60).map { "<p>Paragraph \($0) of filler.</p>" }.joined(separator: "\n")
+        let browser = try openPage(
+            ##"<p>Kumquat orchard: <a href="#later">Jump to later</a></p>"## + "\n\(filler)\n"
+                + #"<h2 id="later">Later</h2>"# + "\n\(filler)")
+        tapLink("Jump to later", in: browser)
+        try assertBelowTheToolbar("Later", in: browser)
     }
 
     // MARK: Other files
@@ -187,24 +224,8 @@ final class LinksUITests: XCTestCase {
         let other = "# Other\n\nMango **orchard**\n"
         let browser = try followToOther(other)
         choose("Share", in: browser)
-        let sheet = browser.app.otherElements["ActivityListView"].firstMatch
-        XCTAssertTrue(sheet.waitForExistence(timeout: 30), "the share sheet opens")
-        // The sheet can show a placeholder first and its item's name and size only later, after more
-        // than 20 s the first time after a fresh install, so the test waits for the captions, as
-        // ShareUITests does.
-        let title = sheet.descendants(matching: .any)["LP.CaptionBar.TopCaption"].firstMatch
-        let detail = sheet.descendants(matching: .any)["LP.CaptionBar.BottomCaption"].firstMatch
-        let size = Data(other.utf8).count
-        let named = NSPredicate { _, _ in title.exists && title.label == "Other" }
-        XCTAssertEqual(
-            XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: named, object: nil)], timeout: 60), .completed,
-            "Share offers the page shown, Other, not \(Self.text(of: title))")
-        let sized = NSPredicate { _, _ in
-            detail.exists && detail.label.range(of: "\\b\(size) byte", options: .regularExpression) != nil
-        }
-        XCTAssertEqual(
-            XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: sized, object: nil)], timeout: 60), .completed,
-            "with Other.md's size, \(size) bytes, not \(Self.text(of: detail))")
+        // Share offers the page shown, Other, with Other.md's size.
+        browser.assertSharing(named: "Other", size: Data(other.utf8).count)
     }
 
     func test_LINKS_8_1_showsTheSourceOfThePageShown() throws {
@@ -213,17 +234,62 @@ final class LinksUITests: XCTestCase {
         XCTAssertTrue(browser.readerShows("Mango **orchard**"), "the source is Other.md's")
     }
 
+    func test_LINKS_10_1_growsTheMessageAtTheLargestTextSize() throws {
+        let regular = try messageHeight()
+        let largest = try messageHeight(
+            arguments: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
+        XCTAssertGreaterThan(
+            largest, 2 * regular, "the message grows from \(regular) to more than twice that: \(largest)")
+    }
+
+    func test_LINKS_11_1_offersNoShareOrSourceOnACantShowPage() throws {
+        let browser = try DocumentBrowser.files([
+            "Notes.md": Data("# Notes\n\nLychee orchard: [the archive](archive.zip)\n".utf8),
+            "archive.zip": Data([0x50, 0x4B, 0x05, 0x06] + [UInt8](repeating: 0, count: 18)),
+        ])
+        browser.launchOpening("Notes.md")
+        XCTAssertTrue(browser.readerShows("Lychee orchard"), "the reader shows Notes.md")
+        tapLink("the archive", in: browser)
+        XCTAssertTrue(browser.readerShows("Margin can’t show “archive.zip”."), "the reader can't show the archive")
+        assertMoreOffersOnlyFind(in: browser)
+    }
+
     func test_LINKS_11_1_offersNoShareOrSourceOnAMessage() throws {
         let browser = try openNotes(["Notes.md": "# Notes\n\nLychee orchard: [nothing](missing.md)\n"])
         tapLink("nothing", in: browser)
         XCTAssertTrue(browser.readerShows("Margin can’t find “missing.md”."), "the reader says the file is missing")
+        assertMoreOffersOnlyFind(in: browser)
+    }
+
+    /// Opens the `More` menu and checks that it offers Find, and neither Share nor View Source.
+    private func assertMoreOffersOnlyFind(
+        in browser: DocumentBrowser, file: StaticString = #filePath, line: UInt = #line
+    ) {
         let more = browser.app.buttons["More"].firstMatch
-        XCTAssertTrue(more.waitForExistence(timeout: 10), "the toolbar has a More menu")
+        XCTAssertTrue(more.waitForExistence(timeout: 10), "the toolbar has a More menu", file: file, line: line)
         more.tap()
-        XCTAssertTrue(browser.app.buttons["Find"].waitForExistence(timeout: 5), "the More menu offers Find")
+        XCTAssertTrue(
+            browser.app.buttons["Find"].waitForExistence(timeout: 5), "the More menu offers Find", file: file,
+            line: line)
         let share = browser.app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Share'")).firstMatch
-        XCTAssertFalse(share.exists, "no Share, since the page shows no file")
-        XCTAssertFalse(browser.app.buttons["View Source"].exists, "no View Source")
+        XCTAssertFalse(share.exists, "no Share, since the page shows no file", file: file, line: line)
+        XCTAssertFalse(browser.app.buttons["View Source"].exists, "no View Source", file: file, line: line)
+    }
+
+    /// Follows a link to `missing.md` in a new launch with `arguments`, and measures how tall the
+    /// line of the page that says so is.
+    private func messageHeight(arguments: [String] = []) throws -> CGFloat {
+        let browser = try DocumentBrowser.files(
+            ["Notes.md": Data("# Notes\n\nLychee orchard: [nothing](missing.md)\n".utf8)], arguments: arguments)
+        defer { browser.app.terminate() }
+        browser.launchOpening("Notes.md")
+        XCTAssertTrue(browser.readerShows("Lychee orchard"), "the reader shows Notes.md")
+        tapLink("nothing", in: browser)
+        let message = browser.app.webViews.staticTexts.matching(
+            NSPredicate(format: "label CONTAINS %@", "can’t find")
+        ).firstMatch
+        XCTAssertTrue(message.waitForExistence(timeout: 30), "the reader says the file is missing")
+        return message.frame.height
     }
 
     /// Opens Notes.md and follows its link to Other.md, which holds `other`.
@@ -249,11 +315,13 @@ final class LinksUITests: XCTestCase {
         XCTAssertTrue(browser.readerShows("Mango orchard"), "the reader shows Other.md")
         assertTitle("Other", in: browser)
         assertNavigationBar(names: "Other", notNaming: "Notes", in: browser)
+        try assertNavigationBarDraws("Other", notDrawing: "Notes", in: browser)
         XCTAssertTrue(goBack(in: browser).waitForExistence(timeout: 10), "Go Back appears")
         goBack(in: browser).tap()
         XCTAssertTrue(browser.readerShows("Lychee orchard"), "back on Notes.md")
         assertTitle("Notes", in: browser)
         assertNavigationBar(names: "Notes", notNaming: "Other", in: browser)
+        try assertNavigationBarDraws("Notes", notDrawing: "Other", in: browser)
     }
 
     // MARK: Helpers
@@ -289,6 +357,50 @@ final class LinksUITests: XCTestCase {
             file: file, line: line)
     }
 
+    /// Checks, for up to 10 s, that the navigation bar's picture shows the word `shown` and nowhere
+    /// the word `left`, as the owner sees it, by reading the text in a screenshot of the bar (#143).
+    /// What VoiceOver reads (``assertNavigationBar(names:notNaming:in:file:line:)``) can differ from
+    /// what is drawn, as for a title hidden from VoiceOver but still on screen.
+    private func assertNavigationBarDraws(
+        _ shown: String, notDrawing left: String, in browser: DocumentBrowser, file: StaticString = #filePath,
+        line: UInt = #line
+    ) throws {
+        let words = { (lines: [String]) in
+            lines.flatMap { $0.split(whereSeparator: { !$0.isLetter && !$0.isNumber }).map(String.init) }
+        }
+        let right = { (lines: [String]) in words(lines).contains(shown) && !words(lines).contains(left) }
+        let deadline = Date.now.addingTimeInterval(10)
+        var lines = try drawnText(of: browser.app.navigationBars.firstMatch)
+        while !right(lines), Date.now < deadline {
+            Thread.sleep(forTimeInterval: 0.5)
+            lines = try drawnText(of: browser.app.navigationBars.firstMatch)
+        }
+        XCTAssertTrue(
+            right(lines), "the navigation bar shows \(shown), and nowhere \(left), on screen: \(lines)", file: file,
+            line: line)
+    }
+
+    /// The lines of text the system's text recognition reads in a screenshot of `element`.
+    private func drawnText(of element: XCUIElement) throws -> [String] {
+        guard let image = element.screenshot().image.cgImage else { return [] }
+        let request = VNRecognizeTextRequest()
+        request.recognitionLevel = .accurate
+        request.usesLanguageCorrection = false
+        try VNImageRequestHandler(cgImage: image).perform([request])
+        return (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }
+    }
+
+    /// Opens `Page.html`, an HTML page whose body is `body`, with `files` beside it.
+    private func openPage(
+        _ body: String, with files: [String: String] = [:], file: StaticString = #filePath, line: UInt = #line
+    ) throws -> DocumentBrowser {
+        let browser = try DocumentBrowser.files(
+            files.merging(["Page.html": "<!doctype html><title>Kumquats</title>\n\(body)\n"]) { $1 })
+        browser.launchOpening("Page.html")
+        XCTAssertTrue(browser.readerShows("Kumquat orchard"), "the reader shows Page.html", file: file, line: line)
+        return browser
+    }
+
     private func openNotes(_ files: [String: String], file: StaticString = #filePath, line: UInt = #line) throws
         -> DocumentBrowser
     {
@@ -313,11 +425,6 @@ final class LinksUITests: XCTestCase {
         XCTAssertFalse(
             safari.wait(for: .runningForeground, timeout: 5), "the browser does not open", file: file, line: line)
         XCTAssertEqual(browser.app.state, .runningForeground, "Margin stays", file: file, line: line)
-    }
-
-    /// What a caption of the share sheet says, for a failure message.
-    private static func text(of caption: XCUIElement) -> String {
-        caption.exists ? "“\(caption.label)”" : "no caption"
     }
 
     private func goBack(in browser: DocumentBrowser) -> XCUIElement {

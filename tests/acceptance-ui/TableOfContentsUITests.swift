@@ -23,7 +23,7 @@ final class TableOfContentsUITests: XCTestCase {
         XCTAssertTrue(browser.readerShows("Lychee orchard."), "the reader shows Levels.md")
         openContents(in: browser)
         let entries = assertEntries(["Lychees", "Limes", "Lemons", "Loquats", "Longans"], in: browser)
-        let starts = try entries.map { try textStart(of: $0) }
+        let starts = try textStarts(of: entries)
         let step = starts[1] - starts[0]
         XCTAssertGreaterThan(step, 8, "Limes is a step in from Lychees: its text starts at \(starts)")
         XCTAssertEqual(starts[2] - starts[0], 2 * step, accuracy: 1.5, "Lemons is two steps in: \(starts)")
@@ -37,11 +37,47 @@ final class TableOfContentsUITests: XCTestCase {
         browser.close()
         XCTAssertTrue(browser.readerShows("Lime grove."), "the reader shows Shallow.md")
         openContents(in: browser)
-        let shallow = try assertEntries(["Limes", "Lemons"], in: browser).map { try textStart(of: $0) }
+        let shallow = try textStarts(of: assertEntries(["Limes", "Lemons"], in: browser))
         XCTAssertEqual(
             shallow[0], starts[0], accuracy: 1.5,
             "Limes, the shallowest level here, is not indented, as Lychees was not: \(shallow), \(starts)")
         XCTAssertEqual(shallow[1] - starts[0], step, accuracy: 1.5, "Lemons is one step in: \(shallow), \(starts)")
+    }
+
+    func test_READING_9_2_listsTheHeadingsReadablyInDarkMode() throws {
+        // On the iPad simulator, XCUIDevice reports dark mode but the app stays light (iOS 26.5).
+        try XCTSkipIf(
+            UIDevice.current.userInterfaceIdiom == .pad, "the iPad simulator doesn't pass XCUIDevice's dark mode on")
+        // The simulator takes a few seconds to change mode, both ways, so the test waits until the
+        // page, which follows the mode (READING-4.1), turns dark, and gives the change back time.
+        XCUIDevice.shared.appearance = .dark
+        addTeardownBlock {
+            XCUIDevice.shared.appearance = .light
+            Thread.sleep(forTimeInterval: 4)
+        }
+        let browser = try DocumentBrowser.files(["Levels.md": "# Lychees\n\nLychee orchard.\n\n## Limes\n"])
+        browser.launchOpening("Levels.md")
+        XCTAssertTrue(browser.readerShows("Lychee orchard."), "the reader shows Levels.md")
+        let page = browser.app.webViews.firstMatch
+        let dark = NSPredicate { _, _ in (try? self.tones(of: page).background).map { $0 < 0.2 } ?? false }
+        XCTAssertEqual(
+            XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: dark, object: nil)], timeout: 30), .completed,
+            "the page turns dark, so the app is in dark mode")
+        openContents(in: browser)
+        let entries = assertEntries(["Lychees", "Limes"], in: browser)
+        for entry in entries {
+            let tones = try tones(of: entry)
+            XCTAssertLessThan(tones.background, 0.2, "\(entry.label)'s row is dark: \(tones)")
+            XCTAssertGreaterThan(tones.text, 0.7, "its text is light: \(tones)")
+        }
+    }
+
+    func test_READING_9_2_growsTheListAtTheLargestTextSize() throws {
+        let regular = try entryHeight()
+        let largest = try entryHeight(
+            arguments: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
+        XCTAssertGreaterThan(
+            largest, 1.5 * regular, "an entry grows from \(regular) to over half as tall again: \(largest)")
     }
 
     func test_READING_9_2_listsEachHeadingByItsText() throws {
@@ -289,6 +325,26 @@ final class TableOfContentsUITests: XCTestCase {
         assertNoContents(in: browser, "for a document shown as its text")
     }
 
+    func test_READING_11_1_offersNoContentsOnAnImageOrACantShowPage() throws {
+        let browser = try DocumentBrowser.files([
+            "Notes.md": Data(
+                "# Lychees\n\nLychee orchard: [the photo](photo.png), [the archive](archive.zip)\n\n## Care\n".utf8),
+            "photo.png": DocumentBrowser.photo(),
+            "archive.zip": Data([0x50, 0x4B, 0x05, 0x06] + [UInt8](repeating: 0, count: 18)),
+        ])
+        browser.launchOpening("Notes.md")
+        XCTAssertTrue(browser.readerShows("Lychee orchard"), "the reader shows Notes.md")
+        XCTAssertTrue(contents(in: browser).waitForExistence(timeout: 10), "Notes.md offers Contents")
+        tapLink("the photo", in: browser)
+        XCTAssertTrue(goBack(in: browser).waitForExistence(timeout: 10), "the reader shows the photo, with Go Back")
+        assertNoContents(in: browser, "for an image")
+        goBack(in: browser).tap()
+        XCTAssertTrue(contents(in: browser).waitForExistence(timeout: 10), "Contents is back on Notes.md")
+        tapLink("the archive", in: browser)
+        XCTAssertTrue(browser.readerShows("Margin can’t show “archive.zip”."), "the reader can't show the archive")
+        assertNoContents(in: browser, "on a page that says so")
+    }
+
     func test_READING_11_1_offersNoContentsForTheSource() throws {
         let browser = try DocumentBrowser.files(["Notes.md": "# Lychees\n\nLychee **orchard**.\n\n## Lychee care\n"])
         browser.launchOpening("Notes.md")
@@ -340,6 +396,53 @@ final class TableOfContentsUITests: XCTestCase {
         browser.app.webViews.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
     }
 
+    private func tapLink(
+        _ text: String, in browser: DocumentBrowser, file: StaticString = #filePath, line: UInt = #line
+    ) {
+        let link = browser.app.webViews.links[text].firstMatch
+        XCTAssertTrue(link.waitForExistence(timeout: 30), "the page has the link \(text)", file: file, line: line)
+        link.tap()
+    }
+
+    /// Opens a document headed `Lychees` in a new launch with `arguments`, and measures how tall its
+    /// entry in the table of contents is.
+    private func entryHeight(arguments: [String] = []) throws -> CGFloat {
+        let browser = try DocumentBrowser.files(
+            ["Notes.md": Data("# Lychees\n\nLychee orchard.\n\n## Limes\n".utf8)], arguments: arguments)
+        defer { browser.app.terminate() }
+        browser.launchOpening("Notes.md")
+        XCTAssertTrue(browser.readerShows("Lychee orchard."), "the reader shows Notes.md")
+        openContents(in: browser)
+        return assertEntries(["Lychees"], in: browser)[0].frame.height
+    }
+
+    /// The luminance, 0 black to 1 white, of `entry`'s background, the color most pixels of its
+    /// picture have, and of its text, the pixel furthest from it.
+    private func tones(of entry: XCUIElement, file: StaticString = #filePath, line: UInt = #line) throws
+        -> (background: Double, text: Double)
+    {
+        let image = try XCTUnwrap(
+            entry.screenshot().image.cgImage, "a picture of \(entry.label)", file: file, line: line)
+        let width = image.width
+        let height = image.height
+        var pixels = [UInt8](repeating: 0, count: width * height * 4)
+        pixels.withUnsafeMutableBytes { buffer in
+            let context = CGContext(
+                data: buffer.baseAddress, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+                space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+            context?.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+        }
+        let luminances = stride(from: 0, to: pixels.count, by: 4).map { index in
+            (0.2126 * Double(pixels[index]) + 0.7152 * Double(pixels[index + 1]) + 0.0722 * Double(pixels[index + 2]))
+                / 255
+        }
+        var counts: [Int: Int] = [:]
+        for luminance in luminances { counts[Int(luminance * 20), default: 0] += 1 }
+        let background = (Double(counts.max { $0.value < $1.value }?.key ?? 0) + 0.5) / 20
+        let text = luminances.max { abs($0 - background) < abs($1 - background) } ?? background
+        return (background, text)
+    }
+
     /// Taps `Contents` in the toolbar.
     private func openContents(in browser: DocumentBrowser, file: StaticString = #filePath, line: UInt = #line) {
         let contents = contents(in: browser)
@@ -366,13 +469,37 @@ final class TableOfContentsUITests: XCTestCase {
         return entries
     }
 
-    /// Where `entry`'s text starts on screen, in points from the window's left edge: the first column,
-    /// in the middle half of the entry's height, where a pixel stands out from the entry's background
-    /// at its left edge. The middle half leaves out the lines between entries. The text, not the
+    /// Where each of `entries`' text starts on screen, in points from the window's left edge: the
+    /// first column, in the middle half of the entry's height, where a pixel stands out from the
+    /// entry's background. The middle half leaves out the lines between entries. The text, not the
     /// entry: a list's entry spans the row however far in its text starts.
-    private func textStart(of entry: XCUIElement, file: StaticString = #filePath, line: UInt = #line) throws
-        -> CGFloat
+    ///
+    /// The background is the color most of those pixels have, wherever it is, so a translucent,
+    /// tinted, or striped row is read as well as an opaque one (#110). Columns that stand out in
+    /// every entry alike, from the same column to the same column, are something drawn at the edge
+    /// of every row, not text, and are passed over; entries at different levels never start alike.
+    private func textStarts(of entries: [XCUIElement], file: StaticString = #filePath, line: UInt = #line) throws
+        -> [CGFloat]
     {
+        let inks = try entries.map { try ink(of: $0, file: file, line: line) }
+        let runs = inks.map { Self.runs(of: $0) }
+        let shared = runs.allSatisfy { run in
+            guard let first = run.first, let other = runs.first?.first else { return false }
+            return abs(first.lowerBound - other.lowerBound) <= 1 && abs(first.upperBound - other.upperBound) <= 1
+        }
+        return zip(entries, zip(inks, runs)).map { entry, ink in
+            let (columns, runs) = ink
+            guard let start = (shared ? runs.dropFirst() : runs[...]).first?.lowerBound else {
+                XCTFail("\(entry.label) shows no text", file: file, line: line)
+                return .nan
+            }
+            return entry.frame.minX + CGFloat(start) * entry.frame.width / CGFloat(columns.count)
+        }
+    }
+
+    /// For each column of `entry`'s picture, whether a pixel in the middle half of its rows stands out
+    /// from the color most of those pixels have.
+    private func ink(of entry: XCUIElement, file: StaticString, line: UInt) throws -> [Bool] {
         let image = try XCTUnwrap(
             entry.screenshot().image.cgImage, "a picture of \(entry.label)", file: file, line: line)
         let width = image.width
@@ -392,14 +519,29 @@ final class TableOfContentsUITests: XCTestCase {
             let index = (y * width + x) * 4
             return (0..<3).map { Int(pixels[index + $0]) }
         }
-        let background = pixel(2, height / 2)
         let rows = height / 4..<height * 3 / 4
-        for x in 0..<width
-        where rows.contains(where: { y in zip(pixel(x, y), background).contains { abs($0 - $1) > 64 } }) {
-            return entry.frame.minX + CGFloat(x) * entry.frame.width / CGFloat(width)
+        var counts: [[Int]: Int] = [:]
+        for y in rows { for x in 0..<width { counts[pixel(x, y).map { $0 / 16 }, default: 0] += 1 } }
+        let common = counts.max { $0.value < $1.value }?.key ?? [0, 0, 0]
+        let background = common.map { $0 * 16 + 8 }
+        return (0..<width).map { x in
+            rows.contains { y in zip(pixel(x, y), background).contains { abs($0 - $1) > 64 } }
         }
-        XCTFail("\(entry.label) shows no text", file: file, line: line)
-        return .nan
+    }
+
+    /// The runs of columns that stand out, left to right.
+    private static func runs(of ink: [Bool]) -> [Range<Int>] {
+        var runs: [Range<Int>] = []
+        var start: Int?
+        for (x, inked) in ink.enumerated() {
+            if inked, start == nil { start = x }
+            if !inked, let first = start {
+                runs.append(first..<x)
+                start = nil
+            }
+        }
+        if let start { runs.append(start..<ink.count) }
+        return runs
     }
 
     /// Checks that the table of contents closed: `entry` is gone within 10 s.

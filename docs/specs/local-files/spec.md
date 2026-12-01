@@ -133,3 +133,12 @@ WHEN the owner grants a folder that is already granted, the app SHALL keep the o
 
 - **WHEN** the owner grants `Notes`, grants `Notes` again, grants it as `Notes/../Notes` and through a symbolic link to it, and grants it once more after Margin opens again
 - **THEN** the app keeps one bookmark, for `Notes`, and the grant still covers `Notes` once Margin opens again
+
+### Requirement: LOCALFILES-9.1 Bookmarks saved twice before
+
+WHEN Margin opens with more than one bookmark saved for a folder, as a version before LOCALFILES-7.1 could save them, the app SHALL keep the first of them, as it was, and drop the others, comparing the folders where they really are, as LOCALFILES-7.1 does, and SHALL keep the bookmarks of other folders.
+
+#### Scenario: Notes three times
+
+- **WHEN** Margin opens with bookmarks saved for `Notes`, `Notes` again, a symbolic link to `Notes`, and `Other`
+- **THEN** the app keeps the first bookmark for `Notes` and the one for `Other`, both folders are still granted, and they stay two once Margin opens again

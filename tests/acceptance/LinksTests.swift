@@ -1,0 +1,226 @@
+import AVFoundation
+import Foundation
+import MarginReader
+import Network
+import Synchronization
+import Testing
+import UIKit
+
+/// docs/specs/links/spec.md, through the reader: frames from the web, and links to files WebKit
+/// shows, checked in the page.
+@MainActor
+@Suite(.serialized)
+struct LinksTests {
+    // MARK: Frames
+
+    @Test("[LINKS-2.1] loads a Markdown document's https: frame in the page, and hands nothing to the browser")
+    func loadsAMarkdownDocumentsWebFrame() async throws {
+        let server = try await LoopbackServer.start()
+        defer { server.stop() }
+        let opened = Opened()
+        let shown = try await Self.show(
+            "# Notes\n\nLychee orchard\n\n<iframe src=\"https://127.0.0.1:\(server.port)/embed\"></iframe>\n",
+            named: "Notes.md", opened: opened)
+        defer { shown.close() }
+        // A frame from 127.0.0.1 can't prove itself with a certificate, but asking for it opens a
+        // connection, which a frame the reader cancels or hands away never does.
+        #expect(await server.connects(within: 10), "the reader asks for the frame: \(server.received)")
+        #expect(opened.addresses.isEmpty, "and hands nothing to the browser: \(opened.addresses)")
+    }
+
+    @Test("[LINKS-2.1] loads an HTML document's http: and https: frames in the page, and hands nothing to the browser")
+    func loadsAnHTMLDocumentsWebFrames() async throws {
+        let server = try await LoopbackServer.start()
+        defer { server.stop() }
+        let opened = Opened()
+        let shown = try await Self.show(
+            "<!doctype html><title>Page</title><p>Kumquat orchard</p>\n"
+                + "<iframe src=\"http://127.0.0.1:\(server.port)/plain\"></iframe>\n"
+                + "<iframe src=\"https://127.0.0.1:\(server.port)/secure\"></iframe>\n",
+            named: "Page.html", opened: opened)
+        defer { shown.close() }
+        #expect(await server.connects(within: 10, count: 2), "the reader asks for both frames: \(server.received)")
+        #expect(server.received.contains { $0.hasPrefix("GET /plain ") }, "the http: frame by its address")
+        #expect(opened.addresses.isEmpty, "and hands nothing to the browser: \(opened.addresses)")
+    }
+
+    @Test("[LINKS-13.1] neither loads a frame a Markdown document can't have nor hands it to the browser")
+    func keepsABlockedFrameOutOfTheBrowser() async throws {
+        let server = try await LoopbackServer.start()
+        defer { server.stop() }
+        let opened = Opened()
+        let shown = try await Self.show(
+            "# Notes\n\nLychee orchard\n\n<iframe src=\"http://127.0.0.1:\(server.port)/blocked\"></iframe>\n",
+            named: "Notes.md", opened: opened)
+        defer { shown.close() }
+        #expect(await !server.connects(within: 5), "an http: frame in Markdown isn't asked for: \(server.received)")
+        #expect(opened.addresses.isEmpty, "nor handed to the browser: \(opened.addresses)")
+    }
+
+    // MARK: Files WebKit shows
+
+    @Test(
+        "[LINKS-5.1] shows a linked PDF, audio, or video file as WebKit shows it, with Go Back",
+        arguments: ["Leaflet.pdf", "Birdsong.wav", "Clip.mp4"])
+    func showsMediaAsWebKitDoes(name: String) async throws {
+        let shown = try await Self.show(
+            "# Notes\n\nLychee orchard: [the file](\(name))\n", named: "Notes.md", opened: Opened())
+        defer { shown.close() }
+        let folder = shown.reader.documentURL.deletingLastPathComponent()
+        try await Self.contents(of: name).write(to: folder.appending(path: name))
+        _ = try await shown.evaluate("document.querySelector('a').click(); return true")
+        var file: String?
+        for _ in 0..<50 where file != name {
+            try await Task.sleep(for: .milliseconds(200))
+            file = shown.reader.shownFile?.lastPathComponent
+        }
+        #expect(file == name, "the reader shows \(name), not a message: \(String(describing: file))")
+        #expect(shown.reader.canGoBack, "with Go Back")
+        if !name.hasSuffix(".pdf") {
+            // WebKit shows a media file in a page of its own, as a player.
+            var players = 0
+            for _ in 0..<25 where players == 0 {
+                try await Task.sleep(for: .milliseconds(200))
+                players =
+                    (try? await shown.evaluate("return document.querySelectorAll('video, audio').length") as? Int)
+                    ?? 0
+            }
+            #expect(players == 1, "WebKit's player shows \(name)")
+        }
+    }
+
+    // MARK: Fixtures
+
+    /// The addresses the reader handed to another app, such as the browser.
+    final class Opened {
+        var addresses: [URL] = []
+    }
+
+    private static func show(_ text: String, named name: String, opened: Opened) async throws -> ShownDocument {
+        let folder = FileManager.default.temporaryDirectory.appending(
+            path: UUID().uuidString, directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let file = folder.appending(path: name)
+        try Data(text.utf8).write(to: file)
+        return try await ShownDocument.show(file, openExternally: { opened.addresses.append($0) })
+    }
+
+    /// A small file of the kind `name`'s extension says: a one-page PDF, a tenth of a second of WAV
+    /// audio, or a second of MP4 video.
+    private static func contents(of name: String) async throws -> Data {
+        switch (name as NSString).pathExtension {
+        case "pdf":
+            return UIGraphicsPDFRenderer(bounds: CGRect(x: 0, y: 0, width: 200, height: 100)).pdfData { context in
+                context.beginPage()
+                ("Pomelo leaflet" as NSString).draw(at: CGPoint(x: 10, y: 10), withAttributes: nil)
+            }
+        case "wav":
+            let samples = 800
+            var data = Data()
+            func append<T: FixedWidthInteger>(_ value: T) {
+                withUnsafeBytes(of: value.littleEndian) { data.append(contentsOf: $0) }
+            }
+            data.append(contentsOf: Array("RIFF".utf8))
+            append(UInt32(36 + samples))
+            data.append(contentsOf: Array("WAVEfmt ".utf8))
+            append(UInt32(16))
+            append(UInt16(1))
+            append(UInt16(1))
+            append(UInt32(8000))
+            append(UInt32(8000))
+            append(UInt16(1))
+            append(UInt16(8))
+            data.append(contentsOf: Array("data".utf8))
+            append(UInt32(samples))
+            data.append(contentsOf: [UInt8](repeating: 128, count: samples))
+            return data
+        default:
+            return try await video()
+        }
+    }
+
+    /// A second of 64 × 64 grey video, H.264 in MP4, written by AVFoundation.
+    nonisolated private static func video() async throws -> Data {
+        let url = FileManager.default.temporaryDirectory.appending(path: "\(UUID().uuidString).mp4")
+        nonisolated(unsafe) let writer = try AVAssetWriter(outputURL: url, fileType: .mp4)
+        let input = AVAssetWriterInput(
+            mediaType: .video,
+            outputSettings: [AVVideoCodecKey: AVVideoCodecType.h264, AVVideoWidthKey: 64, AVVideoHeightKey: 64])
+        let adaptor = AVAssetWriterInputPixelBufferAdaptor(
+            assetWriterInput: input,
+            sourcePixelBufferAttributes: [
+                kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
+                kCVPixelBufferWidthKey as String: 64, kCVPixelBufferHeightKey as String: 64,
+            ])
+        writer.add(input)
+        writer.startWriting()
+        writer.startSession(atSourceTime: .zero)
+        for frame in 0..<10 {
+            while !input.isReadyForMoreMediaData { try await Task.sleep(for: .milliseconds(10)) }
+            var buffer: CVPixelBuffer?
+            if let pool = adaptor.pixelBufferPool { CVPixelBufferPoolCreatePixelBuffer(nil, pool, &buffer) }
+            guard let buffer else { throw CocoaError(.fileWriteUnknown) }
+            CVPixelBufferLockBaseAddress(buffer, [])
+            memset(CVPixelBufferGetBaseAddress(buffer), 128, CVPixelBufferGetDataSize(buffer))
+            CVPixelBufferUnlockBaseAddress(buffer, [])
+            adaptor.append(buffer, withPresentationTime: CMTime(value: CMTimeValue(frame), timescale: 10))
+        }
+        input.markAsFinished()
+        await withCheckedContinuation { continuation in writer.finishWriting { continuation.resume() } }
+        defer { try? FileManager.default.removeItem(at: url) }
+        return try Data(contentsOf: url)
+    }
+}
+
+/// A server on 127.0.0.1 that answers any connection with a small HTML page, and keeps what each
+/// connection sent first: an HTTP request, or, for https:, the start of a TLS handshake, which
+/// fails, as 127.0.0.1 has no certificate.
+nonisolated final class LoopbackServer: @unchecked Sendable {
+    private let listener: NWListener
+    private let queue = DispatchQueue(label: "LoopbackServer")
+    private let requests = Mutex<[String]>([])
+
+    private init(listener: NWListener) {
+        self.listener = listener
+    }
+
+    /// A server listening on a port of its own.
+    static func start() async throws -> LoopbackServer {
+        let parameters = NWParameters.tcp
+        parameters.requiredLocalEndpoint = .hostPort(host: "127.0.0.1", port: .any)
+        let server = LoopbackServer(listener: try NWListener(using: parameters))
+        server.listener.newConnectionHandler = { [weak server] connection in server?.answer(connection) }
+        server.listener.start(queue: server.queue)
+        for _ in 0..<50 where server.port == 0 { try await Task.sleep(for: .milliseconds(100)) }
+        try #require(server.port != 0, "the server listens")
+        return server
+    }
+
+    var port: UInt16 { listener.port?.rawValue ?? 0 }
+
+    /// What each connection sent first, in order.
+    var received: [String] { requests.withLock { $0 } }
+
+    /// Whether at least `count` connections come within `seconds`.
+    func connects(within seconds: Double, count: Int = 1) async -> Bool {
+        let deadline = Date.now.addingTimeInterval(seconds)
+        while received.count < count, Date.now < deadline { try? await Task.sleep(for: .milliseconds(100)) }
+        return received.count >= count
+    }
+
+    func stop() {
+        listener.cancel()
+    }
+
+    private func answer(_ connection: NWConnection) {
+        connection.start(queue: queue)
+        connection.receive(minimumIncompleteLength: 1, maximumLength: 8192) { [weak self] data, _, _, _ in
+            self?.requests.withLock { $0.append(data.map { String(decoding: $0, as: UTF8.self) } ?? "") }
+            let body = "<!doctype html><p>Embedded</p>"
+            let response =
+                "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: \(body.utf8.count)\r\n"
+                + "Connection: close\r\n\r\n\(body)"
+            connection.send(content: Data(response.utf8), completion: .contentProcessed { _ in connection.cancel() })
+        }
+    }
+}
