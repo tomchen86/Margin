@@ -7,7 +7,8 @@ import UIKit
 final class ActionViewController: UIViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
-        // Copies an earlier run left more than a day ago, as when its sheet never closed (VIEW-16.1).
+        // Copies an earlier run left more than a day ago, as after a crash or after its sheet closed
+        // without Done, such as by a tap beside it on iPad (VIEW-16.2).
         KeptCopies.removeOld()
         let copies = KeptCopies()
         let items = extensionContext?.inputItems as? [NSExtensionItem] ?? []

@@ -33,7 +33,7 @@
         }
 
         /// The UI tests' way to share a file as a copy, as Mail and Messages share an attachment
-        /// (VIEW-16.1): with `-ShareCopy <path>`, the app opens the system share sheet for the file at
+        /// (VIEW-16.2): with `-ShareCopy <path>`, the app opens the system share sheet for the file at
         /// `path` once the document browser shows. The file is offered as data, so a receiver gets a
         /// file the system writes for it rather than the file in place, and as its URL too, which
         /// `View in Margin`'s activation rule asks for.

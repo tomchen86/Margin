@@ -148,6 +148,11 @@ IF a page tries to load something that is not a regular file, such as `/dev/null
 - **WHEN** `Notes/Page.html`'s script fetches `/dev/null` and a pipe beside it, or follows a link to `/dev/null`
 - **THEN** none of them loads, the link leads to a page reading `Margin can’t find “null”.` (LINKS-6.1), and the app offers no folder access
 
+#### Scenario: a symbolic link that loops
+
+- **WHEN** `Notes/Page.md` shows `loop.png`, a symbolic link to itself, and links to `loop.md`, a symbolic link to `there.md`, which links back to `loop.md`
+- **THEN** the image shows nothing, the link leads to a page reading `Margin can’t find “loop.md”.` (LINKS-6.1), as a link that leads nowhere does, and the app offers no folder access
+
 #### Scenario: beside a file it can offer
 
 - **WHEN** `Notes/Trip.md` shows `images/photo.png`, which iOS keeps out of reach, and also `/dev/null` and `/System/Library/CoreServices/SystemVersion.plist`

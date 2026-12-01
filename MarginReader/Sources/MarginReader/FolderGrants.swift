@@ -19,8 +19,9 @@ public final class FolderGrants: Sendable {
     ///
     /// A bookmark that resolves as stale, as after its folder was moved or renamed, is saved again
     /// fresh in its place, so it still finds the folder once a sync service replaces it by a copy of
-    /// itself (LOCALFILES-6.1). A second bookmark for a folder already read back is dropped
-    /// (LOCALFILES-7.1). One that doesn't resolve is kept as it is, as its folder may come back.
+    /// itself (LOCALFILES-6.1). A second bookmark for a folder already read back, as a version before
+    /// LOCALFILES-7.1 could save, is dropped (LOCALFILES-9.1). One that doesn't resolve is kept as it
+    /// is, as its folder may come back.
     public init(defaultsKey: String?) {
         self.defaultsKey = defaultsKey
         var resolved: [URL] = []

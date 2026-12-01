@@ -10,9 +10,9 @@
 // Text that is not valid YAML, such as a plain value holding a second ": ", an unclosed quote, a
 // tab in an indentation, a line indented where nothing can continue, or a key twice in one mapping,
 // is not a mapping. Two keys are the same key when they resolve to the same value in YAML 1.2's
-// core schema, so `1` and `0x1`, or `~` and `null`, are one key; `"1"` and `1` are not. Nor is YAML this reader leaves out: anchors, aliases, tags, explicit `?` keys,
-// and keys that are collections. A document with those shows as Markdown, as one whose first
-// lines are not YAML does.
+// core schema, so `1` and `0x1`, or `~` and `null`, are one key; `"1"` and `1` are not. Nor is YAML
+// this reader leaves out: anchors, aliases, tags, explicit `?` keys, and keys that are collections.
+// A document with those shows as Markdown, as one whose first lines are not YAML does.
 "use strict";
 globalThis.MarginYAML = (() => {
   class NotAMapping extends Error {}
