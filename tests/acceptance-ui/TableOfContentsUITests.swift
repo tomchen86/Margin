@@ -45,26 +45,16 @@ final class TableOfContentsUITests: XCTestCase {
     }
 
     func test_READING_9_2_listsTheHeadingsReadablyInDarkMode() throws {
-        // The simulator takes a few seconds to change mode, both ways, so the test waits until the
-        // page, which follows the mode (READING-4.1), turns dark, and gives the change back time.
-        // A running iOS 26.5 simulator can also ignore the change altogether, its own document
-        // browser included, until it reboots; then nothing here can be checked, and the test skips.
-        XCUIDevice.shared.appearance = .dark
-        addTeardownBlock {
-            XCUIDevice.shared.appearance = .light
-            Thread.sleep(forTimeInterval: 4)
-        }
-        let browser = try DocumentBrowser.files(["Levels.md": "# Lychees\n\nLychee orchard.\n\n## Limes\n"])
+        // Margin runs in dark mode by its Debug launch argument, not by the simulator's setting: a
+        // running iOS 26.5 simulator can ignore a switch of its mode until it reboots (#155).
+        let browser = try DocumentBrowser.files(
+            ["Levels.md": "# Lychees\n\nLychee orchard.\n\n## Limes\n"], arguments: DocumentBrowser.darkMode)
         browser.launchOpening("Levels.md")
         XCTAssertTrue(browser.readerShows("Lychee orchard."), "the reader shows Levels.md")
         let page = browser.app.webViews.firstMatch
-        let dark = NSPredicate { _, _ in (try? self.tones(of: page).background).map { $0 < 0.2 } ?? false }
-        guard XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: dark, object: nil)], timeout: 30) == .completed
-        else {
-            throw XCTSkip(
-                "The simulator ignored the switch to dark mode: Margin's page stayed light for 30 s. A running "
-                    + "simulator can do so until it reboots; READING-4.1's hosted tests cover the page's own dark mode."
-            )
+        let flag = DocumentBrowser.darkMode.joined(separator: " ")
+        assertWithin10Seconds("the page is dark, as in dark mode (READING-4.1), when Margin launches with \(flag)") {
+            (try? self.tones(of: page).background).map { $0 < 0.2 } ?? false
         }
         openContents(in: browser)
         let entries = assertEntries(["Lychees", "Limes"], in: browser)
@@ -348,6 +338,35 @@ final class TableOfContentsUITests: XCTestCase {
         assertNoContents(in: browser, "on a page that says so")
     }
 
+    func test_READING_11_1_offersNoContentsOnAnAudioOrVideoPage() throws {
+        let browser = try DocumentBrowser.files([
+            "Notes.md": Data(
+                "# Lychees\n\nLychee orchard: [the birdsong](Birdsong.wav), [the clip](Clip.mp4)\n\n## Care\n".utf8),
+            "Birdsong.wav": DocumentBrowser.audio(),
+            "Clip.mp4": try DocumentBrowser.video(),
+        ])
+        browser.launchOpening("Notes.md")
+        XCTAssertTrue(browser.readerShows("Lychee orchard"), "the reader shows Notes.md")
+        XCTAssertTrue(contents(in: browser).waitForExistence(timeout: 10), "Notes.md offers Contents")
+        // WebKit's player names its parts in the device's language, so it is found by its shape:
+        // for audio, controls with a timeline; for video, the picture, square like the clip. An
+        // iPhone shows the picture at the clip's 64 points, without controls until it is tapped;
+        // an iPad scales it up to the page's width.
+        tapLink("the birdsong", in: browser)
+        XCTAssertTrue(
+            browser.app.webViews.sliders.firstMatch.waitForExistence(timeout: 30),
+            "the reader shows Birdsong.wav in WebKit's player, with a timeline")
+        assertNoContents(in: browser, "for an audio file")
+        goBack(in: browser).tap()
+        XCTAssertTrue(contents(in: browser).waitForExistence(timeout: 10), "Contents is back on Notes.md")
+        tapLink("the clip", in: browser)
+        let picture = NSPredicate { _, _ in self.pageShowsASquare(atLeast: 64, in: browser) }
+        XCTAssertEqual(
+            XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: picture, object: nil)], timeout: 30), .completed,
+            "the reader shows Clip.mp4 in WebKit's player, square like the clip and at least its 64 points")
+        assertNoContents(in: browser, "for a video file")
+    }
+
     func test_READING_11_1_offersNoContentsForTheSource() throws {
         let browser = try DocumentBrowser.files(["Notes.md": "# Lychees\n\nLychee **orchard**.\n\n## Lychee care\n"])
         browser.launchOpening("Notes.md")
@@ -397,6 +416,20 @@ final class TableOfContentsUITests: XCTestCase {
 
     private func paragraph(_ text: String, in browser: DocumentBrowser) -> XCUIElement {
         browser.app.webViews.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
+    }
+
+    /// Whether an element of the page is as tall as it is wide, to half a point, and at least `side`
+    /// points across, read from one snapshot of the page.
+    private func pageShowsASquare(atLeast side: CGFloat, in browser: DocumentBrowser) -> Bool {
+        guard let page = try? browser.app.webViews.firstMatch.snapshot() else { return false }
+        var pending = [page]
+        while let element = pending.popLast() {
+            if abs(element.frame.width - element.frame.height) <= 0.5, element.frame.width >= side - 0.5 {
+                return true
+            }
+            pending += element.children
+        }
+        return false
     }
 
     private func tapLink(

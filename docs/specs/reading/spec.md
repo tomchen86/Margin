@@ -220,6 +220,11 @@ WHILE the reader shows anything other than a Markdown document with headings, th
 - **WHEN** the owner opens a Markdown document with headings, follows its link to `photo.png`, goes back, then follows its link to `archive.zip`
 - **THEN** the photo's page and the page reading `Margin can’t show “archive.zip”.` (LINKS-5.1) offer no `Contents`, while the document does
 
+#### Scenario: an audio and a video file
+
+- **WHEN** the owner opens a Markdown document with headings, follows its link to `Birdsong.wav`, goes back, then follows its link to `Clip.mp4`
+- **THEN** neither file's page, which WebKit shows as a player (LINKS-5.1), offers `Contents`, while the document does
+
 #### Scenario: HTML and plain text
 
 - **WHEN** the owner opens an HTML document holding `<h1>` and `<h2>` headings, then a plain-text file whose lines include `# Heading`
