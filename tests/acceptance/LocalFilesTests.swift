@@ -142,6 +142,38 @@ struct LocalFilesTests {
         #expect(shown.reader.folderToOffer == nil, "and no folder is offered")
     }
 
+    @Test("[LOCALFILES-8.1] answers a symbolic link that loops as missing, and offers no folder")
+    func answersALoopAsMissing() async throws {
+        let folder = FileManager.default.temporaryDirectory.appending(
+            path: UUID().uuidString, directoryHint: .isDirectory)
+        let notes = folder.appending(path: "Notes", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: notes, withIntermediateDirectories: true)
+        // loop.png leads to itself; loop.md leads to there.md, which leads back.
+        for (link, target) in [("loop.png", "loop.png"), ("loop.md", "there.md"), ("there.md", "loop.md")] {
+            try FileManager.default.createSymbolicLink(
+                atPath: notes.appending(path: link).path, withDestinationPath: target)
+        }
+        let shown = try await ShownDocument.showing(
+            files: ["Notes/Page.md": Data("# Page\n\nKiwi grove\n\n![loop](loop.png)\n\n[the loop](loop.md)\n".utf8)],
+            opening: "Notes/Page.md", in: folder)
+        defer { shown.close() }
+        try await shown.settle()
+        #expect(try await shown.imageWidths()["loop"] == 0, "the image that loops shows nothing")
+        #expect(shown.reader.filesOutOfReach.isEmpty, "nothing counts as out of reach: \(shown.reader.filesOutOfReach)")
+        #expect(shown.reader.folderToOffer == nil, "no folder is offered")
+
+        _ = try await shown.evaluate(#"document.querySelector('a[href="loop.md"]').click(); return true"#)
+        let message = "Margin can’t find “loop.md”."
+        var text = ""
+        for _ in 0..<50 where !text.contains(message) {
+            try await Task.sleep(for: .milliseconds(200))
+            // The page is replaced while the link loads, and asking it then can fail.
+            text = (try? await shown.visibleText()) ?? ""
+        }
+        #expect(text.contains(message), "the link leads nowhere, as to a missing file: \(text)")
+        #expect(shown.reader.folderToOffer == nil, "and no folder is offered")
+    }
+
     @Test("[LOCALFILES-5.1] shows no image above the document's folder, and a link there finds nothing")
     func showsNothingAboveTheDocumentsFolder() async throws {
         let shown = try await ShownDocument.showing(
