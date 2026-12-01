@@ -11,7 +11,7 @@ nonisolated enum SharedFile {
     ]
 
     /// The first shared file of a kind the app opens (VIEW-15.1): the original, read in place where
-    /// the sharing app allows it, as Files does, or else a copy kept in `copies` (VIEW-16.1). Nil if
+    /// the sharing app allows it, as Files does, or else a copy kept in `copies` (VIEW-16.2). Nil if
     /// none loads.
     static func url(in items: [NSExtensionItem], keepingCopiesIn copies: KeptCopies) async -> URL? {
         for attachment in items.flatMap({ $0.attachments ?? [] }) {

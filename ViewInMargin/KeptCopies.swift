@@ -1,16 +1,17 @@
 import Foundation
 
 /// The copies the extension keeps of files the share sheet hands it as copies rather than in place,
-/// as Mail and Messages do (VIEW-16.1). They are all in one folder of the extension's temporary
+/// as Mail and Messages do (VIEW-16.2). They are all in one folder of the extension's temporary
 /// directory that holds nothing else, each run's in a folder of its own. A run removes its own once
-/// its sheet closes, and at its start removes those earlier runs made more than 24 hours before,
-/// as after a crash. Nothing else in the extension's storage is touched, nor a newer run's copy,
-/// which another sheet may still show.
+/// the owner taps Done, and at its start removes those earlier runs made more than 24 hours before,
+/// as after a crash or after a sheet closed another way, such as by a tap beside it on iPad. Nothing
+/// else in the extension's storage is touched, nor a newer run's copy, which another sheet may still
+/// show.
 nonisolated struct KeptCopies: Sendable {
     /// The folder every run keeps its copies in.
     static let folder = FileManager.default.temporaryDirectory.appending(
         path: "Shared copies", directoryHint: .isDirectory)
-    /// How long a run's copies stay after the run ends without closing its sheet.
+    /// How long a run's copies stay after the run ends without the owner tapping Done.
     static let longest: TimeInterval = 24 * 60 * 60
 
     /// This run's own folder, made when it keeps its first copy.
