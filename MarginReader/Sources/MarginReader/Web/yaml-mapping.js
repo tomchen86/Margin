@@ -9,7 +9,8 @@
 //
 // Text that is not valid YAML, such as a plain value holding a second ": ", an unclosed quote, a
 // tab in an indentation, a line indented where nothing can continue, or a key twice in one mapping,
-// is not a mapping. Nor is YAML this reader leaves out: anchors, aliases, tags, explicit `?` keys,
+// is not a mapping. Two keys are the same key when they resolve to the same value in YAML 1.2's
+// core schema, so `1` and `0x1`, or `~` and `null`, are one key; `"1"` and `1` are not. Nor is YAML this reader leaves out: anchors, aliases, tags, explicit `?` keys,
 // and keys that are collections. A document with those shows as Markdown, as one whose first
 // lines are not YAML does.
 "use strict";
@@ -80,7 +81,7 @@ globalThis.MarginYAML = (() => {
       let index = close + 1;
       while (isSpace(text[index])) index++;
       if (!separatesAt(text, index, false)) return null;
-      return { name: unquoted(text.slice(0, close + 1)), end: index + 1 };
+      return { name: unquoted(text.slice(0, close + 1)), quoted: true, end: index + 1 };
     }
     if (separatesAt(text, 0, false)) return { name: "", end: 1 };
     if (!startsPlain(text, false)) return null;
@@ -89,6 +90,23 @@ globalThis.MarginYAML = (() => {
       if (separatesAt(text, index, false)) return { name: text.slice(0, index).trimEnd(), end: index + 1 };
     }
     return null;
+  }
+
+  // A key as YAML 1.2's core schema resolves it, a tag and a value, so that two keys YAML reads as
+  // equal compare equal: null, a bool, an int (decimal, 0o octal, or 0x hex), or a float, which
+  // stays apart from an int of the same number. A quoted key is a string.
+  function resolvedKey(name, quoted) {
+    if (quoted) return "str:" + name;
+    if (/^(?:~|null|Null|NULL|)$/.test(name)) return "null";
+    if (/^(?:true|True|TRUE)$/.test(name)) return "bool:true";
+    if (/^(?:false|False|FALSE)$/.test(name)) return "bool:false";
+    if (/^[-+]?[0-9]+$/.test(name) || /^0o[0-7]+$/.test(name) || /^0x[0-9a-fA-F]+$/.test(name)) {
+      return "int:" + BigInt(name).toString();
+    }
+    if (/^[-+]?(?:\.[0-9]+|[0-9]+(?:\.[0-9]*)?)(?:[eE][-+]?[0-9]+)?$/.test(name)) return "float:" + Number(name);
+    if (/^[-+]?\.(?:inf|Inf|INF)$/.test(name)) return name[0] === "-" ? "float:-inf" : "float:inf";
+    if (/^\.(?:nan|NaN|NAN)$/.test(name)) return "float:nan";
+    return "str:" + name;
   }
 
   // A quoted key's text, enough to tell two keys apart.
@@ -165,8 +183,9 @@ globalThis.MarginYAML = (() => {
         this.checkIndentation(line);
         const key = implicitKey(line.slice(indent));
         if (!key) fail("a line that is not a key and a value");
-        if (keys.has(key.name)) fail("a key twice");
-        keys.add(key.name);
+        const resolved = resolvedKey(key.name, key.quoted);
+        if (keys.has(resolved)) fail("a key twice");
+        keys.add(resolved);
         this.value(indent + key.end, indent);
       }
       return "mapping";
@@ -387,7 +406,8 @@ globalThis.MarginYAML = (() => {
       this.skip();
       const keys = new Set();
       while (this.peek() !== "}") {
-        const key = this.isSeparator() ? "" : this.entryKey();
+        const quoted = this.peek() === '"' || this.peek() === "'";
+        const key = resolvedKey(this.isSeparator() ? "" : this.entryKey(), quoted);
         if (keys.has(key)) fail("a key twice");
         keys.add(key);
         this.skip();

@@ -40,9 +40,9 @@ WHEN a page shows an image that the app can read and that, where it really is, i
 - **WHEN** a Markdown document shows `images/photo.png?raw=true`
 - **THEN** the reader shows `images/photo.png`
 
-### Requirement: LOCALFILES-2.1 Offer access to the folder
+### Requirement: LOCALFILES-2.2 Offer access to the folder
 
-WHEN a page tries to load a file that iOS keeps out of the app's reach, the app SHALL show a button at the bottom of the page, not an alert, `Allow Access to “<folder>”`, naming the folder that holds the document and every such file, and tapping it SHALL open the system folder picker in that folder.
+WHEN a page tries to load a regular file that iOS keeps out of the app's reach and that lies in the document's location, the top folder the system folder picker shows for the place the document is in, such as On My iPhone, iCloud Drive, or a provider's folder, the app SHALL show a button at the bottom of the page, not an alert, `Allow Access to “<folder>”`, naming the folder that holds the document and every such file, and tapping it SHALL open the system folder picker in that folder.
 
 #### Scenario: an image beside the document
 
@@ -91,6 +91,11 @@ WHILE nothing a page tries to load is out of the app's reach, the app SHALL not 
 
 IF a page asks for a file that the app can read but that, where it really is, with its path decoded and standardized and its symbolic links followed, is in none of its document's folder, a granted folder, and Margin's own folder, each compared the same way, THEN the reader SHALL answer as if the file did not exist, so that no page reads Margin's private files, such as its bundle, other than the reader's own files, and the rest of its container, or the system's.
 
+#### Scenario: a folder swapped for a link while the reader reads
+
+- **WHEN** a folder on the way to `images/photo.png`, beside the document, is swapped for a symbolic link to a folder outside the document's folder after the reader has checked where `photo.png` really is and before it reads it
+- **THEN** the reader reads the file it checked, or none: never a file outside the folders it serves
+
 #### Scenario: an HTML document's script
 
 - **WHEN** `Notes/Page.html`'s script fetches `data.json` beside it, a file in Margin's own folder, `../secret.txt` above its folder, also spelled `..%2Fsecret.txt`, `..%2fsecret.txt`, and `%2E%2E%2Fsecret.txt`, Margin's `Info.plist`, a file in Margin's caches, and a file of the system's, all of which the app can read
@@ -133,6 +138,20 @@ WHEN the owner grants a folder that is already granted, the app SHALL keep the o
 
 - **WHEN** the owner grants `Notes`, grants `Notes` again, grants it as `Notes/../Notes` and through a symbolic link to it, and grants it once more after Margin opens again
 - **THEN** the app keeps one bookmark, for `Notes`, and the grant still covers `Notes` once Margin opens again
+
+### Requirement: LOCALFILES-8.1 No offer the owner couldn't take
+
+IF a page tries to load something that is not a regular file, such as `/dev/null` or a pipe, whether or not the app can open it, or a regular file that iOS keeps out of the app's reach and that lies outside the document's location (LOCALFILES-2.2), such as a system file, THEN the app SHALL offer no folder access for it, and the reader SHALL answer as if it did not exist.
+
+#### Scenario: a device and a pipe
+
+- **WHEN** `Notes/Page.html`'s script fetches `/dev/null` and a pipe beside it, or follows a link to `/dev/null`
+- **THEN** none of them loads, the link leads to a page reading `Margin can’t find “null”.` (LINKS-6.1), and the app offers no folder access
+
+#### Scenario: beside a file it can offer
+
+- **WHEN** `Notes/Trip.md` shows `images/photo.png`, which iOS keeps out of reach, and also `/dev/null` and `/System/Library/CoreServices/SystemVersion.plist`
+- **THEN** the button reads `Allow Access to “Notes”`, the folder that holds the document and the photo, not a folder that also holds `/dev` or `/System`, and still does once the page has settled
 
 ### Requirement: LOCALFILES-9.1 Bookmarks saved twice before
 

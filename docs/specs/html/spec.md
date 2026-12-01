@@ -88,7 +88,17 @@ WHEN an HTML document's script calls `alert`, `confirm`, or `prompt`, the reader
 
 ### Requirement: HTML-6.2 Its own charset
 
-WHEN an HTML document without a byte-order mark declares a charset the Encoding Standard knows, with `<meta charset>` or a `<meta http-equiv="Content-Type">` outside comments, where WebKit's prescan finds it in the file as written (in the first 1024 bytes, or further on while only the head's elements, `html`, `head`, `title`, `base`, `link`, `meta`, `style`, `script`, `noscript`, and `object`, come before it), the reader SHALL decode the document, and its source (READING-6.1), in the charset of the first such declaration rather than detect one, as WebKit does: a UTF-16 label as UTF-8, `x-user-defined` as windows-1252, and a label of the `replacement` encoding, such as `iso-2022-kr`, as a single replacement mark (`�`); a declaration whose label the Encoding Standard does not know counts as none.
+WHEN an HTML document without a byte-order mark declares a charset the Encoding Standard knows, with `<meta charset>` or a `<meta http-equiv="Content-Type">` outside comments and outside a script's text, which runs to the `</script>` that ends it, past any `<!-- <script></script>` inside it, where WebKit's prescan finds it in the file as written (in the first 1024 bytes, or further on while only the head's elements, `html`, `head`, `title`, `base`, `link`, `meta`, `style`, `script`, `noscript`, and `object`, come before it), the reader SHALL decode the document, and its source (READING-6.1), in the charset of the first such declaration rather than detect one, as WebKit does: a UTF-16 label as UTF-8, `x-user-defined` as windows-1252, and a label of the `replacement` encoding, such as `iso-2022-kr`, as a single replacement mark (`�`); a declaration whose label the Encoding Standard does not know counts as none; and a `<meta>` with more than one `content` attribute declares by its last one, and declares nothing when that one names no charset.
+
+#### Scenario: two content attributes
+
+- **WHEN** a `<meta http-equiv="Content-Type">` has `content="text/html; charset=koi8-r"`, then `content="text/html; charset=windows-1252"`, and the text `Café` is in windows-1252; or its second `content` is `text/html`, naming no charset, and `中文 café` is in UTF-8
+- **THEN** the last `content` decides: the reader shows `Café`, decoded as windows-1252, and `中文 café`, decoded as UTF-8 (DOCUMENTS-8.1), and so does each source
+
+#### Scenario: a script that hides a declaration
+
+- **WHEN** a document's head holds `<script><!-- <script></script> <meta charset="koi8-r"> --></script>`, and its text `中文 café` is in UTF-8
+- **THEN** the `<meta>` is the script's text, not a declaration: the reader shows `中文 café`, decoded as UTF-8, and so does the source
 
 #### Scenario: declared charsets
 
@@ -144,3 +154,37 @@ WHEN an HTML document without a byte-order mark declares a charset the Encoding 
 
 - **WHEN** a document starts with a UTF-8 byte-order mark, declares `windows-1252`, and holds `Café` in UTF-8
 - **THEN** the mark wins: the reader shows `Café`, decoded as UTF-8 (DOCUMENTS-10.1), and so does the source
+
+### Requirement: HTML-7.1 An XML declaration's charset
+
+WHEN an HTML document without a byte-order mark starts, at its first byte, with an XML declaration, `<?xml` in lowercase, whose `encoding` names in double or single quotes an encoding the Encoding Standard knows, as in `<?xml version="1.0" encoding="…"?>`, the reader SHALL decode the document, and its source (READING-6.1), in that encoding rather than detect one, as WebKit does even for HTML: a UTF-16 label as UTF-8, `x-user-defined` as itself, not as windows-1252 as for HTML-6.2, and a label of the `replacement` encoding as a single replacement mark (`�`); unless the document also declares a charset by HTML-6.2, which then wins.
+
+#### Scenario: an XHTML file
+
+- **WHEN** `Page.xhtml` or `Page.html` starts with `<?xml version="1.0" encoding="koi8-r"?>`, declares nothing with a `<meta>`, and holds Russian text in KOI8-R
+- **THEN** the reader shows the Russian text as written, and so does each source
+
+#### Scenario: single quotes, spaces, and any order
+
+- **WHEN** a document starts with `<?xml version='1.0' encoding='koi8-r'?>`, or with `<?xml encoding = "koi8-r" version="1.0"?>`, and holds Russian text in KOI8-R
+- **THEN** the reader shows the Russian text as written, and so does the source
+
+#### Scenario: a `<meta>` as well
+
+- **WHEN** a document starts with `<?xml version="1.0" encoding="koi8-r"?>`, then declares `windows-1252` with `<meta charset>`, and holds `Café` in windows-1252
+- **THEN** the `<meta>` wins: the reader shows `Café`, and so does the source
+
+#### Scenario: a UTF-16 label
+
+- **WHEN** a document starts with `<?xml version="1.0" encoding="utf-16"?>` and holds `中文 café` in UTF-8
+- **THEN** the reader shows `中文 café`, decoded as UTF-8, and so does the source
+
+#### Scenario: x-user-defined and a replacement label
+
+- **WHEN** a document starts with `<?xml version="1.0" encoding="x-user-defined"?>` and holds `Café au lait` in windows-1252; or starts with `<?xml version="1.0" encoding="iso-2022-kr"?>` and holds `<p>Kumquat</p>`
+- **THEN** the first shows `Caf` and U+F7E9, x-user-defined's character for the byte `E9`, then ` au lait`, and so does its source; the second shows a single replacement mark (`�`) and not `Kumquat`, and so does its source
+
+#### Scenario: not at the start, or an unknown label
+
+- **WHEN** a document starts with a blank line, then `<?xml version="1.0" encoding="koi8-r"?>`; or starts with `<?XML version="1.0" encoding="koi8-r"?>`, `<?xml version="1.0" encoding=koi8-r?>`, or `<?xml version="1.0" encoding="bogus"?>`; and holds `中文 café` in UTF-8
+- **THEN** the declaration counts as none: the reader shows `中文 café`, decoded as UTF-8 (DOCUMENTS-8.1), and so does each source

@@ -107,6 +107,41 @@ struct LocalFilesTests {
         #expect(shown.reader.folderToOffer == nil, "no folder is offered")
     }
 
+    @Test("[LOCALFILES-8.1] offers no folder for a device or a pipe a script fetches, or a link to /dev/null")
+    func offersNoFolderForWhatIsNotARegularFile() async throws {
+        let shown = try await ShownDocument.showing(
+            files: [
+                "Notes/Page.html": Data(
+                    #"<!doctype html><title>Page</title><p>Kiwi grove</p><a href="/dev/null">nothing</a>"#.utf8)
+            ],
+            opening: "Notes/Page.html")
+        defer { shown.close() }
+        let notes = shown.reader.documentURL.deletingLastPathComponent()
+        let pipe = notes.appending(path: "pipe")
+        try #require(mkfifo(pipe.path, 0o644) == 0, "a pipe beside the document")
+        let loaded = try await shown.json(
+            [Bool].self,
+            """
+            return await Promise.all(["/dev/null", "pipe"].map(address =>
+              fetch(address).then(() => true, () => false)));
+            """)
+        #expect(loaded == [false, false], "neither /dev/null nor the pipe loads: \(loaded)")
+        try await shown.settle()
+        #expect(shown.reader.filesOutOfReach.isEmpty, "nothing counts as out of reach: \(shown.reader.filesOutOfReach)")
+        #expect(shown.reader.folderToOffer == nil, "no folder is offered")
+
+        _ = try await shown.evaluate(#"document.querySelector('a').click(); return true"#)
+        let message = "Margin can’t find “null”."
+        var text = ""
+        for _ in 0..<50 where !text.contains(message) {
+            try await Task.sleep(for: .milliseconds(200))
+            // The page is replaced while the link loads, and asking it then can fail.
+            text = (try? await shown.visibleText()) ?? ""
+        }
+        #expect(text.contains(message), "the link to /dev/null finds nothing: \(text)")
+        #expect(shown.reader.folderToOffer == nil, "and no folder is offered")
+    }
+
     @Test("[LOCALFILES-5.1] shows no image above the document's folder, and a link there finds nothing")
     func showsNothingAboveTheDocumentsFolder() async throws {
         let shown = try await ShownDocument.showing(

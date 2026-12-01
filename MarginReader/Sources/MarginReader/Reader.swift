@@ -124,7 +124,7 @@ public final class Reader {
     }
 
     /// Loads the page shown again, or the page a link led to that failed because its file was out
-    /// of reach, as after the owner grants a folder (LINKS-7.1).
+    /// of reach, as after the owner grants a folder (LINKS-7.2).
     public func reload() async throws {
         if let pending = navigation.pending, !ReaderScheme.sameResource(pending, shown.page),
             outOfReach.files[ReaderScheme.resourceKey(pending)] != nil

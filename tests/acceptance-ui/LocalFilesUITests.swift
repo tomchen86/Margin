@@ -7,7 +7,7 @@ final class LocalFilesUITests: XCTestCase {
         continueAfterFailure = false
     }
 
-    func test_LOCALFILES_2_1_offersTheDocumentsFolderAndOpensThePickerThere() throws {
+    func test_LOCALFILES_2_2_offersTheDocumentsFolderAndOpensThePickerThere() throws {
         let browser = try DocumentBrowser.files(
             [
                 "Notes/Trip.md": Data("# Trip\n\nLychee orchard\n\n![photo](images/photo.png)\n".utf8),
@@ -24,7 +24,7 @@ final class LocalFilesUITests: XCTestCase {
         try assertPickerShows("Notes", listing: "images", in: browser)
     }
 
-    func test_LOCALFILES_2_1_offersTheFolderHoldingTheDocumentAndTheBlockedFile() throws {
+    func test_LOCALFILES_2_2_offersTheFolderHoldingTheDocumentAndTheBlockedFile() throws {
         let browser = try DocumentBrowser.files(
             [
                 "Trips/Notes/Trip.md": Data("# Trip\n\nMango orchard\n\n![photo](../Shared/photo.png)\n".utf8),
@@ -87,6 +87,39 @@ final class LocalFilesUITests: XCTestCase {
         plain.launchOpening("Plain.md")
         XCTAssertTrue(plain.readerShows("Quince orchard"))
         XCTAssertFalse(plain.anyAccessOffer.waitForExistence(timeout: 10), "no offer when nothing is referenced")
+    }
+
+    func test_LOCALFILES_8_1_offersOnlyTheFolderTheOwnerCouldGrant() throws {
+        let browser = try DocumentBrowser.files(
+            [
+                "Notes/Trip.md": Data(
+                    """
+                    # Trip
+
+                    Fig orchard
+
+                    ![photo](images/photo.png)
+
+                    ![device](/dev/null)
+
+                    ![system](/System/Library/CoreServices/SystemVersion.plist)
+
+                    """.utf8),
+                "Notes/images/photo.png": DocumentBrowser.photo(),
+            ],
+            arguments: DocumentBrowser.deviceSandbox)
+        browser.launchOpening("Notes/Trip.md")
+        XCTAssertTrue(browser.readerShows("Fig orchard"))
+        let offer = browser.accessOffer(naming: "Notes")
+        XCTAssertTrue(
+            offer.waitForExistence(timeout: 30),
+            "the reader offers Notes, which holds the document and the photo: \(browser.anyAccessOffer.label)")
+        // Once the page has settled, Notes is still the only folder offered.
+        let otherOffer = browser.app.buttons.matching(
+            NSPredicate(format: "label BEGINSWITH 'Allow Access to' AND label != %@", "Allow Access to “Notes”")
+        ).firstMatch
+        XCTAssertFalse(otherOffer.waitForExistence(timeout: 5), "no other folder is offered: \(otherOffer.label)")
+        XCTAssertTrue(offer.exists, "Notes is still offered")
     }
 
     /// Checks that `offer` is a button near the bottom of the window, not part of an alert.

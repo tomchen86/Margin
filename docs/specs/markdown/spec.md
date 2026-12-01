@@ -134,6 +134,11 @@ WHEN a Markdown document's first line is `---` and the lines between it and the 
 - **WHEN** the document holds `---`, `Note: see: below`, a blank line, `---`, and `After.`
 - **THEN** the reader shows a rule, `Note: see: below` as a paragraph, another rule, and `After.`, since YAML does not allow a second `: ` in a plain value
 
+#### Scenario: keys YAML reads as the same
+
+- **WHEN** the lines between the two `---` hold `1: a` and `01: b`, `0x1: a` and `1: b`, `0o1: a` and `1: b`, `true: a` and `True: b`, or `~: a` and `null: b`, then `After.` follows
+- **THEN** the reader shows two rules and the lines as Markdown, with no monospaced block, since YAML reads each pair as one key twice; and `a: x` with `A: y`, `"1": x` with `1: y`, a string and a number, or `1: x` with `1.0: y`, an integer and a float, is front matter, two different keys
+
 #### Scenario: nothing between
 
 - **WHEN** the document holds `---`, `---`, then `# Heading`
@@ -357,3 +362,12 @@ WHEN an inline formula is wider than the column, the reader SHALL let it scroll 
 
 - **WHEN** a paragraph holds a formula about 60 letters wide, shown on a page 1194 points wide, which then narrows to 402 points, widens again, and narrows again
 - **THEN** the formula scrolls sideways only while the page is 402 points wide, sits on the line's baseline while the page is wide, and the page never scrolls sideways
+
+### Requirement: MARKDOWN-24.1 A scrolling formula on the baseline
+
+WHILE an inline formula scrolls sideways inside itself (MARKDOWN-23.1), the reader SHALL keep the formula's baseline on the baseline of the line it is on, as for a formula that fits, also after the page changes width.
+
+#### Scenario: at load and after the page turns
+
+- **WHEN** a paragraph on a page 402 points wide holds `$\mathrm{…}_i$` around 60 letters, which scrolls, then the page widens to 1194 points and narrows back to 402
+- **THEN** each time the formula scrolls, the baseline of its letters sits on the baseline of the line it is on, within a point

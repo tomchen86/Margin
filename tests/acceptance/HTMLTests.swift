@@ -361,6 +361,96 @@ struct HTMLTests {
         try await Self.expectDecoded(Data(html.utf8), page: "\u{FFFD}", source: "\u{FFFD}", exactly: true)
     }
 
+    @Test("[HTML-6.2] lets the last content attribute of a meta decide, as WebKit does")
+    func letsTheLastContentAttributeDecide() async throws {
+        let html =
+            #"<!doctype html><html><head><meta http-equiv="Content-Type" content="text/html; charset=koi8-r" "#
+            + #"content="text/html; charset=windows-1252"></head><body><p>Café au lait</p></body></html>"#
+        try await Self.expectDecoded(try Self.bytes(html, .windowsCP1252), page: "Café au lait", source: html)
+    }
+
+    @Test("[HTML-6.2] counts a meta whose last content attribute names no charset as declaring none")
+    func cancelsWithALastContentWithoutACharset() async throws {
+        let html =
+            #"<!doctype html><html><head><meta http-equiv="Content-Type" content="text/html; charset=koi8-r" "#
+            + #"content="text/html"></head><body><p>中文 café</p></body></html>"#
+        try await Self.expectDecoded(Data(html.utf8), page: "中文 café", source: html)
+    }
+
+    @Test("[HTML-6.2] reads a meta inside a script's double-escaped text as the script's, not a declaration")
+    func readsAMetaInDoubleEscapedScriptAsText() async throws {
+        let html =
+            #"<!doctype html><html><head><script><!-- <script></script> <meta charset="koi8-r"> --></script>"#
+            + "</head><body><p>中文 café</p></body></html>"
+        try await Self.expectDecoded(Data(html.utf8), page: "中文 café", source: html)
+    }
+
+    @Test(
+        "[HTML-7.1] decodes a document in the encoding its XML declaration names",
+        arguments: ["Page.html", "Page.xhtml"])
+    func honorsAnXMLDeclaration(name: String) async throws {
+        let html =
+            #"<?xml version="1.0" encoding="koi8-r"?>"# + "\n<!doctype html><html><head><title>Page</title></head>"
+            + "<body><p>\(Self.russian)</p></body></html>"
+        try await Self.expectDecoded(try Self.bytes(html, Self.koi8r), page: Self.russian, source: html, named: name)
+    }
+
+    @Test(
+        "[HTML-7.1] reads an XML declaration in single quotes, with spaces, or with encoding first",
+        arguments: [
+            #"<?xml version='1.0' encoding='koi8-r'?>"#, #"<?xml encoding = "koi8-r" version="1.0"?>"#,
+        ])
+    func readsTheXMLDeclarationsSyntax(declaration: String) async throws {
+        let html = declaration + "<!doctype html><html><head></head><body><p>\(Self.russian)</p></body></html>"
+        try await Self.expectDecoded(try Self.bytes(html, Self.koi8r), page: Self.russian, source: html)
+    }
+
+    @Test("[HTML-7.1] keeps an XML declaration's x-user-defined, not windows-1252 as for a meta")
+    func keepsAnXMLDeclarationsUserDefined() async throws {
+        let html =
+            #"<?xml version="1.0" encoding="x-user-defined"?>"#
+            + "<!doctype html><html><head></head><body><p>Café au lait</p></body></html>"
+        // x-user-defined reads a byte from 80 to FF as U+F780 plus its value above 80: é's E9 as U+F7E9.
+        try await Self.expectDecoded(
+            try Self.bytes(html, .windowsCP1252), page: "Caf\u{F7E9} au lait",
+            source: html.replacingOccurrences(of: "é", with: "\u{F7E9}"))
+    }
+
+    @Test("[HTML-7.1] decodes an XML declaration's replacement label as a single replacement mark")
+    func decodesAnXMLDeclarationsReplacementLabel() async throws {
+        let html =
+            #"<?xml version="1.0" encoding="iso-2022-kr"?>"#
+            + "<!doctype html><html><head></head><body><p>Kumquat</p></body></html>"
+        try await Self.expectDecoded(Data(html.utf8), page: "\u{FFFD}", source: "\u{FFFD}", exactly: true)
+    }
+
+    @Test("[HTML-7.1] lets a meta declaration win over an XML declaration")
+    func letsAMetaWinOverAnXMLDeclaration() async throws {
+        let html =
+            #"<?xml version="1.0" encoding="koi8-r"?>"#
+            + #"<!doctype html><html><head><meta charset="windows-1252"></head><body><p>Café au lait</p></body></html>"#
+        try await Self.expectDecoded(try Self.bytes(html, .windowsCP1252), page: "Café au lait", source: html)
+    }
+
+    @Test(
+        "[HTML-7.1] counts an XML declaration as none when it isn't at the first byte or in lowercase, or its label is unknown or unquoted",
+        arguments: [
+            "\n" + #"<?xml version="1.0" encoding="koi8-r"?>"#, #"<?XML version="1.0" encoding="koi8-r"?>"#,
+            #"<?xml version="1.0" encoding=koi8-r?>"#, #"<?xml version="1.0" encoding="bogus"?>"#,
+        ])
+    func ignoresAnXMLDeclarationThatDoesNotCount(declaration: String) async throws {
+        let html = declaration + "<!doctype html><html><head></head><body><p>中文 café</p></body></html>"
+        try await Self.expectDecoded(Data(html.utf8), page: "中文 café", source: html)
+    }
+
+    @Test("[HTML-7.1] reads a UTF-16 label in an XML declaration as UTF-8, as WebKit does")
+    func readsAUTF16XMLDeclarationAsUTF8() async throws {
+        let html =
+            #"<?xml version="1.0" encoding="utf-16"?>"#
+            + "<!doctype html><html><head></head><body><p>中文 café</p></body></html>"
+        try await Self.expectDecoded(Data(html.utf8), page: "中文 café", source: html)
+    }
+
     // MARK: Fixtures
 
     nonisolated private static let koi8r = String.Encoding(
@@ -381,10 +471,10 @@ struct HTMLTests {
     /// Shows `bytes` as an HTML document, then its source, and expects the page to show `page` and
     /// the source to read `source`, exactly or, for the page, as part of its text.
     private static func expectDecoded(
-        _ bytes: Data, page: String, source: String, exactly: Bool = false,
+        _ bytes: Data, page: String, source: String, exactly: Bool = false, named name: String = "Declared.html",
         sourceLocation: SourceLocation = #_sourceLocation
     ) async throws {
-        let shown = try await ShownDocument.show(bytes, named: "Declared.html")
+        let shown = try await ShownDocument.show(bytes, named: name)
         defer { shown.close() }
         let text = try await shown.visibleText()
         if exactly {
