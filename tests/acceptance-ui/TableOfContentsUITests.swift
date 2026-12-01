@@ -359,9 +359,9 @@ final class TableOfContentsUITests: XCTestCase {
         let title = browser.app.navigationBars.descendants(matching: .any)
             .matching(NSPredicate(format: "label == %@", "Birdsong")).firstMatch
         XCTAssertTrue(title.waitForExistence(timeout: 10), "the title names Birdsong.wav")
+        assertNoContents(in: browser, "for an audio file")
         XCTAssertFalse(
             browser.readerShows("Margin can’t", timeout: 3), "the reader shows Birdsong.wav, not a message about it")
-        assertNoContents(in: browser, "for an audio file")
         goBack(in: browser).tap()
         XCTAssertTrue(contents(in: browser).waitForExistence(timeout: 10), "Contents is back on Notes.md")
         tapLink("the clip", in: browser)

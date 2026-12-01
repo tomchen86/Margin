@@ -1,4 +1,5 @@
 import AVFoundation
+import UniformTypeIdentifiers
 import XCTest
 
 /// Small audio and video files, made as a test runs, which WebKit shows in a player of its own
@@ -28,14 +29,15 @@ extension DocumentBrowser {
         return data
     }
 
-    /// 64 × 64 video, H.264 in MP4, written by AVFoundation: a second of each of `shades`, from 0
-    /// black to 255 white, by default a second of grey. The writer works on queues of its own while
-    /// the test waits: up to 5 s for each frame and 10 s to finish, so a writer that can't write
-    /// fails the test rather than holding it up.
-    static func video(shades: [UInt8] = [128]) throws -> Data {
-        let url = FileManager.default.temporaryDirectory.appending(path: "\(UUID().uuidString).mp4")
+    /// 64 × 64 H.264 video, by default in MP4, written by AVFoundation: a second of each of
+    /// `shades`, from 0 black to 255 white, by default a second of grey. The writer works on queues
+    /// of its own while the test waits: up to 5 s for each frame and 10 s to finish, so a writer
+    /// that can't write fails the test rather than holding it up.
+    static func video(shades: [UInt8] = [128], fileType: AVFileType = .mp4) throws -> Data {
+        let url = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+            .appendingPathExtension(UTType(fileType.rawValue)?.preferredFilenameExtension ?? "mp4")
         defer { try? FileManager.default.removeItem(at: url) }
-        let writer = try AVAssetWriter(outputURL: url, fileType: .mp4)
+        let writer = try AVAssetWriter(outputURL: url, fileType: fileType)
         let input = AVAssetWriterInput(
             mediaType: .video,
             outputSettings: [AVVideoCodecKey: AVVideoCodecType.h264, AVVideoWidthKey: 64, AVVideoHeightKey: 64])

@@ -1,3 +1,4 @@
+import AVFoundation
 import Vision
 import XCTest
 
@@ -335,11 +336,15 @@ final class LinksUITests: XCTestCase {
         // WebKit's player names its parts in the device's language, so the test reads what doesn't
         // depend on it: the times the player shows, such as `00:01`, and the picture. The clip is a
         // second of black, then a second of white: the picture stays black until the clip plays,
-        // and turns light once it has played to its end.
+        // and turns light once it has played to its end. A QuickTime film as well as an MP4, so a
+        // reader that knows only some kinds of video doesn't pass.
         let browser = try DocumentBrowser.files([
-            "Notes.md": Data("# Notes\n\nLychee orchard: [the birdsong](Birdsong.wav), [the clip](Clip.mp4)\n".utf8),
+            "Notes.md": Data(
+                "# Notes\n\nLychee orchard: [the birdsong](Birdsong.wav), [the clip](Clip.mp4), [the film](Film.mov)\n"
+                    .utf8),
             "Birdsong.wav": DocumentBrowser.audio(seconds: 3),
             "Clip.mp4": try DocumentBrowser.video(shades: [0, 255]),
+            "Film.mov": try DocumentBrowser.video(shades: [0, 255], fileType: .mov),
         ])
         browser.launchOpening("Notes.md")
         XCTAssertTrue(browser.readerShows("Lychee orchard"), "the reader shows Notes.md")
@@ -354,28 +359,7 @@ final class LinksUITests: XCTestCase {
         goBack(in: browser).tap()
         XCTAssertTrue(browser.readerShows("Lychee orchard"), "Go Back returns to Notes.md")
         tapLink("the clip", in: browser)
-        var found: CGRect?
-        let shown = NSPredicate { _, _ in
-            found = browser.pageSquare(atLeast: 64)
-            return found != nil
-        }
-        XCTAssertEqual(
-            XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: shown, object: nil)], timeout: 30), .completed,
-            "the reader shows Clip.mp4's page, with its `<video>`")
-        let video = try XCTUnwrap(found)
-        // Longer than the clip, so one that starts by itself has played to its end, and one that
-        // goes to full screen has done so.
-        Thread.sleep(forTimeInterval: 3)
-        XCTAssertTrue(
-            goBack(in: browser).isHittable, "Go Back can be tapped: the video isn't in full screen over the reader")
-        let bar = browser.app.navigationBars.firstMatch
-        XCTAssertLessThanOrEqual(
-            bar.frame.maxY, video.minY + 0.5, "the video is in the page, below the navigation bar: \(video)")
-        // The first frame reads 0 and the last about 0.45 on margin-spec, through the player's own
-        // shading.
-        let still = try XCTUnwrap(shade(of: video, in: browser), "the screen's picture of \(video)")
-        XCTAssertLessThan(
-            still, 0.15, "the picture is the clip's first frame, black: it didn't play by itself (\(still))")
+        let video = try assertVideoWaits("Clip.mp4", in: browser)
         // The owner starts it, and it plays in the page to its end, with Go Back still in reach.
         browser.app.coordinate(withNormalizedOffset: .zero)
             .withOffset(CGVector(dx: video.midX, dy: video.midY)).tap()
@@ -386,6 +370,10 @@ final class LinksUITests: XCTestCase {
         XCTAssertTrue(
             goBack(in: browser).isHittable,
             "Go Back can still be tapped: the video played in the page, not in full screen")
+        goBack(in: browser).tap()
+        XCTAssertTrue(browser.readerShows("Lychee orchard"), "Go Back returns to Notes.md")
+        tapLink("the film", in: browser)
+        try assertVideoWaits("Film.mov", in: browser)
         goBack(in: browser).tap()
         XCTAssertTrue(browser.readerShows("Lychee orchard"), "Go Back returns to Notes.md")
     }
@@ -495,6 +483,43 @@ final class LinksUITests: XCTestCase {
 
     private func goBack(in browser: DocumentBrowser) -> XCUIElement {
         browser.app.buttons["Go Back"].firstMatch
+    }
+
+    /// Waits for the page's `<video>` after a link to `name`, a clip ``DocumentBrowser/video(shades:fileType:)``
+    /// made black, then white; then checks, 3 s later, that the video isn't in full screen and
+    /// hasn't played: Go Back can be tapped, the video is below the navigation bar, and its picture
+    /// is still the clip's black first frame. Returns where the video is.
+    @discardableResult
+    private func assertVideoWaits(
+        _ name: String, in browser: DocumentBrowser, file: StaticString = #filePath, line: UInt = #line
+    ) throws -> CGRect {
+        var found: CGRect?
+        let shown = NSPredicate { _, _ in
+            found = browser.pageSquare(atLeast: 64)
+            return found != nil
+        }
+        XCTAssertEqual(
+            XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: shown, object: nil)], timeout: 30), .completed,
+            "the reader shows \(name)'s page, with its `<video>`", file: file, line: line)
+        let video = try XCTUnwrap(found, file: file, line: line)
+        // Longer than the clip, so one that starts by itself has played to its end, and one that
+        // goes to full screen has done so.
+        Thread.sleep(forTimeInterval: 3)
+        XCTAssertTrue(
+            goBack(in: browser).isHittable, "Go Back can be tapped: \(name) isn't in full screen over the reader",
+            file: file, line: line)
+        let bar = browser.app.navigationBars.firstMatch
+        XCTAssertLessThanOrEqual(
+            bar.frame.maxY, video.minY + 0.5, "\(name) is in the page, below the navigation bar: \(video)",
+            file: file, line: line)
+        // The first frame reads 0 and the last about 0.45 on margin-spec, through the player's own
+        // shading.
+        let still = try XCTUnwrap(
+            shade(of: video, in: browser), "the screen's picture of \(video)", file: file, line: line)
+        XCTAssertLessThan(
+            still, 0.15, "the picture is \(name)'s first frame, black: it didn't play by itself (\(still))",
+            file: file, line: line)
+        return video
     }
 
     /// The times WebKit's player shows in the page, such as `00:01` or `-00:02`, read from the

@@ -97,6 +97,40 @@ struct LinksTests {
         }
     }
 
+    @Test(
+        "[LINKS-14.1] leaves a document's own video and audio as written, autoplay and all",
+        arguments: ["Page.html", "Notes.md"])
+    func leavesADocumentsOwnMediaAsWritten(name: String) async throws {
+        let folder = FileManager.default.temporaryDirectory.appending(
+            path: UUID().uuidString, directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        for media in ["Clip.mp4", "Birdsong.wav"] {
+            try await Self.contents(of: media).write(to: folder.appending(path: media))
+        }
+        let file = folder.appending(path: name)
+        let markup =
+            "<p>Lychee orchard</p>\n\n<video src=\"Clip.mp4\" autoplay muted></video>\n\n"
+            + "<audio src=\"Birdsong.wav\" autoplay></audio>\n"
+        try Data(markup.utf8).write(to: file)
+        let shown = try await ShownDocument.show(file)
+        defer { shown.close() }
+        let found =
+            try await shown.evaluate(
+                """
+                return [...document.querySelectorAll("video, audio")].map((media) =>
+                  [media.tagName.toLowerCase(), media.hasAttribute("autoplay"), media.hasAttribute("playsinline")]);
+                """) as? [[Any]]
+        let rows = try #require(found, "the page's video and audio")
+        let media: [String] = rows.map { row in
+            let autoplay = (row[1] as? Bool) == true ? " autoplay" : ""
+            let playsInline = (row[2] as? Bool) == true ? " playsinline" : ""
+            return "\(row[0])\(autoplay)\(playsInline)"
+        }
+        #expect(
+            media == ["video autoplay", "audio autoplay"],
+            "\(name)'s own video and audio keep autoplay, and the video gets no playsinline: \(media)")
+    }
+
     // MARK: Fixtures
 
     /// The addresses the reader handed to another app, such as the browser.
