@@ -348,20 +348,24 @@ final class TableOfContentsUITests: XCTestCase {
         browser.launchOpening("Notes.md")
         XCTAssertTrue(browser.readerShows("Lychee orchard"), "the reader shows Notes.md")
         XCTAssertTrue(contents(in: browser).waitForExistence(timeout: 10), "Notes.md offers Contents")
-        // WebKit's player names its parts in the device's language, so it is found by its shape:
-        // for audio, controls with a timeline; for video, the page's `<video>`, square like the
-        // clip. An iPhone plays the clip at once in full screen over the reader, and the page keeps
-        // its 64-point `<video>` behind that player; an iPad shows it in the page, scaled up, with
-        // controls.
+        // WebKit's player names its parts in the device's language, and shows its controls only
+        // once the file has played, which it no longer does by itself (LINKS-14.1). So the audio
+        // page is known by its title and by not being a message; the video page by the page's
+        // `<video>`, square like the clip. An iPhone shows the `<video>` in the page at the clip's
+        // 64 points; one that plays the clip at once in full screen over the reader, as before
+        // LINKS-14.1, keeps it in the page behind that player. An iPad shows it scaled up.
         tapLink("the birdsong", in: browser)
-        XCTAssertTrue(
-            browser.app.webViews.sliders.firstMatch.waitForExistence(timeout: 30),
-            "the reader shows Birdsong.wav in WebKit's player, with a timeline")
+        XCTAssertTrue(goBack(in: browser).waitForExistence(timeout: 30), "the reader leaves Notes.md, with Go Back")
+        let title = browser.app.navigationBars.descendants(matching: .any)
+            .matching(NSPredicate(format: "label == %@", "Birdsong")).firstMatch
+        XCTAssertTrue(title.waitForExistence(timeout: 10), "the title names Birdsong.wav")
+        XCTAssertFalse(
+            browser.readerShows("Margin can’t", timeout: 3), "the reader shows Birdsong.wav, not a message about it")
         assertNoContents(in: browser, "for an audio file")
         goBack(in: browser).tap()
         XCTAssertTrue(contents(in: browser).waitForExistence(timeout: 10), "Contents is back on Notes.md")
         tapLink("the clip", in: browser)
-        let picture = NSPredicate { _, _ in self.pageShowsASquare(atLeast: 64, in: browser) }
+        let picture = NSPredicate { _, _ in browser.pageSquare(atLeast: 64) != nil }
         XCTAssertEqual(
             XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: picture, object: nil)], timeout: 30), .completed,
             "the reader shows Clip.mp4 in WebKit's player, square like the clip and at least its 64 points")
@@ -417,20 +421,6 @@ final class TableOfContentsUITests: XCTestCase {
 
     private func paragraph(_ text: String, in browser: DocumentBrowser) -> XCUIElement {
         browser.app.webViews.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
-    }
-
-    /// Whether an element of the page, below the web view itself, is as tall as it is wide, to half
-    /// a point, and at least `side` points across, read from one snapshot of the page.
-    private func pageShowsASquare(atLeast side: CGFloat, in browser: DocumentBrowser) -> Bool {
-        guard let page = try? browser.app.webViews.firstMatch.snapshot() else { return false }
-        var pending = page.children
-        while let element = pending.popLast() {
-            if abs(element.frame.width - element.frame.height) <= 0.5, element.frame.width >= side - 0.5 {
-                return true
-            }
-            pending += element.children
-        }
-        return false
     }
 
     private func tapLink(

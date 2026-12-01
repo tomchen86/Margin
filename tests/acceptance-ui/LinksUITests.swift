@@ -329,6 +329,67 @@ final class LinksUITests: XCTestCase {
         try assertNavigationBarDraws("Notes", notDrawing: "Other", in: browser)
     }
 
+    // MARK: Audio and video
+
+    func test_LINKS_14_1_playsAudioAndVideoInThePageOnlyWhenTheOwnerStartsThem() throws {
+        // WebKit's player names its parts in the device's language, so the test reads what doesn't
+        // depend on it: the times the player shows, such as `00:01`, and the picture. The clip is a
+        // second of black, then a second of white: the picture stays black until the clip plays,
+        // and turns light once it has played to its end.
+        let browser = try DocumentBrowser.files([
+            "Notes.md": Data("# Notes\n\nLychee orchard: [the birdsong](Birdsong.wav), [the clip](Clip.mp4)\n".utf8),
+            "Birdsong.wav": DocumentBrowser.audio(seconds: 3),
+            "Clip.mp4": try DocumentBrowser.video(shades: [0, 255]),
+        ])
+        browser.launchOpening("Notes.md")
+        XCTAssertTrue(browser.readerShows("Lychee orchard"), "the reader shows Notes.md")
+        tapLink("the birdsong", in: browser)
+        assertTitle("Birdsong", in: browser)
+        // Longer than the audio, so audio that starts by itself has played to its end.
+        Thread.sleep(forTimeInterval: 3)
+        let elapsed = playerTimes(in: browser).filter { !$0.hasPrefix("-") }
+        XCTAssertTrue(
+            elapsed.allSatisfy { $0 == "00:00" }, "the audio didn't play by itself: the player shows \(elapsed)")
+        XCTAssertTrue(goBack(in: browser).isHittable, "Go Back can be tapped on the audio page")
+        goBack(in: browser).tap()
+        XCTAssertTrue(browser.readerShows("Lychee orchard"), "Go Back returns to Notes.md")
+        tapLink("the clip", in: browser)
+        var found: CGRect?
+        let shown = NSPredicate { _, _ in
+            found = browser.pageSquare(atLeast: 64)
+            return found != nil
+        }
+        XCTAssertEqual(
+            XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: shown, object: nil)], timeout: 30), .completed,
+            "the reader shows Clip.mp4's page, with its `<video>`")
+        let video = try XCTUnwrap(found)
+        // Longer than the clip, so one that starts by itself has played to its end, and one that
+        // goes to full screen has done so.
+        Thread.sleep(forTimeInterval: 3)
+        XCTAssertTrue(
+            goBack(in: browser).isHittable, "Go Back can be tapped: the video isn't in full screen over the reader")
+        let bar = browser.app.navigationBars.firstMatch
+        XCTAssertLessThanOrEqual(
+            bar.frame.maxY, video.minY + 0.5, "the video is in the page, below the navigation bar: \(video)")
+        // The first frame reads 0 and the last about 0.45 on margin-spec, through the player's own
+        // shading.
+        let still = try XCTUnwrap(shade(of: video, in: browser), "the screen's picture of \(video)")
+        XCTAssertLessThan(
+            still, 0.15, "the picture is the clip's first frame, black: it didn't play by itself (\(still))")
+        // The owner starts it, and it plays in the page to its end, with Go Back still in reach.
+        browser.app.coordinate(withNormalizedOffset: .zero)
+            .withOffset(CGVector(dx: video.midX, dy: video.midY)).tap()
+        let played = NSPredicate { _, _ in (self.shade(of: video, in: browser) ?? 0) > 0.3 }
+        XCTAssertEqual(
+            XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: played, object: nil)], timeout: 10), .completed,
+            "a tap on the video plays it to its last frame, light")
+        XCTAssertTrue(
+            goBack(in: browser).isHittable,
+            "Go Back can still be tapped: the video played in the page, not in full screen")
+        goBack(in: browser).tap()
+        XCTAssertTrue(browser.readerShows("Lychee orchard"), "Go Back returns to Notes.md")
+    }
+
     // MARK: Helpers
 
     /// Quits the app `bundleIdentifier` when the test ends, pass or fail, so that neither the next
@@ -434,6 +495,49 @@ final class LinksUITests: XCTestCase {
 
     private func goBack(in browser: DocumentBrowser) -> XCUIElement {
         browser.app.buttons["Go Back"].firstMatch
+    }
+
+    /// The times WebKit's player shows in the page, such as `00:01` or `-00:02`, read from the
+    /// values of one snapshot of it. A player that hasn't played may show none.
+    private func playerTimes(in browser: DocumentBrowser) -> [String] {
+        guard let page = try? browser.app.webViews.firstMatch.snapshot() else { return [] }
+        var times: [String] = []
+        var pending = [page]
+        while let element = pending.popLast() {
+            if let value = element.value as? String, value.wholeMatch(of: /-?\d+:\d\d/) != nil { times.append(value) }
+            pending += element.children
+        }
+        return times
+    }
+
+    /// The median luminance, 0 black to 1 white, of what the screen shows in `frame`, 4 points in
+    /// from its edges. Nil if the screen's picture can't be read there.
+    private func shade(of frame: CGRect, in browser: DocumentBrowser) -> Double? {
+        let screenshot = browser.app.screenshot().image
+        guard let image = screenshot.cgImage else { return nil }
+        let scale = CGFloat(image.width) / screenshot.size.width
+        let area = frame.insetBy(dx: 4, dy: 4)
+        let crop = CGRect(
+            x: area.minX * scale, y: area.minY * scale, width: area.width * scale, height: area.height * scale)
+        guard let part = image.cropping(to: crop.integral) else { return nil }
+        let width = part.width
+        let height = part.height
+        var pixels = [UInt8](repeating: 0, count: width * height * 4)
+        pixels.withUnsafeMutableBytes { buffer in
+            let context = CGContext(
+                data: buffer.baseAddress, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+                space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+            context?.draw(part, in: CGRect(x: 0, y: 0, width: width, height: height))
+        }
+        var luminances: [Double] = []
+        for index in stride(from: 0, to: pixels.count, by: 4) {
+            let red = Double(pixels[index])
+            let green = Double(pixels[index + 1])
+            let blue = Double(pixels[index + 2])
+            luminances.append((0.2126 * red + 0.7152 * green + 0.0722 * blue) / 255)
+        }
+        luminances.sort()
+        return luminances.isEmpty ? nil : luminances[luminances.count / 2]
     }
 
     /// Checks that `Go Back` is gone within 10 s, as on the first page.

@@ -182,3 +182,12 @@ IF a page holds a frame its kind of document does not let load, such as an `http
 
 - **WHEN** the owner opens a Markdown document holding `<iframe src="http://margin.invalid/embed">`, and an `https:` frame beside it
 - **THEN** the reader asks for the `https:` frame's address and not the `http:` one's, and the browser does not open
+
+### Requirement: LINKS-14.1 Audio and video in the page
+
+WHILE the reader shows an audio or video file (LINKS-5.1), the reader SHALL show WebKit's player in the page, not in full screen, and SHALL not play the file until the owner starts it; the navigation bar, `Go Back` included, stays in reach, and the owner can still choose full screen from the player's controls.
+
+#### Scenario: audio and video on a phone
+
+- **WHEN** on an iPhone the owner taps a link to `Birdsong.wav` and waits longer than it lasts, goes back, taps a link to `Clip.mp4` and waits longer than it lasts, then taps the video
+- **THEN** neither plays by itself; the video shows in the page below the navigation bar, and plays there after the tap; `Go Back` can be tapped throughout, and goes back to the document

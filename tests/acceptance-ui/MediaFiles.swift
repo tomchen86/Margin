@@ -2,12 +2,12 @@ import AVFoundation
 import XCTest
 
 /// Small audio and video files, made as a test runs, which WebKit shows in a player of its own
-/// (LINKS-5.1). They are the files the hosted `LinksTests` makes: the two test targets share no
-/// source folder.
+/// (LINKS-5.1). By default they are the files the hosted `LinksTests` makes: the two test targets
+/// share no source folder.
 extension DocumentBrowser {
-    /// A tenth of a second of silence: WAV audio, 8-bit mono at 8 kHz.
-    static func audio() -> Data {
-        let samples = 800
+    /// `seconds` of silence, by default a tenth of a second: WAV audio, 8-bit mono at 8 kHz.
+    static func audio(seconds: Double = 0.1) -> Data {
+        let samples = Int(8000 * seconds)
         var data = Data()
         func append<T: FixedWidthInteger>(_ value: T) {
             withUnsafeBytes(of: value.littleEndian) { data.append(contentsOf: $0) }
@@ -28,10 +28,11 @@ extension DocumentBrowser {
         return data
     }
 
-    /// A second of 64 × 64 grey video, H.264 in MP4, written by AVFoundation. The writer works on
-    /// queues of its own while the test waits: up to 5 s for each frame and 10 s to finish, so a
-    /// writer that can't write fails the test rather than holding it up.
-    static func video() throws -> Data {
+    /// 64 × 64 video, H.264 in MP4, written by AVFoundation: a second of each of `shades`, from 0
+    /// black to 255 white, by default a second of grey. The writer works on queues of its own while
+    /// the test waits: up to 5 s for each frame and 10 s to finish, so a writer that can't write
+    /// fails the test rather than holding it up.
+    static func video(shades: [UInt8] = [128]) throws -> Data {
         let url = FileManager.default.temporaryDirectory.appending(path: "\(UUID().uuidString).mp4")
         defer { try? FileManager.default.removeItem(at: url) }
         let writer = try AVAssetWriter(outputURL: url, fileType: .mp4)
@@ -47,7 +48,7 @@ extension DocumentBrowser {
         writer.add(input)
         guard writer.startWriting() else { throw writer.error ?? CocoaError(.fileWriteUnknown) }
         writer.startSession(atSourceTime: .zero)
-        for frame in 0..<10 {
+        for frame in 0..<10 * shades.count {
             let deadline = Date.now.addingTimeInterval(5)
             while !input.isReadyForMoreMediaData, writer.status == .writing, Date.now < deadline {
                 Thread.sleep(forTimeInterval: 0.01)
@@ -59,7 +60,7 @@ extension DocumentBrowser {
             if let pool = adaptor.pixelBufferPool { CVPixelBufferPoolCreatePixelBuffer(nil, pool, &buffer) }
             guard let buffer else { throw CocoaError(.fileWriteUnknown) }
             CVPixelBufferLockBaseAddress(buffer, [])
-            memset(CVPixelBufferGetBaseAddress(buffer), 128, CVPixelBufferGetDataSize(buffer))
+            memset(CVPixelBufferGetBaseAddress(buffer), Int32(shades[frame / 10]), CVPixelBufferGetDataSize(buffer))
             CVPixelBufferUnlockBaseAddress(buffer, [])
             guard adaptor.append(buffer, withPresentationTime: CMTime(value: CMTimeValue(frame), timescale: 10)) else {
                 throw writer.error ?? CocoaError(.fileWriteUnknown)
@@ -72,5 +73,20 @@ extension DocumentBrowser {
             throw writer.error ?? CocoaError(.fileWriteUnknown)
         }
         return try Data(contentsOf: url)
+    }
+
+    /// Where an element of the page shown, below the web view itself, is as tall as it is wide, to
+    /// half a point, and at least `side` points across, read from one snapshot of the page: the
+    /// page's `<video>` for a clip ``video(shades:)`` makes. Nil if there is none.
+    func pageSquare(atLeast side: CGFloat) -> CGRect? {
+        guard let page = try? app.webViews.firstMatch.snapshot() else { return nil }
+        var pending = page.children
+        while let element = pending.popLast() {
+            if abs(element.frame.width - element.frame.height) <= 0.5, element.frame.width >= side - 0.5 {
+                return element.frame
+            }
+            pending += element.children
+        }
+        return nil
     }
 }
