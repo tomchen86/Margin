@@ -54,6 +54,31 @@ struct FolderGrantsTests {
         #expect(FolderGrants(defaultsKey: key).covers(notes.appending(path: "Trip.md")), "Notes is still granted")
     }
 
+    @Test("[LOCALFILES-9.1] keeps one of the bookmarks an earlier version saved for one folder, once opened again")
+    func dropsBookmarksSavedTwiceBefore() throws {
+        let (key, root) = Self.newPlace()
+        defer { Self.remove(key, root) }
+        let notes = try Self.folder("Notes", in: root)
+        let other = try Self.folder("Other", in: root)
+        let alias = root.appending(path: "Alias", directoryHint: .isDirectory)
+        try FileManager.default.createSymbolicLink(at: alias, withDestinationURL: notes)
+        // As an earlier version saved them: Notes twice, then by a symbolic link to it, and Other.
+        let saved = [
+            try notes.bookmarkData(), try notes.bookmarkData(), try alias.bookmarkData(), try other.bookmarkData(),
+        ]
+        UserDefaults.standard.set(saved, forKey: key)
+
+        let grants = FolderGrants(defaultsKey: key)
+        #expect(Self.saved(key) == 2, "one bookmark for Notes and one for Other are kept")
+        #expect(
+            (UserDefaults.standard.array(forKey: key) as? [Data]) == [saved[0], saved[3]],
+            "the first for Notes, as it was, and Other's")
+        #expect(grants.covers(notes.appending(path: "Trip.md")), "Notes is still granted")
+        #expect(grants.covers(other.appending(path: "Trip.md")), "and Other")
+        #expect(FolderGrants(defaultsKey: key).covers(notes.appending(path: "Trip.md")), "and once opened again")
+        #expect(Self.saved(key) == 2, "with still two bookmarks")
+    }
+
     // MARK: Fixtures
 
     /// A defaults key and a folder, both new.

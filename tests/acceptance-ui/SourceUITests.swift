@@ -77,7 +77,7 @@ final class SourceUITests: XCTestCase {
         browser.app.webViews.firstMatch.tap()
         let field = browser.openFindBarWithCommandF()
         field.typeText("**")
-        let result = browser.app.staticTexts["find.resultLabel"].firstMatch
+        let result = browser.app.assertSystem(.findResult, "the find bar reports its matches", timeout: 10)
         let counted = NSPredicate(format: "label == '1 of 2'")
         XCTAssertEqual(
             XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: counted, object: result)], timeout: 10),

@@ -152,15 +152,16 @@ struct DocumentBrowser {
         let containers = URL(filePath: NSHomeDirectory()).deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent()
         let groups = containers.appending(path: "Shared/AppGroup", directoryHint: .isDirectory)
-        for group in try FileManager.default.contentsOfDirectory(at: groups, includingPropertiesForKeys: nil) {
-            let metadata = group.appending(path: ".com.apple.mobile_container_manager.metadata.plist")
-            if NSDictionary(contentsOf: metadata)?["MCMMetadataIdentifier"] as? String
-                == "group.com.apple.FileProvider.LocalStorage"
-            {
-                return group.appending(path: "File Provider Storage", directoryHint: .isDirectory)
-            }
+        let owner = "group.com.apple.FileProvider.LocalStorage"
+        guard let group = SystemContainers.container(of: owner, in: groups) else {
+            throw CocoaError(
+                .fileNoSuchFile,
+                userInfo: [
+                    NSFilePathErrorKey: groups.path,
+                    NSLocalizedDescriptionKey: SystemContainers.missing(owner, in: groups),
+                ])
         }
-        throw CocoaError(.fileNoSuchFile, userInfo: [NSFilePathErrorKey: groups.path + " (On My iPhone)"])
+        return group.appending(path: "File Provider Storage", directoryHint: .isDirectory)
     }
 
     /// Closes the app and opens it again with the same launch arguments, back in the test's folder.
@@ -176,8 +177,9 @@ struct DocumentBrowser {
         XCTAssertTrue(browse.waitForExistence(timeout: 30), "the document browser shows", file: file, line: line)
         browse.tap()
         let onMyIPhone = app.staticTexts["On My iPhone"].firstMatch
-        let up = app.buttons.matching(NSPredicate(format: "identifier == 'BackButton' AND label != 'Back'"))
-            .firstMatch
+        let up = app.buttons.matching(
+            NSPredicate(format: "identifier == %@ AND label != 'Back'", SystemID.browserBackButton.rawValue)
+        ).firstMatch
         for _ in 0..<6 where !onMyIPhone.isHittable {
             guard up.waitForExistence(timeout: 2) else { break }
             up.tap()

@@ -12,18 +12,19 @@ extension DocumentBrowser {
         while let flag = arguments.firstIndex(of: "-ShareCopy") { arguments.removeSubrange(flag...flag + 1) }
         app.launchArguments = arguments + ["-ShareCopy", folder.appending(path: path).path]
         app.launch()
-        XCTAssertTrue(shareSheet.waitForExistence(timeout: 30), "the share sheet opens", file: file, line: line)
+        assertShareSheetOpens(file: file, line: line)
     }
 
     /// Chooses `View in Margin` in the share sheet ``launchSharingCopy(of:file:line:)`` opened, and
     /// returns the sheet once it opens, titled `title`. This share sheet runs in a process of its
-    /// own, in the simulator's language rather than the test's, so it waits for `View in Margin`
-    /// itself, not for `Copy` as ``offersViewInMargin(file:line:)`` does.
+    /// own, in the simulator's language rather than the test's, so it waits for the row of actions,
+    /// not for `Copy` as ``offersViewInMargin(file:line:)`` does, and finds `View in Margin` in the
+    /// row or behind View More (``revealViewInMargin(file:line:)``, #145).
     func chooseViewInMarginForTheCopy(titled title: String, file: StaticString = #filePath, line: UInt = #line)
         -> MarginSheet
     {
         XCTAssertTrue(
-            viewInMarginAction.waitForExistence(timeout: 30), "the share sheet offers View in Margin", file: file,
+            revealViewInMargin(file: file, line: line), "the share sheet offers View in Margin", file: file,
             line: line)
         viewInMarginAction.tap()
         let sheet = MarginSheet(app: app, title: title)
@@ -47,14 +48,10 @@ struct ExtensionStorage {
         // in …/Containers/Data/PluginKitPlugin/<id>, each named in a metadata file.
         let plugins = URL(filePath: NSHomeDirectory(), directoryHint: .isDirectory)
             .deletingLastPathComponent().deletingLastPathComponent().appending(path: "PluginKitPlugin")
-        let containers =
-            (try? FileManager.default.contentsOfDirectory(at: plugins, includingPropertiesForKeys: nil)) ?? []
-        let found = containers.first { container in
-            let metadata = container.appending(path: ".com.apple.mobile_container_manager.metadata.plist")
-            return NSDictionary(contentsOf: metadata)?["MCMMetadataIdentifier"] as? String == bundleIdentifier
-        }
+        let found = SystemContainers.container(of: bundleIdentifier, in: plugins)
         return ExtensionStorage(
-            container: try XCTUnwrap(found, "the extension has a container in \(plugins.path)", file: file, line: line))
+            container: try XCTUnwrap(
+                found, SystemContainers.missing(bundleIdentifier, in: plugins), file: file, line: line))
     }
 
     /// The files anywhere in the extension's storage whose bytes are `contents`.
@@ -85,7 +82,7 @@ struct ExtensionStorage {
     /// Makes every copy of `contents` look as if the extension made it `hours` earlier: the copy and
     /// each folder it is in, up to the container's own folders such as `tmp` and `Library/Caches`,
     /// get that date as both their creation and their modification date. The extension tells a
-    /// copy's age only by these file dates (VIEW-16.1), not by a name or a list of its own, so either
+    /// copy's age only by these file dates (VIEW-16.2), not by a name or a list of its own, so either
     /// date it reads, of the copy or of a folder it keeps it in, says the copy is old.
     func age(copiesOf contents: Data, byHours hours: Double) throws {
         let own = ["tmp", "Library", "Library/Caches", "Documents"].map {
@@ -109,6 +106,20 @@ struct ExtensionStorage {
             try FileManager.default.setAttributes(
                 [.creationDate: date, .modificationDate: date], ofItemAtPath: item.path)
         }
+    }
+
+    /// Puts `contents` back at each of `copies`, the copies the extension kept while its sheet showed,
+    /// where it is gone, and returns them. An extension may also remove its copy when its sheet ends
+    /// without closing, as when the app behind it quits, which VIEW-16.2 allows; a test that needs
+    /// the copy an earlier run left then plants it where that run kept it (#142).
+    @discardableResult
+    func plantAgain(_ copies: [URL], holding contents: Data) throws -> [URL] {
+        for copy in copies where !FileManager.default.fileExists(atPath: copy.path) {
+            try FileManager.default.createDirectory(
+                at: copy.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try contents.write(to: copy)
+        }
+        return copies
     }
 
     /// Removes every copy of `contents`, so a test leaves no copy it kept on purpose for later runs.
