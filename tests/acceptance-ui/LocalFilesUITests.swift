@@ -158,6 +158,25 @@ final class LocalFilesUITests: XCTestCase {
         XCTAssertFalse(browser.anyAccessOffer.waitForExistence(timeout: 5), "and the button is gone")
     }
 
+    func test_LOCALFILES_12_1_hidesTheButtonWhileFinding() throws {
+        let browser = try DocumentBrowser.files(
+            [
+                "Notes/Trip.md": Data("# Trip\n\nPear orchard\n\n![photo](images/photo.png)\n".utf8),
+                "Notes/images/photo.png": DocumentBrowser.photo(),
+            ],
+            arguments: DocumentBrowser.deviceSandbox)
+        browser.launchOpening("Notes/Trip.md")
+        XCTAssertTrue(browser.readerShows("Pear orchard"))
+        XCTAssertTrue(browser.anyAccessOffer.waitForExistence(timeout: 30), "the page offers access")
+        browser.chooseFind()
+        browser.app.assertSystem(.findField, "the system find bar opens", timeout: 10)
+        XCTAssertTrue(browser.anyAccessOffer.waitForNonExistence(timeout: 5), "the button hides with the find bar")
+        browser.assertFinds("Pear", count: "1 of 1")
+        XCTAssertFalse(browser.anyAccessOffer.exists, "and stays hidden while the owner finds")
+        browser.closeFindBar()
+        XCTAssertTrue(browser.anyAccessOffer.waitForExistence(timeout: 10), "the button is back once the bar closes")
+    }
+
     /// Checks that the page shows its `Allow Access` button, at the bottom of the window, and has not
     /// asked in an alert or a sheet.
     private func assertOffersAccessAtTheBottom(

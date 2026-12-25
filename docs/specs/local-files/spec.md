@@ -190,6 +190,15 @@ WHEN the owner, asked for a folder by the button's alert (LOCALFILES-10.1), choo
 - **WHEN** `Trips/Notes/Trip.md` shows `images/photo.png` and `../Shared/map.png`, both out of reach, the alert names `Trips`, and the owner chooses `Notes`; then taps `Allow Access` again, and chooses the folder that contains `Trips`
 - **THEN** after `Notes` the page shows the photo but not the map, the button is still there, and its alert names `Trips` again; after the second folder the page shows both, and the button is gone
 
+### Requirement: LOCALFILES-12.1 No button while finding
+
+WHILE the system find bar is shown (READING-5.1), the app SHALL hide the `Allow Access` button, and SHALL show it again once the find bar closes, if a file is still out of reach.
+
+#### Scenario: Find, then done
+
+- **WHEN** a page shows `Allow Access`, and the owner chooses Find, types a word, and closes the find bar
+- **THEN** the button is gone from when the find bar shows until it closes, and is back after that
+
 ### Requirement: LOCALFILES-13.1 (manual) The button in Liquid Glass
 
 The app SHALL draw the `Allow Access` button in the system's Liquid Glass style, as iOS draws the toolbar's buttons.
