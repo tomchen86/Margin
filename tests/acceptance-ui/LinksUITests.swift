@@ -244,10 +244,14 @@ final class LinksUITests: XCTestCase {
         assertTitle("Other", in: browser)
         browser.chooseFind()
         browser.assertFinds("Mango", count: "1 of 1")
+    }
+
+    func test_LINKS_8_2_findsInTheSourceOfThePageShown() throws {
+        let browser = try followToOther("# Other\n\nMango **orchard**\n")
         choose("View Source", in: browser)
         XCTAssertTrue(browser.readerShows("Mango **orchard**"), "the source is Other.md's")
         browser.chooseFind()
-        browser.assertFinds("**", count: "1 of 2")
+        browser.assertFinds("**orchard**", count: "1 of 1")
     }
 
     func test_LINKS_18_1_goesBackFromTheSourceToTheDocumentBefore() throws {

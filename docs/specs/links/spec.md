@@ -2,7 +2,7 @@
 
 ## Purpose
 
-What tapping a link in a document does: links to the web and to other apps leave Margin through the system, links to documents and files next to them stay in the reader with a way back, and links to headings scroll to them. The page shown is the one the commands in the `More` menu act on.
+What tapping a link in a document does: links to the web and to other apps leave Margin through the system, links to documents and files next to them stay in the reader with a way back, and links to headings scroll to them. When a page would open the browser or another app by itself, the app asks first. The page shown is the one the commands in the `More` menu act on.
 
 ## Requirements
 
@@ -125,8 +125,8 @@ WHILE the reader shows a page the owner reached by a link, the commands in the `
 
 #### Scenario: Find after following a link
 
-- **WHEN** `Notes.md` holds `Mango` three times and `Other.md` holds `Mango **orchard**` once, and the owner follows a link from `Notes.md` to `Other.md`, chooses Find, and types `Mango`, then chooses View Source, chooses Find, and types `**`
-- **THEN** the find bar shows `1 of 1`, then `1 of 2`
+- **WHEN** `Notes.md` holds `Mango` three times and `Other.md` holds `Mango **orchard**` once, and the owner follows a link from `Notes.md` to `Other.md`, then chooses Find and types `Mango`, or chooses View Source, then Find, and types `**orchard**`
+- **THEN** the find bar shows `1 of 1` each time
 
 ### Requirement: LINKS-9.1 (manual) Swiping back
 
