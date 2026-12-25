@@ -221,7 +221,7 @@ final class LinksUITests: XCTestCase {
 
     // MARK: Commands
 
-    func test_LINKS_8_1_sharesThePageShown() throws {
+    func test_LINKS_8_2_sharesThePageShown() throws {
         let other = "# Other\n\nMango **orchard**\n"
         let browser = try followToOther(other)
         choose("Share", in: browser)
@@ -229,10 +229,49 @@ final class LinksUITests: XCTestCase {
         browser.assertSharing(named: "Other", size: Data(other.utf8).count)
     }
 
-    func test_LINKS_8_1_showsTheSourceOfThePageShown() throws {
+    func test_LINKS_8_2_showsTheSourceOfThePageShown() throws {
         let browser = try followToOther("# Other\n\nMango **orchard**\n")
         choose("View Source", in: browser)
         XCTAssertTrue(browser.readerShows("Mango **orchard**"), "the source is Other.md's")
+    }
+
+    func test_LINKS_8_2_findsOnThePageShown() throws {
+        let browser = try openNotes([
+            "Notes.md": "# Notes\n\nLychee orchard: [the other one](Other.md)\n\nMango, Mango, Mango.\n",
+            "Other.md": "# Other\n\nMango **orchard**\n",
+        ])
+        tapLink("the other one", in: browser)
+        assertTitle("Other", in: browser)
+        browser.chooseFind()
+        browser.assertFinds("Mango", count: "1 of 1")
+        choose("View Source", in: browser)
+        XCTAssertTrue(browser.readerShows("Mango **orchard**"), "the source is Other.md's")
+        browser.chooseFind()
+        browser.assertFinds("**", count: "1 of 2")
+    }
+
+    func test_LINKS_18_1_goesBackFromTheSourceToTheDocumentBefore() throws {
+        let browser = try openNotes([
+            "Notes.md": "# Notes\n\nLychee orchard: [the other one](Other.md), **ripe**\n",
+            "Other.md": "# Other\n\nMango **orchard**\n",
+        ])
+        tapLink("the other one", in: browser)
+        assertTitle("Other", in: browser)
+        choose("View Source", in: browser)
+        XCTAssertTrue(browser.readerShows("Mango **orchard**"), "the source shows")
+        choose("View Rendered", in: browser)
+        let source = browser.app.webViews.staticTexts.matching(NSPredicate(format: "label CONTAINS '**'")).firstMatch
+        XCTAssertTrue(source.waitForNonExistence(timeout: 30), "the rendered page is back")
+        choose("View Source", in: browser)
+        XCTAssertTrue(browser.readerShows("Mango **orchard**"), "the source shows again")
+        goBack(in: browser).tap()
+        // The link, not only its words, which the source of Notes.md would show too.
+        XCTAssertTrue(
+            browser.app.webViews.links["the other one"].firstMatch.waitForExistence(timeout: 30),
+            "one Go Back returns to Notes.md, rendered")
+        XCTAssertFalse(source.exists, "no source shows")
+        assertTitle("Notes", notNaming: "Other", in: browser)
+        assertNoGoBack(in: browser)
     }
 
     func test_LINKS_10_1_growsTheMessageAtTheLargestTextSize() throws {

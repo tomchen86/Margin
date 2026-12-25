@@ -114,14 +114,19 @@ WHEN the owner taps a link to a file that LOCALFILES-2.2 offers a folder for, a 
 - **WHEN** `Trips/Notes/Trip.md` links to `../Days/Day 1.md`, iOS keeps it out of reach, and the owner taps the link
 - **THEN** the button `Allow Access to “Trips”` appears, and once the owner grants `Trips`, the reader shows `Day 1.md`
 
-### Requirement: LINKS-8.1 Commands act on the page shown
+### Requirement: LINKS-8.2 Commands act on the page shown
 
-WHILE the reader shows a page the owner reached by a link, Share (READING-7.1) and View Source (READING-6.1) in the `More` menu SHALL act on that page's file, as they act on a document opened from the document browser.
+WHILE the reader shows a page the owner reached by a link, the commands in the `More` menu SHALL act on that page, as they act on a document opened from the document browser: Share (READING-7.1) and View Source (READING-6.1) on its file, and Find (READING-5.1) on the text it shows, its source's while the source shows.
 
 #### Scenario: after following a link
 
 - **WHEN** the owner follows a link from `Notes.md` to `Other.md`, then chooses Share, then View Source
 - **THEN** the share sheet names `Other` and its size, and the source is `Other.md`'s
+
+#### Scenario: Find after following a link
+
+- **WHEN** `Notes.md` holds `Mango` three times and `Other.md` holds `Mango **orchard**` once, and the owner follows a link from `Notes.md` to `Other.md`, chooses Find, and types `Mango`, then chooses View Source, chooses Find, and types `**`
+- **THEN** the find bar shows `1 of 1`, then `1 of 2`
 
 ### Requirement: LINKS-9.1 (manual) Swiping back
 
@@ -196,3 +201,12 @@ WHILE the reader shows an audio or video file (LINKS-5.1), the reader SHALL show
 
 - **WHEN** an HTML document, and a Markdown document in its HTML, hold `<video src="Clip.mp4" autoplay muted>` and `<audio src="Birdsong.wav" autoplay>`
 - **THEN** in each, both keep `autoplay`, and the video gets no `playsinline`
+
+### Requirement: LINKS-18.1 Going back from the source
+
+WHILE the reader shows the source (READING-6.1) of a page the owner reached by a link, `Go Back` (LINKS-3.1) SHALL return to the page before that page, rendered, as it does from the rendered page: switching between the rendered page and its source adds no page to go back to.
+
+#### Scenario: after switching back and forth
+
+- **WHEN** the owner follows a link from `Notes.md` to `Other.md`, chooses View Source, View Rendered, and View Source again, then taps `Go Back` once
+- **THEN** the reader shows `Notes.md` rendered, with no `Go Back`, and neither `Other.md` nor any source
