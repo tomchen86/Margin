@@ -2,7 +2,7 @@
 
 ## Purpose
 
-What tapping a link in a document does: links to the web and to other apps leave Margin through the system, links to documents and files next to them stay in the reader with a way back, and links to headings scroll to them. When a page would open the browser or another app by itself, the app asks first. The page shown is the one the commands in the `More` menu act on.
+What tapping a link in a document does: links to the web and to other apps leave Margin through the system, links to documents and files next to them stay in the reader with a way back, links to folders show the folder in the document browser, and links to headings scroll to them. When a page would open the browser or another app by itself, the app asks first. The page shown is the one the commands in the `More` menu act on.
 
 Here and in the other capabilities, the owner taps a link when they open it themselves, by touch, with a keyboard, with VoiceOver or Voice Control, or with `Open Link` in the menu a long press shows, whatever address the link has by then; an address that a script goes to instead, even in answer to that tap, is the script's.
 
@@ -355,7 +355,7 @@ WHILE an alert of the app's (LINKS-19.1, LINKS-7.3, LOCALFILES-10.1) or the fold
 
 ### Requirement: LINKS-21.1 Links that ask for a new window
 
-WHEN the owner taps a link that asks for a new window, such as one with `target="_blank"`, the reader SHALL follow it as it follows the same link without it: to a file in place of the page, with `Go Back` (LINKS-3.1), to a heading on the page by scrolling to it (LINKS-4.1), and to the web or another app through the system, at once (LINKS-1.1).
+WHEN the owner taps a link that asks for a new window, such as one with `target="_blank"`, the app SHALL follow it as it follows the same link without it: to a file in place of the page, with `Go Back` (LINKS-3.1), after the alert that asks for a folder if iOS keeps the file out of reach (LINKS-7.3); to a folder in the document browser (LINKS-23.1); to a heading on the page by scrolling to it (LINKS-4.1); and to the web or another app through the system, at once (LINKS-1.1).
 
 #### Scenario: another document
 
@@ -371,6 +371,11 @@ WHEN the owner taps a link that asks for a new window, such as one with `target=
 
 - **WHEN** the owner taps `<a href="https://margin.invalid/page" target="_blank">` in `Page.html`
 - **THEN** the default browser opens at once, and back in Margin the reader still shows the page
+
+#### Scenario: a file and a folder out of reach
+
+- **WHEN** `Trips/Notes/Page.html` holds `<a href="../Days/Day 1.md" target="_blank">` and `<a href="../Days/" target="_blank">`, iOS keeps both out of reach, and the owner taps the first, then `Cancel`, then the second
+- **THEN** the alert asks `Allow access to “Day 1.md”?`, with no `Allow Access` button, and then the document browser shows `Trips` with `Days` in it
 
 ### Requirement: LINKS-22.1 What a page can't open
 
@@ -393,7 +398,7 @@ WHEN a page's script opens a new window (`window.open`) or, with no tap before i
 
 ### Requirement: LINKS-23.1 Links to folders
 
-WHEN the owner taps a link to a folder, the app SHALL close the document and show the folder in the document browser, in the folder that holds it, where a tap opens it, and SHALL ask for no folder access; a link leads to a folder if there is one at its address or, where iOS keeps the app from looking, if its address ends in `/`.
+WHEN the owner taps a link to a folder, the app SHALL close the document and show the folder in the document browser, in the folder that holds it, where a tap opens it, and SHALL ask for no folder access; here and in LINKS-24.1, a link leads to a folder if the app can see one at its address or, where iOS keeps the app from looking, if the address ends in `/`; a folder out of reach whose address has no final `/` can't be told from a file, so the app SHALL ask for access to it as to a file (LINKS-7.3) and, once the owner has chosen a folder that holds it, show it in the document browser in the same way; and a package, a folder iOS shows as one file, such as `Report.pages`, counts as a file (LINKS-5.1).
 
 #### Scenario: a folder beside the document's own
 
@@ -410,9 +415,19 @@ WHEN the owner taps a link to a folder, the app SHALL close the document and sho
 - **WHEN** iOS keeps `../Days/` out of the app's reach, and the owner taps the link
 - **THEN** the app asks for no folder access, and the document browser shows `Trips` with `Days` in it
 
+#### Scenario: a folder out of reach that looks like a file
+
+- **WHEN** iOS keeps `../Days` out of the app's reach, and the owner taps the link, then `Choose Folder`, and chooses `Trips`
+- **THEN** an alert asks `Allow access to “Days”?` as for a file, naming `Trips`, and once `Trips` is chosen, the document closes and the document browser shows `Trips` with `Days` in it
+
+#### Scenario: a package
+
+- **WHEN** the owner taps a link to `Report.pages`, a folder on disk that iOS shows as one file
+- **THEN** the document stays open, and the reader shows `Margin can’t show “Report.pages”.` (LINKS-5.1)
+
 ### Requirement: LINKS-24.1 Folders the document browser doesn't show
 
-IF iOS can't show a folder in the document browser, or a page goes to one without the owner tapping a link to it, as when a script sets the page's location, THEN the app SHALL keep the document open and ask for no folder access, and the reader SHALL show a page reading `Margin can’t show “<folder>”.`, with `Go Back`, wherever the folder is.
+IF iOS can't show a folder in the document browser, or a page goes to one without the owner tapping a link to it, as when a script sets the page's location or clicks the link, THEN the app SHALL keep the document open and ask for no folder access, and the reader SHALL show a page reading `Margin can’t show “<folder>”.`, with `Go Back`, wherever the folder is, although LOCALFILES-8.1 answers everything else that is not a regular file as if it did not exist.
 
 #### Scenario: a folder of the system's
 
@@ -421,8 +436,8 @@ IF iOS can't show a folder in the document browser, or a page goes to one withou
 
 #### Scenario: a script
 
-- **WHEN** the owner taps an HTML document's `<button>` whose script sets `location` to `Photos/`, a folder beside the document
-- **THEN** the document stays open, and the reader shows `Margin can’t show “Photos”.`, with `Go Back`
+- **WHEN** the owner taps an HTML document's `<button>` whose script sets `location` to `Photos/`, a folder beside the document, then `Go Back`, then one whose script clicks a link to `Photos/`
+- **THEN** each time the document stays open, and the reader shows `Margin can’t show “Photos”.`, with `Go Back`
 
 ### Requirement: LINKS-25.1 (manual) Opening a link without touch
 
@@ -437,3 +452,12 @@ WHEN the owner opens a link with the Return key of a hardware keyboard, with Voi
 
 - **WHEN** the same page's script clicks a link to `https://margin.invalid/click` as the page loads
 - **THEN** no browser opens, and the alert of LINKS-19.1 asks
+
+### Requirement: LINKS-26.1 (manual) Folders out of reach on a device
+
+WHEN the owner, on a device, taps a link to a folder that Margin has no access to, the app SHALL show the folder in the document browser as LINKS-23.1 describes, asking for access first only if the address doesn't end in `/`, or, if iOS doesn't show it, the page of LINKS-24.1.
+
+#### Scenario: in On My iPhone and in iCloud Drive
+
+- **WHEN** `Trips/Notes/Trip.md`, in On My iPhone and again in iCloud Drive, links to `../Days/` and to `../Days`, no folder has been granted, and the owner taps each link, choosing `Trips` when asked
+- **THEN** for `../Days/` the app asks for nothing, and for `../Days` it asks `Allow access to “Days”?` first; each time the document browser then shows `Trips` with `Days` in it

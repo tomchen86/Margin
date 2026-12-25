@@ -152,17 +152,17 @@ The extension SHALL load no file but the shared one: no image, stylesheet, scrip
 
 ### Requirement: VIEW-12.1 Links in the sheet
 
-WHEN the owner taps a link in the sheet, the sheet SHALL scroll to its heading for a link to a heading on the page, as LINKS-4.1 describes, and for any other link, to a file, the web, or another app, SHALL stay on the page and open nothing (ADR-0006).
+WHEN the owner taps a link in the sheet, the sheet SHALL scroll to its heading for a link to a heading on the page, as LINKS-4.1 describes, and for any other link, to a file, a folder, the web, or another app, SHALL stay on the page and open nothing (ADR-0006).
 
 #### Scenario: a heading on the page
 
 - **WHEN** the owner taps `[Jump to later](#later)`, and `## Later` is far down the page
 - **THEN** `Later` sits just below the sheet's toolbar, and there is no `Go Back`
 
-#### Scenario: another document
+#### Scenario: another document, and a folder
 
-- **WHEN** the owner taps `[Other](Other.md)`, and `Other.md` lies next to the document
-- **THEN** the sheet still shows the document, titled `Notes`, with no `Go Back`
+- **WHEN** the owner taps `[Other](Other.md)`, then `[Photos](Photos/)`, a file and a folder next to the document
+- **THEN** each time the sheet still shows the document, titled `Notes`, with no `Go Back`
 
 #### Scenario: a web link
 

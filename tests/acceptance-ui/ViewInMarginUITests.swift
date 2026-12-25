@@ -338,16 +338,19 @@ final class ViewInMarginUITests: XCTestCase {
         XCTAssertFalse(browser.app.buttons["Go Back"].waitForExistence(timeout: 5), "and there is no Go Back")
     }
 
-    func test_VIEW_12_1_staysOnThePageForALinkToAFile() throws {
+    func test_VIEW_12_1_staysOnThePageForALinkToAFileOrAFolder() throws {
         let browser = try DocumentBrowser.launch(with: [
-            "Notes.md": "# Notes\n\nLychee orchard: [Other](Other.md)\n", "Other.md": "# Other\n\nMango orchard\n",
+            "Notes.md": "# Notes\n\nLychee orchard: [Other](Other.md), [Photos](Photos/)\n",
+            "Other.md": "# Other\n\nMango orchard\n", "Photos/List.md": "# List\n",
         ])
         let sheet = browser.view("Notes", titled: "Notes")
-        tapLink("Other", in: browser)
-        XCTAssertFalse(sheet.shows("Mango orchard", timeout: 5), "the sheet does not show Other.md")
-        XCTAssertTrue(sheet.shows("Lychee orchard", timeout: 1), "it still shows the document")
-        XCTAssertTrue(sheet.toolbar.exists, "still titled Notes")
-        XCTAssertFalse(browser.app.buttons["Go Back"].exists, "with no Go Back")
+        for (link, shown) in [("Other", "Mango orchard"), ("Photos", "can’t show")] {
+            tapLink(link, in: browser)
+            XCTAssertFalse(sheet.shows(shown, timeout: 5), "the sheet does not follow the link \(link)")
+            XCTAssertTrue(sheet.shows("Lychee orchard", timeout: 1), "it still shows the document")
+            XCTAssertTrue(sheet.toolbar.exists, "still titled Notes")
+            XCTAssertFalse(browser.app.buttons["Go Back"].exists, "with no Go Back")
+        }
     }
 
     /// A guard more than a check: `margin.invalid` never loads, and the simulator refuses to open it

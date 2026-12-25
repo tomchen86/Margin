@@ -575,6 +575,24 @@ final class LinksUITests: XCTestCase {
         XCTAssertTrue(browser.readerShows("Kumquat orchard"), "the reader stays on the page")
     }
 
+    func test_LINKS_21_1_asksForAccessToAFileAndShowsAFolderOutOfReach() throws {
+        let browser = try DocumentBrowser.files(
+            [
+                "Trips/Notes/Page.html": "<!doctype html><title>Kumquats</title><p>Kumquat orchard</p>\n"
+                    + #"<p><a href="../Days/Day 1.md" target="_blank">day one</a></p>"# + "\n"
+                    + #"<p><a href="../Days/" target="_blank">all days</a></p>"# + "\n",
+                "Trips/Days/Day 1.md": "# Day 1\n\nMango orchard\n",
+            ], arguments: DocumentBrowser.deviceSandbox)
+        browser.launchOpening("Trips/Notes/Page.html")
+        XCTAssertTrue(browser.readerShows("Kumquat orchard"), "the reader shows Page.html")
+        tapLink("day one", in: browser)
+        browser.assertAsksForAccess(to: "Day 1.md", saying: DocumentBrowser.linkMessage(naming: "Trips"))
+        XCTAssertFalse(browser.anyAccessOffer.exists, "the alert asks, not a button")
+        browser.tapInAlert("Cancel")
+        tapLink("all days", in: browser)
+        assertBrowserShows("Days", beside: "Notes", in: browser)
+    }
+
     // MARK: Folders
 
     func test_LINKS_23_1_showsTheFolderInTheDocumentBrowser() throws {
@@ -592,7 +610,7 @@ final class LinksUITests: XCTestCase {
         }
         tapLink("across", in: browser)
         assertBrowserShows("Days", beside: "Notes", in: browser)
-        browser.cell("Days").tap()
+        openFolder("Days", listing: "Day 1", in: browser)
         browser.open("Day 1")
         XCTAssertTrue(browser.readerShows("Mango orchard"), "the folder opens, and a document in it")
     }
@@ -602,6 +620,28 @@ final class LinksUITests: XCTestCase {
         tapLink("across", in: browser)
         assertBrowserShows("Days", beside: "Notes", in: browser)
         assertAsksForNoAccess(in: browser)
+    }
+
+    /// Without the final `/`, the address looks like a file's wherever iOS keeps the app from looking.
+    /// `-SimulateSandbox` has to keep it from looking here, as iOS does on a device: the simulator
+    /// would let it see that `Days` is a folder.
+    func test_LINKS_23_1_asksForAccessToAFolderThatLooksLikeAFileThenShowsIt() throws {
+        let browser = try openDocument(linkingTo: ["across": "../Days"], arguments: DocumentBrowser.deviceSandbox)
+        tapLink("across", in: browser)
+        browser.assertAsksForAccess(to: "Days", saying: DocumentBrowser.linkMessage(naming: "Trips"))
+        browser.tapInAlert("Choose Folder")
+        browser.assertPickerShows("Trips", listing: "Days")
+        browser.chooseFolderInPicker()
+        assertBrowserShows("Days", beside: "Notes", in: browser)
+    }
+
+    func test_LINKS_23_1_treatsAPackageAsAFile() throws {
+        let browser = try openNotes([
+            "Notes.md": "# Notes\n\nLychee orchard: [the report](Report.pages)\n",
+            "Report.pages/Index.txt": "Papaya orchard",
+        ])
+        tapLink("the report", in: browser)
+        assertCannotShow("Report.pages", in: browser)
     }
 
     func test_LINKS_24_1_saysWhenTheBrowserCantShowAFolder() throws {
@@ -615,13 +655,19 @@ final class LinksUITests: XCTestCase {
     func test_LINKS_24_1_keepsTheDocumentOpenForAScript() throws {
         let browser = try DocumentBrowser.files([
             "Page.html": "<!doctype html><title>Kumquats</title><p>Kumquat orchard</p>\n"
-                + #"<button onclick="location = 'Photos/'">Album</button>"# + "\n",
+                + #"<p><button onclick="location = 'Photos/'">Album</button></p>"# + "\n"
+                + #"<p><button onclick="document.getElementById('album').click()">Slides</button></p>"# + "\n"
+                + #"<p><a id="album" href="Photos/">a link</a></p>"# + "\n",
             "Photos/List.md": "# List\n",
         ])
         browser.launchOpening("Page.html")
-        XCTAssertTrue(browser.readerShows("Kumquat orchard"), "the reader shows Page.html")
-        browser.app.webViews.buttons["Album"].firstMatch.tap()
-        assertCannotShow("Photos", in: browser)
+        for name in ["Album", "Slides"] {
+            XCTAssertTrue(browser.readerShows("Kumquat orchard"), "the reader shows Page.html")
+            browser.app.webViews.buttons[name].firstMatch.tap()
+            assertCannotShow("Photos", in: browser)
+            goBack(in: browser).tap()
+        }
+        XCTAssertTrue(browser.readerShows("Kumquat orchard"), "Go Back returns to the document")
     }
 
     /// Checks that the document is closed and the document browser shows `folder` and, in the same
@@ -632,11 +678,29 @@ final class LinksUITests: XCTestCase {
     ) {
         // The browser slides up over the document as it closes, so its cells exist before they can be tapped.
         let cell = browser.cell(folder)
-        let shown = NSPredicate { _, _ in cell.exists && cell.isHittable }
+        let page = browser.app.webViews.firstMatch
+        let shown = NSPredicate { _, _ in cell.exists && cell.isHittable && !(page.exists && page.isHittable) }
         XCTAssertEqual(
-            XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: shown, object: nil)], timeout: 15), .completed,
+            XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: shown, object: nil)], timeout: 30), .completed,
             "the document browser shows \(folder), in front of the document", file: file, line: line)
         XCTAssertTrue(browser.cell(other).exists, "in the folder that holds it", file: file, line: line)
+    }
+
+    /// Taps the folder `name` in the document browser until the browser lists `entry`, which is in it.
+    /// On a slow runner the browser can drop a tap that arrives before it handles taps, as
+    /// ``DocumentBrowser/open(_:file:line:)`` says.
+    private func openFolder(
+        _ name: String, listing entry: String, in browser: DocumentBrowser, file: StaticString = #filePath,
+        line: UInt = #line
+    ) {
+        let folder = browser.cell(name)
+        for _ in 1...3 where folder.exists && folder.isHittable {
+            folder.tap()
+            if browser.cell(entry).waitForExistence(timeout: 10) { return }
+        }
+        XCTAssertTrue(
+            browser.cell(entry).waitForExistence(timeout: 30), "\(name) opens and lists \(entry)", file: file,
+            line: line)
     }
 
     /// Checks that the reader says it can't show `folder`, with `Go Back`.
@@ -644,8 +708,7 @@ final class LinksUITests: XCTestCase {
         _ folder: String, in browser: DocumentBrowser, file: StaticString = #filePath, line: UInt = #line
     ) {
         XCTAssertTrue(
-            browser.readerShows("Margin can’t show “\(folder)”.", timeout: 10), "the reader says so", file: file,
-            line: line)
+            browser.readerShows("Margin can’t show “\(folder)”."), "the reader says so", file: file, line: line)
         XCTAssertTrue(goBack(in: browser).waitForExistence(timeout: 10), "with Go Back", file: file, line: line)
         assertAsksForNoAccess(in: browser, file: file, line: line)
     }
