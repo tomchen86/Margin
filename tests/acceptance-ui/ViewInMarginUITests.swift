@@ -359,6 +359,75 @@ final class ViewInMarginUITests: XCTestCase {
         sheet.done()
     }
 
+    // MARK: A file that can't be read
+
+    func test_VIEW_17_1_VIEW_18_1_saysWhenNoFileComesAndAsksForItAgain() throws {
+        let name = "Mailed \(UUID().uuidString.prefix(8))"
+        let contents = Data("# Mailed\n\nLychee orchard, \(name)\n".utf8)
+        let browser = try DocumentBrowser.files(["\(name).md": contents])
+        browser.launchSharingCopy(of: "\(name).md")
+        XCTAssertTrue(browser.revealViewInMargin(), "the share sheet offers View in Margin")
+        // Margin, the app that shares it, reads the file when it is asked for it, and can't any more.
+        let file = browser.folder.appending(path: "\(name).md")
+        try FileManager.default.removeItem(at: file)
+        browser.viewInMarginAction.tap()
+        let untitled = MarginSheet(app: browser.app, title: nil)
+        XCTAssertTrue(untitled.toolbar.waitForExistence(timeout: 30), "the sheet opens, with Done")
+        // iOS's own words for a missing file, not the share sheet's, which name a type to load.
+        let reason = CocoaError(.fileReadNoSuchFile, userInfo: [NSFilePathErrorKey: file.path]).localizedDescription
+        assertCantOpenThisFile(because: reason, in: untitled)
+        XCTAssertEqual(
+            untitled.toolbar.staticTexts.allElementsBoundByIndex.map(\.label).filter { !$0.isEmpty }, [],
+            "the sheet has no title")
+        untitled.openMore()
+        XCTAssertFalse(browser.app.buttons["View Source"].exists, "the More menu offers no View Source")
+        // A tap beside the menu closes it.
+        browser.app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.9)).tap()
+        XCTAssertTrue(browser.app.buttons["Find"].firstMatch.waitForNonExistence(timeout: 5), "the menu closes")
+
+        browser.tryAgain.tap()
+        Thread.sleep(forTimeInterval: 3)
+        assertCantOpenThisFile(because: reason, in: untitled)
+
+        try contents.write(to: file)
+        browser.tryAgain.tap()
+        let sheet = MarginSheet(app: browser.app, title: name)
+        XCTAssertTrue(sheet.shows("Lychee orchard"), "Try Again asks for the file again, which comes now")
+        XCTAssertTrue(sheet.toolbar.waitForExistence(timeout: 10), "and the sheet is titled \(name)")
+        XCTAssertFalse(sheet.shows("can’t open", timeout: 1), "in place of the message")
+        sheet.done()
+        XCTAssertTrue(try ExtensionStorage.find().holdsNoCopy(of: contents), "and Done leaves no copy (VIEW-16.2)")
+    }
+
+    func test_VIEW_19_1_saysWhyTheFileCantBeReadAndTriesAgain() throws {
+        let browser = try DocumentBrowser.launch(with: ["Notes.md": "# Notes\n\nLychee orchard\n"])
+        browser.share("Notes")
+        XCTAssertTrue(browser.offersViewInMargin(), "the share sheet offers View in Margin")
+        try browser.lock("Notes.md")
+        let sheet = browser.chooseViewInMargin(titled: "Notes")
+        browser.assertCantOpen("Notes.md", because: DocumentBrowser.noPermission)
+        try browser.unlock("Notes.md")
+        browser.tryAgain.tap()
+        XCTAssertTrue(sheet.shows("Lychee orchard"), "Try Again shows the file, which can be read now")
+        XCTAssertFalse(sheet.shows("can’t open", timeout: 1), "in place of the message")
+        XCTAssertTrue(sheet.button("Contents").waitForExistence(timeout: 10), "with its Contents")
+        sheet.done()
+    }
+
+    /// Checks that `sheet` reads `Margin can’t open this file.`, then `reason` and nothing else, and
+    /// offers `Try Again`.
+    private func assertCantOpenThisFile(
+        because reason: String, in sheet: MarginSheet, file: StaticString = #filePath, line: UInt = #line
+    ) {
+        let message = "Margin can’t open this file."
+        XCTAssertTrue(sheet.shows(message), "the sheet says it can't open the file", file: file, line: line)
+        let tryAgain = sheet.app.buttons["Try Again"].firstMatch
+        XCTAssertTrue(tryAgain.waitForExistence(timeout: 5), "and offers Try Again", file: file, line: line)
+        let others = sheet.app.webViews.staticTexts.allElementsBoundByIndex.map(\.label)
+            .filter { !$0.isEmpty && $0 != message && $0 != "Try Again" }
+        XCTAssertEqual(others, [reason], "and says why", file: file, line: line)
+    }
+
     // MARK: Helpers
 
     private func tapLink(

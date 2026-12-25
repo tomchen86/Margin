@@ -186,13 +186,14 @@ extension DocumentBrowser {
 @MainActor
 struct MarginSheet {
     let app: XCUIApplication
-    /// The title the sheet's toolbar shows.
-    let title: String
+    /// The title the sheet's toolbar shows, or nil for the sheet whatever its title.
+    let title: String?
 
     /// The sheet's toolbar: the navigation bar with `Done` that shows ``title``.
     var toolbar: XCUIElement {
-        app.navigationBars.containing(.button, identifier: "Done")
-            .containing(NSPredicate(format: "label == %@", title)).firstMatch
+        let bars = app.navigationBars.containing(.button, identifier: "Done")
+        guard let title else { return bars.firstMatch }
+        return bars.containing(NSPredicate(format: "label == %@", title)).firstMatch
     }
 
     /// The button labelled `label` in the sheet's toolbar.
