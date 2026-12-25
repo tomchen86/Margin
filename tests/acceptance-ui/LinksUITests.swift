@@ -200,23 +200,110 @@ final class LinksUITests: XCTestCase {
 
     // MARK: Out of reach
 
-    func test_LINKS_7_2_offersAccessThenOpensALinkOutOfReach() throws {
+    func test_LINKS_7_3_asksForAccessThenOpensALinkOutOfReach() throws {
+        let browser = try openTrip()
+        tapLink("day one", in: browser)
+        browser.assertAsksForAccess(to: "Day 1.md", saying: DocumentBrowser.linkMessage(naming: "Trips"))
+        XCTAssertFalse(browser.anyAccessOffer.exists, "the alert asks, not a button")
+        browser.tapInAlert("Choose Folder")
+        browser.assertPickerShows("Trips", listing: "Days")
+        browser.chooseFolderInPicker()
+        XCTAssertTrue(browser.readerShows("Mango orchard"), "once granted, the reader shows Day 1.md")
+        assertTitle("Day 1", in: browser)
+        XCTAssertFalse(browser.anyAccessOffer.exists, "with nothing more to ask for")
+        XCTAssertTrue(goBack(in: browser).waitForExistence(timeout: 10), "with Go Back")
+        goBack(in: browser).tap()
+        XCTAssertTrue(browser.readerShows("Lychee orchard"), "Go Back returns to Trip.md")
+        assertNoGoBack(in: browser)
+    }
+
+    func test_LINKS_16_1_staysOnThePageAndAsksAgainAfterCancel() throws {
+        let browser = try openTrip()
+        tapLink("day one", in: browser)
+        browser.assertAsksForAccess(to: "Day 1.md", saying: DocumentBrowser.linkMessage(naming: "Trips"))
+        browser.tapInAlert("Cancel")
+        XCTAssertFalse(browser.pickerOpens(timeout: 3), "Cancel opens no folder picker")
+        assertStaysOnTrip(in: browser)
+
+        tapLink("day one", in: browser)
+        browser.assertAsksForAccess(to: "Day 1.md", saying: DocumentBrowser.linkMessage(naming: "Trips"))
+        browser.tapInAlert("Choose Folder")
+        browser.assertPickerShows("Trips", listing: "Days")
+        browser.swipePickerAway()
+        assertStaysOnTrip(in: browser)
+
+        tapLink("day one", in: browser)
+        browser.assertAsksForAccess(to: "Day 1.md", saying: DocumentBrowser.linkMessage(naming: "Trips"))
+    }
+
+    func test_LINKS_16_1_staysOnThePageAndAsksAgainAfterAFolderWithoutTheFile() throws {
+        let browser = try openTrip()
+        tapLink("day one", in: browser)
+        browser.assertAsksForAccess(to: "Day 1.md", saying: DocumentBrowser.linkMessage(naming: "Trips"))
+        browser.tapInAlert("Choose Folder")
+        browser.assertPickerShows("Trips", listing: "Days")
+        // Notes holds Trip.md and not Day 1.md.
+        browser.openInPicker("Notes", listing: "Trip")
+        browser.chooseFolderInPicker()
+        XCTAssertFalse(browser.readerShows("Mango orchard", timeout: 5), "Notes gives no access to Day 1.md")
+        assertStaysOnTrip(in: browser)
+        tapLink("day one", in: browser)
+        browser.assertAsksForAccess(to: "Day 1.md", saying: DocumentBrowser.linkMessage(naming: "Trips"))
+    }
+
+    func test_LINKS_17_1_keepsALinksAlertApartFromThePagesButton() throws {
+        let browser = try openTrip(showing: "![photo](images/photo.png)")
+        XCTAssertTrue(browser.anyAccessOffer.waitForExistence(timeout: 30), "the page offers access for its photo")
+        tapLink("day one", in: browser)
+        browser.assertAsksForAccess(to: "Day 1.md", saying: DocumentBrowser.linkMessage(naming: "Trips"))
+        browser.tapInAlert("Cancel")
+        XCTAssertTrue(browser.anyAccessOffer.waitForExistence(timeout: 10), "the button is still there")
+        browser.anyAccessOffer.tap()
+        // Notes holds Trip.md and the photo. Trips, which the link needs, is not the page's to ask for.
+        browser.assertAsksForAccess(to: "Notes", saying: DocumentBrowser.pageMessage(naming: "Notes"))
+        browser.tapInAlert("Cancel")
+
+        tapLink("day one", in: browser)
+        browser.tapInAlert("Choose Folder")
+        browser.assertPickerShows("Trips", listing: "Days")
+        browser.chooseFolderInPicker()
+        XCTAssertTrue(browser.readerShows("Mango orchard"), "once granted, the reader shows Day 1.md")
+        goBack(in: browser).tap()
+        XCTAssertTrue(browser.readerShows("Lychee orchard"), "Go Back returns to Trip.md")
+        XCTAssertTrue(browser.readerShowsImage("photo"), "which shows its photo now, as Trips holds that too")
+        XCTAssertFalse(browser.anyAccessOffer.waitForExistence(timeout: 5), "with nothing more to ask for")
+    }
+
+    /// Opens `Trips/Notes/Trip.md`, with files read as on a device: it holds `extra` and links to
+    /// `../Days/Day 1.md`, out of reach like the photo `images/photo.png` beside it.
+    private func openTrip(showing extra: String = "", file: StaticString = #filePath, line: UInt = #line) throws
+        -> DocumentBrowser
+    {
         let browser = try DocumentBrowser.files(
             [
-                "Trips/Notes/Trip.md": Data("# Trip\n\nLychee orchard: [day one](<../Days/Day 1.md>)\n".utf8),
+                "Trips/Notes/Trip.md": Data(
+                    "# Trip\n\nLychee orchard: [day one](<../Days/Day 1.md>)\n\n\(extra)\n".utf8),
+                "Trips/Notes/images/photo.png": DocumentBrowser.photo(),
                 "Trips/Days/Day 1.md": Data("# Day 1\n\nMango orchard\n".utf8),
             ],
             arguments: DocumentBrowser.deviceSandbox)
         browser.launchOpening("Trips/Notes/Trip.md")
-        XCTAssertTrue(browser.readerShows("Lychee orchard"))
-        tapLink("day one", in: browser)
-        let offer = browser.accessOffer(naming: "Trips")
-        XCTAssertTrue(offer.waitForExistence(timeout: 30), "the reader offers access to Trips")
-        offer.tap()
-        let open = browser.app.navigationBars.containing(.button, identifier: "Open").firstMatch.buttons["Open"]
-        XCTAssertTrue(open.waitForExistence(timeout: 30), "the folder picker opens")
-        open.tap()
-        XCTAssertTrue(browser.readerShows("Mango orchard"), "once granted, the reader shows Day 1.md")
+        XCTAssertTrue(browser.readerShows("Lychee orchard"), "the reader shows Trip.md", file: file, line: line)
+        return browser
+    }
+
+    /// Checks that the reader still shows Trip.md as it was: its text and title, no `Go Back`, and
+    /// neither a button nor an alert that asks for access to the link's file.
+    private func assertStaysOnTrip(
+        in browser: DocumentBrowser, file: StaticString = #filePath, line: UInt = #line
+    ) {
+        XCTAssertTrue(browser.readerShows("Lychee orchard"), "the reader still shows Trip.md", file: file, line: line)
+        assertTitle("Trip", in: browser, file: file, line: line)
+        XCTAssertFalse(
+            browser.anyAccessOffer.waitForExistence(timeout: 5), "no button offers access", file: file, line: line)
+        XCTAssertFalse(
+            browser.app.alerts.firstMatch.exists, "no alert asks before the next tap", file: file, line: line)
+        XCTAssertFalse(goBack(in: browser).exists, "there is no Go Back", file: file, line: line)
     }
 
     // MARK: Commands

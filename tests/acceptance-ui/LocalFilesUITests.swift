@@ -7,7 +7,7 @@ final class LocalFilesUITests: XCTestCase {
         continueAfterFailure = false
     }
 
-    func test_LOCALFILES_2_2_offersTheDocumentsFolderAndOpensThePickerThere() throws {
+    func test_LOCALFILES_2_3_LOCALFILES_10_1_asksForTheDocumentsFolderThenOpensThePickerThere() throws {
         let browser = try DocumentBrowser.files(
             [
                 "Notes/Trip.md": Data("# Trip\n\nLychee orchard\n\n![photo](images/photo.png)\n".utf8),
@@ -17,14 +17,14 @@ final class LocalFilesUITests: XCTestCase {
         browser.launchOpening("Notes/Trip.md")
         XCTAssertTrue(browser.readerShows("Lychee orchard"))
         XCTAssertFalse(browser.readerShowsImage("photo", timeout: 1), "the image is out of reach")
-        let offer = browser.accessOffer(naming: "Notes")
-        XCTAssertTrue(offer.waitForExistence(timeout: 30), "the reader offers access to Notes")
-        assertAtTheBottom(offer, in: browser)
-        offer.tap()
-        try assertPickerShows("Notes", listing: "images", in: browser)
+        assertOffersAccessAtTheBottom(in: browser)
+        browser.accessOffer.tap()
+        browser.assertAsksForAccess(to: "Notes", saying: DocumentBrowser.pageMessage(naming: "Notes"))
+        browser.tapInAlert("Choose Folder")
+        browser.assertPickerShows("Notes", listing: "images")
     }
 
-    func test_LOCALFILES_2_2_offersTheFolderHoldingTheDocumentAndTheBlockedFile() throws {
+    func test_LOCALFILES_2_3_LOCALFILES_10_1_asksForTheFolderHoldingTheDocumentAndTheBlockedFile() throws {
         let browser = try DocumentBrowser.files(
             [
                 "Trips/Notes/Trip.md": Data("# Trip\n\nMango orchard\n\n![photo](../Shared/photo.png)\n".utf8),
@@ -33,11 +33,17 @@ final class LocalFilesUITests: XCTestCase {
             arguments: DocumentBrowser.deviceSandbox)
         browser.launchOpening("Trips/Notes/Trip.md")
         XCTAssertTrue(browser.readerShows("Mango orchard"))
-        let offer = browser.accessOffer(naming: "Trips")
-        XCTAssertTrue(offer.waitForExistence(timeout: 30), "the reader offers access to Trips, not Notes")
-        assertAtTheBottom(offer, in: browser)
-        offer.tap()
-        try assertPickerShows("Trips", listing: "Shared", in: browser)
+        assertOffersAccessAtTheBottom(in: browser)
+        browser.accessOffer.tap()
+        browser.assertAsksForAccess(to: "Trips", saying: DocumentBrowser.pageMessage(naming: "Trips"))
+        browser.tapInAlert("Cancel")
+        XCTAssertFalse(browser.pickerOpens(timeout: 3), "Cancel opens no folder picker")
+        XCTAssertTrue(browser.readerShows("Mango orchard"), "and leaves the page")
+        assertOffersAccessAtTheBottom(in: browser)
+        browser.accessOffer.tap()
+        browser.assertAsksForAccess(to: "Trips", saying: DocumentBrowser.pageMessage(naming: "Trips"))
+        browser.tapInAlert("Choose Folder")
+        browser.assertPickerShows("Trips", listing: "Shared")
     }
 
     func test_LOCALFILES_3_1_aGrantReloadsThePageAndLastsAcrossLaunches() throws {
@@ -51,11 +57,11 @@ final class LocalFilesUITests: XCTestCase {
             ],
             arguments: DocumentBrowser.deviceSandbox)
         browser.launchOpening("Notes/Trip.md")
-        let offer = browser.accessOffer(naming: "Notes")
-        XCTAssertTrue(offer.waitForExistence(timeout: 30), "the reader offers access to Notes")
-        offer.tap()
-        try assertPickerShows("Notes", listing: "images", in: browser)
-        browser.app.buttons["Open"].firstMatch.tap()
+        XCTAssertTrue(browser.anyAccessOffer.waitForExistence(timeout: 30), "the page offers access")
+        browser.anyAccessOffer.tap()
+        browser.tapInAlert("Choose Folder")
+        browser.assertPickerShows("Notes", listing: "images")
+        browser.chooseFolderInPicker()
         XCTAssertTrue(browser.readerShowsImage("photo"), "the page reloads and shows the image")
         XCTAssertFalse(
             browser.anyAccessOffer.waitForExistence(timeout: 10),
@@ -110,45 +116,62 @@ final class LocalFilesUITests: XCTestCase {
             arguments: DocumentBrowser.deviceSandbox)
         browser.launchOpening("Notes/Trip.md")
         XCTAssertTrue(browser.readerShows("Fig orchard"))
-        let offer = browser.accessOffer(naming: "Notes")
-        XCTAssertTrue(
-            offer.waitForExistence(timeout: 30),
-            "the reader offers Notes, which holds the document and the photo: \(browser.anyAccessOffer.label)")
-        // Once the page has settled, Notes is still the only folder offered.
-        let otherOffer = browser.app.buttons.matching(
-            NSPredicate(format: "label BEGINSWITH 'Allow Access to' AND label != %@", "Allow Access to “Notes”")
-        ).firstMatch
-        XCTAssertFalse(otherOffer.waitForExistence(timeout: 5), "no other folder is offered: \(otherOffer.label)")
-        XCTAssertTrue(offer.exists, "Notes is still offered")
+        XCTAssertTrue(browser.anyAccessOffer.waitForExistence(timeout: 30), "the page offers access for the photo")
+        // Once the page has settled, Notes, which holds the document and the photo, is the folder asked for.
+        Thread.sleep(forTimeInterval: 5)
+        browser.anyAccessOffer.tap()
+        browser.assertAsksForAccess(to: "Notes", saying: DocumentBrowser.pageMessage(naming: "Notes"))
     }
 
-    /// Checks that `offer` is a button near the bottom of the window, not part of an alert.
-    private func assertAtTheBottom(
-        _ offer: XCUIElement, in browser: DocumentBrowser, file: StaticString = #filePath, line: UInt = #line
+    func test_LOCALFILES_11_1_loadsWhatAnotherFolderHoldsAndAsksAgainForTheRest() throws {
+        let browser = try DocumentBrowser.files(
+            [
+                "Trips/Notes/Trip.md": Data(
+                    "# Trip\n\nPlum orchard\n\n![photo](images/photo.png)\n\n![map](../Shared/map.png)\n".utf8),
+                "Trips/Notes/images/photo.png": DocumentBrowser.photo(),
+                "Trips/Shared/map.png": DocumentBrowser.photo(),
+            ],
+            arguments: DocumentBrowser.deviceSandbox)
+        browser.launchOpening("Trips/Notes/Trip.md")
+        XCTAssertTrue(browser.readerShows("Plum orchard"))
+        XCTAssertTrue(browser.anyAccessOffer.waitForExistence(timeout: 30), "the page offers access")
+        browser.anyAccessOffer.tap()
+        browser.assertAsksForAccess(to: "Trips", saying: DocumentBrowser.pageMessage(naming: "Trips"))
+        browser.tapInAlert("Choose Folder")
+        browser.assertPickerShows("Trips", listing: "Shared")
+        // Notes holds the photo and not the map.
+        browser.openInPicker("Notes", listing: "images")
+        browser.chooseFolderInPicker()
+        XCTAssertTrue(browser.readerShowsImage("photo"), "the photo in Notes shows: the grant is kept")
+        XCTAssertFalse(browser.readerShowsImage("map", timeout: 1), "the map, in Shared, doesn't")
+        XCTAssertTrue(browser.anyAccessOffer.waitForExistence(timeout: 10), "the button stays, for the map")
+        XCTAssertFalse(browser.app.alerts.firstMatch.exists, "and asks nothing until it is tapped")
+        browser.anyAccessOffer.tap()
+        browser.assertAsksForAccess(to: "Trips", saying: DocumentBrowser.pageMessage(naming: "Trips"))
+        browser.tapInAlert("Choose Folder")
+        browser.assertPickerShows("Trips", listing: "Shared")
+        // The test's own folder contains Trips.
+        browser.goUpInPicker(to: browser.folder.lastPathComponent, listing: "Trips")
+        browser.chooseFolderInPicker()
+        XCTAssertTrue(browser.readerShowsImage("map"), "a folder that contains the one named serves the map")
+        XCTAssertTrue(browser.readerShowsImage("photo", timeout: 5), "and the photo")
+        XCTAssertFalse(browser.anyAccessOffer.waitForExistence(timeout: 5), "and the button is gone")
+    }
+
+    /// Checks that the page shows its `Allow Access` button, at the bottom of the window, and has not
+    /// asked in an alert or a sheet.
+    private func assertOffersAccessAtTheBottom(
+        in browser: DocumentBrowser, file: StaticString = #filePath, line: UInt = #line
     ) {
+        let offer = browser.accessOffer
+        XCTAssertTrue(
+            offer.waitForExistence(timeout: 30),
+            "a button reads Allow Access, and nothing more: \(browser.accessOfferLabels)", file: file, line: line)
         XCTAssertEqual(browser.app.alerts.count, 0, "no alert", file: file, line: line)
         XCTAssertEqual(browser.app.sheets.count, 0, "no sheet, such as a confirmation dialog", file: file, line: line)
         let window = browser.app.windows.firstMatch.frame
         XCTAssertGreaterThan(offer.frame.minY, window.midY, "in the lower half: \(offer.frame)", file: file, line: line)
         XCTAssertLessThanOrEqual(
             window.maxY - offer.frame.maxY, 120, "at the bottom: \(offer.frame) in \(window)", file: file, line: line)
-    }
-
-    /// Checks that the system folder picker is open in the folder `name`, listing `entry`. Both are
-    /// looked up in the picker itself, by the navigation bar that holds its Open button and by cells
-    /// the owner can tap, since the document browser behind the reader may show the same folder.
-    private func assertPickerShows(
-        _ name: String, listing entry: String, in browser: DocumentBrowser,
-        file: StaticString = #filePath, line: UInt = #line
-    ) throws {
-        let pickerBar = browser.app.navigationBars.containing(.button, identifier: "Open").firstMatch
-        XCTAssertTrue(pickerBar.waitForExistence(timeout: 30), "the folder picker opens", file: file, line: line)
-        let title = pickerBar.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", name + ",")).firstMatch
-        XCTAssertTrue(title.waitForExistence(timeout: 10), "the folder picker shows \(name)", file: file, line: line)
-        let cell = browser.cell(entry)
-        let listed = NSPredicate { _, _ in cell.exists && cell.isHittable }
-        XCTAssertEqual(
-            XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: listed, object: nil)], timeout: 10), .completed,
-            "the folder picker lists \(entry)", file: file, line: line)
     }
 }

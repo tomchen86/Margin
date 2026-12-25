@@ -105,14 +105,19 @@ IF the owner taps a link to a file that does not exist, THEN the reader SHALL sh
 - **WHEN** the owner taps a link to `missing.md`, which does not exist
 - **THEN** the reader shows `Margin can’t find “missing.md”.`, and `Go Back` returns to the document
 
-### Requirement: LINKS-7.2 Files out of reach
+### Requirement: LINKS-7.3 Files out of reach
 
-WHEN the owner taps a link to a file that LOCALFILES-2.2 offers a folder for, a regular file in the document's location that iOS keeps out of the app's reach, the app SHALL offer access to that folder as LOCALFILES-2.2 describes, and once the owner grants it (LOCALFILES-3.1), the reader SHALL show the file.
+WHEN the owner taps a link to a regular file in the document's location that iOS keeps out of the app's reach, as LOCALFILES-2.3 describes them, the app SHALL show an alert over the page, titled `Allow access to “<name>”?`, with the message `Next, choose the “<folder>” folder, or a folder that contains it, so its other files open too.`, naming the deepest folder that holds both the document and the file, and with the buttons `Cancel` and `Choose Folder`, which opens the folder picker as LOCALFILES-10.1 describes, and once the owner has chosen a folder that holds the file, the reader SHALL show the file, with `Go Back` to the page before.
 
 #### Scenario: a document in a sibling folder
 
 - **WHEN** `Trips/Notes/Trip.md` links to `../Days/Day 1.md`, iOS keeps it out of reach, and the owner taps the link
-- **THEN** the button `Allow Access to “Trips”` appears, and once the owner grants `Trips`, the reader shows `Day 1.md`
+- **THEN** an alert asks `Allow access to “Day 1.md”?` and says `Next, choose the “Trips” folder, or a folder that contains it, so its other files open too.`, while the reader still shows `Trip.md`, with no `Allow Access` button
+
+#### Scenario: access granted, and back
+
+- **WHEN** the owner then taps `Choose Folder`, chooses `Trips`, reads `Day 1.md`, and taps `Go Back`
+- **THEN** the reader shows `Day 1.md` as soon as `Trips` is chosen, and `Trip.md` again after `Go Back`, with no `Go Back` left
 
 ### Requirement: LINKS-8.1 Commands act on the page shown
 
@@ -196,3 +201,31 @@ WHILE the reader shows an audio or video file (LINKS-5.1), the reader SHALL show
 
 - **WHEN** an HTML document, and a Markdown document in its HTML, hold `<video src="Clip.mp4" autoplay muted>` and `<audio src="Birdsong.wav" autoplay>`
 - **THEN** in each, both keep `autoplay`, and the video gets no `playsinline`
+
+### Requirement: LINKS-16.1 Access not granted
+
+IF the owner taps `Cancel` in a link's alert (LINKS-7.3), closes the folder picker without choosing a folder, or chooses a folder that does not hold the file, which stays granted all the same (LOCALFILES-3.1), THEN the reader SHALL stay on the page, with no `Go Back` added and no `Allow Access` button for the link's file, and the app SHALL show the alert again the next time the owner taps the link, and not before.
+
+#### Scenario: Cancel, then a folder picker closed
+
+- **WHEN** the owner taps the link to `Day 1.md`, then `Cancel`; taps the link again, then `Choose Folder`, then swipes the folder picker down without choosing a folder; and taps the link once more
+- **THEN** both times the reader still shows `Trip.md`, with no `Allow Access` button, and each tap on the link shows the alert
+
+#### Scenario: a folder without the file
+
+- **WHEN** the alert names `Trips`, and the owner taps `Choose Folder` and chooses `Notes`, inside `Trips`, which holds `Trip.md` but not `Day 1.md`
+- **THEN** the reader still shows `Trip.md`, and a tap on the link shows the alert again, naming `Trips`
+
+### Requirement: LINKS-17.1 A link's file and the page's own
+
+WHILE a page shows the `Allow Access` button for files it loads by itself (LOCALFILES-2.3), a link's alert (LINKS-7.3) SHALL leave the button where it is, each of the two alerts SHALL name a folder for its own files alone, and a folder the owner chooses from either SHALL serve both.
+
+#### Scenario: Cancel on a link
+
+- **WHEN** `Trips/Notes/Trip.md` shows `images/photo.png` and links to `../Days/Day 1.md`, iOS keeps both out of reach, and the owner taps the link, then `Cancel`, then `Allow Access`
+- **THEN** the link's alert names the folder `Trips`, the button is there before and after it, and the button's alert names `Notes`
+
+#### Scenario: one folder for both
+
+- **WHEN** the owner taps the link, chooses `Trips`, which holds the photo too, reads `Day 1.md`, and taps `Go Back`
+- **THEN** `Trip.md` shows the photo, with no `Allow Access` button
