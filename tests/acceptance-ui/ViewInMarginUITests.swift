@@ -366,6 +366,19 @@ final class ViewInMarginUITests: XCTestCase {
         XCTAssertTrue(sheet.toolbar.exists, "still titled Notes")
     }
 
+    func test_LINKS_19_1_opensNothingAndDoesNotAskInTheSheet() throws {
+        let browser = try DocumentBrowser.launch(with: [
+            "Page.html": #"<!doctype html><p>Kumquat orchard</p><script>location = "sms:5551234"</script>"#
+        ])
+        let sheet = browser.view("Page", titled: "Page")
+        XCTAssertTrue(sheet.shows("Kumquat orchard"), "the sheet shows the page")
+        let messages = XCUIApplication(bundleIdentifier: "com.apple.MobileSMS")
+        XCTAssertFalse(messages.wait(for: .runningForeground, timeout: 5), "Messages does not open")
+        XCTAssertFalse(browser.app.alerts.firstMatch.exists, "no alert asks")
+        XCTAssertTrue(sheet.shows("Kumquat orchard", timeout: 1), "the sheet still shows the page")
+        XCTAssertTrue(sheet.toolbar.exists, "still titled Page")
+    }
+
     // MARK: A file gone
 
     func test_VIEW_13_1_saysWhenTheFileIsGone() throws {
