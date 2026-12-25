@@ -42,7 +42,7 @@ WHEN a page shows an image that the app can read and that, where it really is, i
 
 ### Requirement: LOCALFILES-2.3 Offer access to the folder
 
-WHEN a page by itself, without a tap on a link (LINKS-7.3), tries to load a regular file that iOS keeps out of the app's reach and that lies in the document's location, the top folder the system folder picker shows for the place the document is in, such as On My iPhone, iCloud Drive, or a provider's folder, the app SHALL show a button at the bottom of the page that reads `Allow Access` and names no folder, and SHALL show no alert until the owner taps it.
+WHEN a page tries to load, other than through a link (LINKS-7.3), a regular file that iOS keeps out of the app's reach and that lies in the document's location, the top folder the system folder picker shows for the place the document is in, such as On My iPhone, iCloud Drive, or a provider's folder, the app SHALL show a button at the bottom of the page that reads `Allow Access` and names no folder, and SHALL show no alert until the owner taps it.
 
 #### Scenario: an image beside the document
 
