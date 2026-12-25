@@ -231,7 +231,7 @@ IF the share sheet hands the extension no file, THEN the sheet SHALL show, with 
 
 #### Scenario: the file goes while the share sheet is open
 
-- **WHEN** an app shares `Mailed.md` as a copy, the file is deleted before the owner chooses `View in Margin`, and the app so hands over nothing
+- **WHEN** an app shares `Mailed.md` as a copy, and the file is deleted before the owner chooses `View in Margin`, so the app hands over nothing
 - **THEN** the sheet reads `Margin can’t open this file.`, then iOS's own `The file “Mailed.md” couldn’t be opened because there is no such file.`, offers `Try Again` and `Done`, and has no title
 
 ### Requirement: VIEW-18.1 Asking for the file again
