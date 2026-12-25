@@ -259,6 +259,25 @@ WHILE the alert of LINKS-19.1 shows, the app SHALL drop everything else the page
 - **WHEN** an HTML document's script sets `location` to `https://margin.invalid/loop` as the page loads and calls `location.reload()` 2 seconds later, each time it loads, and the owner taps `Cancel` in the alert
 - **THEN** no alert shows again, although the page loads again and again
 
+### Requirement: LINKS-21.1 Links that ask for a new window
+
+WHEN the owner taps a link that asks for a new window, such as one with `target="_blank"`, the reader SHALL follow it as it follows the same link without it: to a file in place of the page, with `Go Back` (LINKS-3.1), to a heading on the page by scrolling to it (LINKS-4.1), and to the web or another app through the system, at once (LINKS-1.1).
+
+#### Scenario: another document
+
+- **WHEN** the owner taps `<a href="Other.md" target="_blank">` in `Page.html`, then taps `Go Back`
+- **THEN** the reader shows `Other.md` with the title `Other`, then `Page.html` again, with no `Go Back`
+
+#### Scenario: a heading on the page
+
+- **WHEN** the owner taps `<a href="#later" target="_blank">` near the top of a long HTML document whose `<h2 id="later">` is far down
+- **THEN** `Later` sits just below the toolbar
+
+#### Scenario: the web
+
+- **WHEN** the owner taps `<a href="https://margin.invalid/page" target="_blank">` in `Page.html`
+- **THEN** the default browser opens at once, and back in Margin the reader still shows the page
+
 ### Requirement: LINKS-22.1 A script's windows and forms to the web
 
 WHEN a page's script opens a window (`window.open`), or a page sends a form to an address that leaves Margin, for the owner or by its script, the app SHALL stay on the page, open nothing, and not ask.

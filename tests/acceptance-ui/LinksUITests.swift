@@ -349,6 +349,43 @@ final class LinksUITests: XCTestCase {
         return browser
     }
 
+    // MARK: Links that ask for a new window
+
+    func test_LINKS_21_1_opensAFileInThePageAndGoesBack() throws {
+        let browser = try openPage(
+            #"<p>Kumquat orchard: <a href="Other.md" target="_blank">the other one</a></p>"#,
+            with: ["Other.md": "# Other\n\nMango orchard\n"])
+        tapLink("the other one", in: browser)
+        XCTAssertTrue(browser.readerShows("Mango orchard"), "the reader shows Other.md")
+        assertTitle("Other", in: browser)
+        XCTAssertTrue(goBack(in: browser).waitForExistence(timeout: 10), "Go Back appears")
+        goBack(in: browser).tap()
+        XCTAssertTrue(browser.readerShows("Kumquat orchard"), "back on Page.html")
+        assertTitle("Page", notNaming: "Other", in: browser)
+        assertNoGoBack(in: browser)
+    }
+
+    func test_LINKS_21_1_scrollsToAHeadingOnThePage() throws {
+        let filler = (1...60).map { "<p>Paragraph \($0) of filler.</p>" }.joined(separator: "\n")
+        let browser = try openPage(
+            ##"<p>Kumquat orchard: <a href="#later" target="_blank">Jump to later</a></p>"## + "\n\(filler)\n"
+                + #"<h2 id="later">Later</h2>"# + "\n\(filler)")
+        tapLink("Jump to later", in: browser)
+        try assertBelowTheToolbar("Later", in: browser)
+    }
+
+    func test_LINKS_21_1_handsWebLinksToTheBrowserAtOnce() throws {
+        quitAtTheEnd("com.apple.mobilesafari")
+        let browser = try openPage(
+            #"<p>Kumquat orchard: <a href="https://margin.invalid/page" target="_blank">the web</a></p>"#)
+        tapLink("the web", in: browser)
+        let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
+        XCTAssertTrue(safari.wait(for: .runningForeground, timeout: 30), "the default browser opens")
+        safari.terminate()
+        browser.app.activate()
+        XCTAssertTrue(browser.readerShows("Kumquat orchard"), "the reader stays on the page")
+    }
+
     // MARK: The navigation bar
 
     func test_LINKS_12_1_namesOnlyThePageShownInTheNavigationBar() throws {
