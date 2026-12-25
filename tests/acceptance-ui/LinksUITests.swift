@@ -414,6 +414,8 @@ final class LinksUITests: XCTestCase {
         // At the largest size the reason takes three lines, each as tall as the first line is.
         let reason = browser.app.webViews.staticTexts[DocumentBrowser.noPermission].firstMatch.frame.height
         XCTAssertGreaterThan(reason, 2.5 * title, "the reason is over 2.5 times \(title) tall: \(reason)")
+        // The button may start below the screen, where its frame could be cut off.
+        browser.app.webViews.firstMatch.swipeUp()
         // A button keeps a small font of its own unless it is given the page's.
         let button = browser.tryAgain.frame.height
         XCTAssertGreaterThan(button, 2.5 * regular, "Try Again is over 2.5 times \(regular) tall too: \(button)")

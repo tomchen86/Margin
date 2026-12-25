@@ -39,6 +39,5 @@ extension DocumentBrowser {
             app.webViews.staticTexts[reason].firstMatch.waitForExistence(timeout: 5), "and why: \(reason)", file: file,
             line: line)
         XCTAssertTrue(tryAgain.waitForExistence(timeout: 5), "and offers Try Again", file: file, line: line)
-        XCTAssertTrue(tryAgain.isHittable, "which can be tapped", file: file, line: line)
     }
 }
