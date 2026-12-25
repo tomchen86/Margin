@@ -445,10 +445,12 @@ final class LinksUITests: XCTestCase {
         _ folder: String, beside other: String, in browser: DocumentBrowser, file: StaticString = #filePath,
         line: UInt = #line
     ) {
+        // The browser slides up over the document as it closes, so its cells exist before they can be tapped.
         let cell = browser.cell(folder)
-        XCTAssertTrue(
-            cell.waitForExistence(timeout: 10), "the document browser shows \(folder)", file: file, line: line)
-        XCTAssertTrue(cell.isHittable, "in front of the document", file: file, line: line)
+        let shown = NSPredicate { _, _ in cell.exists && cell.isHittable }
+        XCTAssertEqual(
+            XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: shown, object: nil)], timeout: 15), .completed,
+            "the document browser shows \(folder), in front of the document", file: file, line: line)
         XCTAssertTrue(browser.cell(other).exists, "in the folder that holds it", file: file, line: line)
     }
 
