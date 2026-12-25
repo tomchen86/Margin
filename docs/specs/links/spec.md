@@ -4,6 +4,8 @@
 
 What tapping a link in a document does: links to the web and to other apps leave Margin through the system, links to documents and files next to them stay in the reader with a way back, and links to headings scroll to them. When a page would open the browser or another app by itself, the app asks first. The page shown is the one the commands in the `More` menu act on.
 
+Here and in the other capabilities, the owner taps a link when they open it themselves, by touch, with a keyboard, with VoiceOver or Voice Control, or with `Open Link` in the menu a long press shows, whatever address the link has by then; an address that a script goes to instead, even in answer to that tap, is the script's.
+
 ## Requirements
 
 ### Requirement: LINKS-1.1 Links that leave Margin
@@ -290,26 +292,31 @@ WHILE the reader shows the source (READING-6.1) of a page the owner reached by a
 
 ### Requirement: LINKS-19.1 Asking before a page opens another app
 
-IF a page would go to an address that leaves Margin (LINKS-1.1) without the owner tapping a link to it, as when its script, or the script of a frame in it, clicks a link or sets the page's location, by itself or for a button the owner taps, or when its `<meta http-equiv="refresh">` sends it there, THEN the app SHALL stay on the page and ask in an alert titled `Open another app?` that reads `This page wants to open “<address>”.`, with the buttons `Cancel` and `Open`, and SHALL hand the address to the system only when the owner taps `Open`; the sheet `View in Margin` shows SHALL open nothing and not ask, as for a link (VIEW-12.1).
+IF a page would go to an address that leaves Margin (LINKS-1.1) without the owner tapping a link to it, as when its script, or the script of a frame in it, clicks a link or sets the page's location, by itself or for a button the owner taps, or when its `<meta http-equiv="refresh">` sends it there, THEN the app SHALL stay on the page and ask in an alert titled `Open in another app?` that reads `This page wants to open “<address>”.`, with the buttons `Cancel` and `Open`, and SHALL hand the whole address to the system only when the owner taps `Open`; the alert SHALL give the address percent-encoded, as WebKit does, without the user name and password a web address can carry before its `@`, and, if it is still longer than 300 characters, cut after 300 and ending in `…`, which leaves the site whole; the sheet `View in Margin` shows SHALL open nothing and not ask, as for a link (VIEW-12.1).
 
 #### Scenario: as the page loads
 
 - **WHEN** the owner opens an HTML document whose script clicks its link to `https://margin.invalid/click`, one whose script sets `location` to `https://margin.invalid/location`, one with `<meta http-equiv="refresh" content="0; url=https://margin.invalid/refresh">`, and one holding a frame whose script sets `top.location` to `https://margin.invalid/frame`
-- **THEN** each time the alert `Open another app?` names that address, no browser opens, and after `Cancel` the reader still shows the document
+- **THEN** each time the alert `Open in another app?` names that address, no browser opens, and after `Cancel` the reader still shows the document
 
 #### Scenario: Open
 
 - **WHEN** an HTML document's script sets `location` to `sms:5551234` as the page loads, and the owner taps `Open` in the alert, which reads `This page wants to open “sms:5551234”.`
 - **THEN** Messages opens, not before, and back in Margin the reader still shows the document
 
-#### Scenario: a button on the page
+#### Scenario: a button on the page, and a link its script takes over
 
-- **WHEN** the owner taps an HTML document's `<button>` whose script clicks a link to `https://margin.invalid/clicked`, and one whose script sets `location` to `https://margin.invalid/gone`
-- **THEN** each time the alert asks first: only a link tells the owner where a tap leads
+- **WHEN** the owner taps an HTML document's `<button>` whose script clicks a link to `https://margin.invalid/clicked`, one whose script sets `location` to `https://margin.invalid/gone`, and a link to `https://margin.invalid/shown` whose script stops the tap and sets `location` to `https://margin.invalid/instead`
+- **THEN** each time the alert asks first, about the address the script goes to: only a link tells the owner where a tap leads
+
+#### Scenario: an address that hides where it leads
+
+- **WHEN** an HTML document's script sets `location` to `https://apple.com:login@margin.invalid/café?` followed by 400 times `x`, and another's to `mailto:kiwi@margin.invalid`
+- **THEN** the first alert reads `This page wants to open “https://margin.invalid/caf%C3%A9?xxx…”.`, with 300 characters of the address before the `…`, and the second `This page wants to open “mailto:kiwi@margin.invalid”.`
 
 #### Scenario: a tapped link
 
-- **WHEN** the owner taps a link to `https://margin.invalid/page` in an HTML document
+- **WHEN** the owner taps a link to `https://margin.invalid/page` in an HTML document, or presses Return on a hardware keyboard while that link has the focus
 - **THEN** the browser opens at once, with no alert (LINKS-1.1)
 
 #### Scenario: in View in Margin
@@ -319,7 +326,7 @@ IF a page would go to an address that leaves Margin (LINKS-1.1) without the owne
 
 ### Requirement: LINKS-20.1 One question, and no more after Cancel
 
-WHILE the alert of LINKS-19.1 shows, the app SHALL drop everything else the page tries to open, and once the owner taps `Cancel`, the app SHALL neither open nor ask about anything more a page tries to open until the owner opens a page, from the document browser, by tapping a link to a file, or with `Go Back`; a page that loads itself again or goes to another file by its script is not one the owner opened, so no script can hold the owner in alerts.
+WHILE an alert of the app's (LINKS-19.1, LINKS-7.3, LOCALFILES-10.1) or the folder picker shows, the app SHALL drop every other address leaving Margin (LINKS-1.1) that a page goes to without the owner's tap, and once the owner taps `Cancel` in the alert of LINKS-19.1, the app SHALL neither open nor ask about any more of them until a page the owner asked for shows: one opened from the document browser, by tapping a link to a file, or with the app's `Go Back`; a page that loads itself again, or goes to another file by itself, by a script, a refresh, or the page history, is not one the owner asked for, and neither is the page a swipe goes back to (LINKS-9.1), which the app can't tell from one a script goes back to, so no page can hold the owner in alerts.
 
 #### Scenario: several at once
 
@@ -328,13 +335,23 @@ WHILE the alert of LINKS-19.1 shows, the app SHALL drop everything else the page
 
 #### Scenario: again and again
 
-- **WHEN** an HTML document's script clicks a link to `https://margin.invalid/again` every second, and the owner taps `Cancel` in the alert
-- **THEN** no alert shows again and no browser opens, while a link the owner taps still opens the browser at once; and after the owner follows a link to `Other.md` and taps `Go Back`, the alert asks once more
+- **WHEN** an HTML document's script clicks a link to `https://margin.invalid/again` every second, and the owner taps `Open` in the alert, comes back to Margin, and taps `Cancel` when the alert asks again
+- **THEN** no alert shows after that and no browser opens, while a link the owner taps still opens the browser at once; and once the owner follows a link to `Second.html`, whose script clicks a link to `https://margin.invalid/second`, the alert asks about that, and after its `Cancel` and `Go Back`, about `https://margin.invalid/again` once more
 
 #### Scenario: a page that loads itself again
 
-- **WHEN** an HTML document's script sets `location` to `https://margin.invalid/loop` as the page loads and calls `location.reload()` 2 seconds later, each time it loads, and the owner taps `Cancel` in the alert
-- **THEN** no alert shows again, although the page loads again and again
+- **WHEN** an HTML document's script clicks a link to `https://margin.invalid/loop` each time the page shows, and 2 seconds later the page loads itself again, or goes to a second page like it that comes back, there by its script's `location` and back by `history.back()`, or there by a `<meta>` refresh and back by a script's click on a link, and the owner taps `Cancel` in the alert
+- **THEN** no alert shows again, although the page shows again and again
+
+#### Scenario: beside the alert of a link
+
+- **WHEN** the owner taps `Cancel` in the alert about `https://margin.invalid/again`, which `Trips/Notes/Page.html`'s script clicks a link to every second, then taps the page's link to `../Days/Day 1.md`, which iOS keeps out of reach, and then `Cancel` in the alert that asks for the folder (LINKS-7.3)
+- **THEN** that alert shows alone, and no alert asks about `https://margin.invalid/again` while it shows or after it
+
+#### Scenario: under the alert of a link
+
+- **WHEN** the owner taps `Page.html`'s link to `../Days/Day 1.md`, out of reach, and 4 seconds later, while the alert that asks for the folder shows, the page's script clicks a link to `https://margin.invalid/late`
+- **THEN** no browser opens, the alert stays the only one, and after its `Cancel` no alert asks about `https://margin.invalid/late`
 
 ### Requirement: LINKS-21.1 Links that ask for a new window
 
@@ -355,14 +372,24 @@ WHEN the owner taps a link that asks for a new window, such as one with `target=
 - **WHEN** the owner taps `<a href="https://margin.invalid/page" target="_blank">` in `Page.html`
 - **THEN** the default browser opens at once, and back in Margin the reader still shows the page
 
-### Requirement: LINKS-22.1 A script's windows and forms to the web
+### Requirement: LINKS-22.1 What a page can't open
 
-WHEN a page's script opens a window (`window.open`), or a page sends a form to an address that leaves Margin, for the owner or by its script, the app SHALL stay on the page, open nothing, and not ask.
+WHEN a page's script opens a new window (`window.open`) or, with no tap before it, clicks a link that asks for one, when a page sends a form to an address that leaves Margin, for the owner or by its script, when a page goes to an address only the page itself can use, which no app can take, such as the `blob:` or `data:` address of a file it made, or when a frame in a page goes to another app's address by itself, the app SHALL stay on the page, open nothing, and not ask, and SHALL still ask about the next address the page goes to that LINKS-19.1 covers.
 
-#### Scenario: two buttons
+#### Scenario: two buttons, and a script's click on a link that asks for a window
 
-- **WHEN** the owner taps an HTML document's `<button>` whose script calls `window.open("https://margin.invalid/window")`, then the button of a `<form action="https://margin.invalid/form">`
+- **WHEN** an HTML document's script clicks its `<a href="https://margin.invalid/blank" target="_blank">` as the page loads, and the owner then taps its `<button>` whose script calls `window.open("https://margin.invalid/window")`, then the button of a `<form action="https://margin.invalid/form">`
 - **THEN** each time no browser opens, no alert shows, and the reader still shows the document
+
+#### Scenario: a file the page made
+
+- **WHEN** the owner taps an HTML document's `Download` and `Export`, whose scripts click `<a download="list.txt">` with a `blob:` address and with `data:text/plain,Persimmon`, then its `Preview`, whose script sets `location` to a `blob:` address, then its `Subscribe`, whose script sets `location` to `https://margin.invalid/subscribe`
+- **THEN** the first three open nothing, no alert shows, and the reader still shows the document; the last brings up the alert about `https://margin.invalid/subscribe`
+
+#### Scenario: a frame that goes to an app
+
+- **WHEN** an HTML document holds `<iframe src="sms:5551234">` and a frame whose script sets its own `location` to `sms:5555678`, and the owner then taps the document's `Subscribe`
+- **THEN** Messages does not open and no alert names either address; the alert asks about `https://margin.invalid/subscribe`
 
 ### Requirement: LINKS-23.1 Links to folders
 
@@ -396,3 +423,17 @@ IF iOS can't show a folder in the document browser, or a page goes to one withou
 
 - **WHEN** the owner taps an HTML document's `<button>` whose script sets `location` to `Photos/`, a folder beside the document
 - **THEN** the document stays open, and the reader shows `Margin can’t show “Photos”.`, with `Go Back`
+
+### Requirement: LINKS-25.1 (manual) Opening a link without touch
+
+WHEN the owner opens a link with the Return key of a hardware keyboard, with VoiceOver, with Voice Control, or with `Open Link` in the menu a long press shows, the app SHALL do what it does for a tap (LINKS-1.1, LINKS-3.1, LINKS-7.3, LINKS-23.1), with no alert of LINKS-19.1, except that a way iOS reports to the app as it reports a script's click SHALL be treated as a script's, which is the safe side.
+
+#### Scenario: on a device with iOS 27
+
+- **WHEN** `Trips/Notes/Page.html`, on a device with iOS 27, holds a link to `https://margin.invalid/page` and one to `../Days/`, and the owner opens each by touch and in each of these ways
+- **THEN** each time the browser opens at once, or the document browser shows `Trips` with `Days` in it; for a way that iOS reports as a script's, the alert of LINKS-19.1 asks about the first, and the reader shows `Margin can’t show “Days”.` for the second
+
+#### Scenario: a script's click on a device with iOS 27
+
+- **WHEN** the same page's script clicks a link to `https://margin.invalid/click` as the page loads
+- **THEN** no browser opens, and the alert of LINKS-19.1 asks

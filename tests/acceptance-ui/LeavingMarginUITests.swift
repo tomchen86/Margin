@@ -16,7 +16,7 @@ final class LeavingMarginUITests: XCTestCase {
     func test_LINKS_19_1_asksBeforeAPageOpensTheBrowserByItself() throws {
         quitAtTheEnd(Self.browserApp)
         let ways = [
-            ("click", Self.link(to: "click") + #"<script>document.getElementById("click").click()</script>"#),
+            ("click", Self.link(to: "click") + Self.click("click")),
             ("location", #"<script>location = "https://margin.invalid/location"</script>"#),
             ("refresh", #"<meta http-equiv="refresh" content="0; url=https://margin.invalid/refresh">"#),
             (
@@ -26,13 +26,11 @@ final class LeavingMarginUITests: XCTestCase {
         ]
         let browser = try openPages(ways.map { ("\($0.0).html", "<p>Kumquat orchard, \($0.0)</p>\($0.1)") })
         for (way, _) in ways {
-            XCTAssertTrue(browser.readerShows("Kumquat orchard, \(way)"), "the reader shows \(way).html")
             let alert = assertAsks(about: "https://margin.invalid/\(way)", in: browser)
             XCTAssertEqual(
                 alert.buttons.allElementsBoundByIndex.map(\.label).sorted(), ["Cancel", "Open"],
                 "the alert offers Cancel and Open, and nothing else")
-            alert.buttons["Cancel"].tap()
-            XCTAssertTrue(alert.waitForNonExistence(timeout: 5), "Cancel closes the alert")
+            browser.tapInAlert("Cancel")
             assertStaysClosed(Self.browserApp, in: browser)
             XCTAssertTrue(
                 browser.readerShows("Kumquat orchard, \(way)", timeout: 1), "the reader still shows \(way).html")
@@ -45,7 +43,6 @@ final class LeavingMarginUITests: XCTestCase {
         let browser = try openPages([
             ("Page.html", #"<p>Kumquat orchard</p><script>location = "sms:5551234"</script>"#)
         ])
-        XCTAssertTrue(browser.readerShows("Kumquat orchard"), "the reader shows Page.html")
         let alert = assertAsks(about: "sms:5551234", in: browser)
         assertStaysClosed(Self.messagesApp, in: browser)
         alert.buttons["Open"].tap()
@@ -53,33 +50,75 @@ final class LeavingMarginUITests: XCTestCase {
         XCTAssertTrue(browser.readerShows("Kumquat orchard"), "the reader still shows the document")
     }
 
-    func test_LINKS_19_1_asksForAButtonTheOwnerTaps() throws {
+    func test_LINKS_19_1_asksWhenAScriptAnswersATap() throws {
         quitAtTheEnd(Self.browserApp)
         // A tap lets a page's script do more than it may by itself, such as click a link that asks
         // for a new window.
-        let browser = try openPages([
+        let pages = [
             (
-                "Clicks.html",
-                "<p>Kumquat orchard</p>" + Self.link(to: "clicked", target: "_blank")
+                "clicked",
+                Self.link(to: "clicked", target: "_blank")
                     + #"<p><button onclick="document.getElementById('clicked').click()">Subscribe</button></p>"#
             ),
+            ("gone", Self.button("Subscribe", #"location = 'https://margin.invalid/gone'"#)),
             (
-                "Goes.html",
-                "<p>Pomelo grove</p>"
-                    + #"<p><button onclick="location = 'https://margin.invalid/gone'">Subscribe</button></p>"#
+                "instead",
+                #"<p><a href="https://margin.invalid/shown" onclick="event.preventDefault(); "#
+                    + #"location = 'https://margin.invalid/instead'">Subscribe</a></p>"#
             ),
-        ])
-        for (text, address) in [("Kumquat orchard", "clicked"), ("Pomelo grove", "gone")] {
-            XCTAssertTrue(browser.readerShows(text), "the reader shows the page")
-            let button = browser.app.webViews.buttons["Subscribe"].firstMatch
-            XCTAssertTrue(button.waitForExistence(timeout: 10), "the page has the button")
-            button.tap()
-            let alert = assertAsks(about: "https://margin.invalid/\(address)", in: browser)
+        ]
+        let browser = try openPages(pages.map { ("\($0.0).html", "<p>Kumquat orchard, \($0.0)</p>\($0.1)") })
+        for (address, _) in pages {
+            XCTAssertTrue(browser.readerShows("Kumquat orchard, \(address)"), "the reader shows \(address).html")
+            // The first two are buttons, the last a link.
+            browser.app.webViews.descendants(matching: address == "instead" ? .link : .button)["Subscribe"].firstMatch
+                .tap()
+            assertAsks(about: "https://margin.invalid/\(address)", in: browser)
             assertStaysClosed(Self.browserApp, in: browser)
-            alert.buttons["Cancel"].tap()
-            XCTAssertTrue(alert.waitForNonExistence(timeout: 5), "Cancel closes the alert")
+            browser.tapInAlert("Cancel")
             browser.close()
         }
+    }
+
+    func test_LINKS_19_1_opensALinkAtOnceWithTheReturnKey() throws {
+        quitAtTheEnd(Self.browserApp)
+        let script = """
+            <script>
+            const web = document.getElementById("web");
+            web.addEventListener("focus", () => { document.getElementById("state").textContent = "In focus" });
+            addEventListener("click", () => web.focus());
+            </script>
+            """
+        let browser = try openPages([
+            (
+                "Page.html",
+                #"<p>Kumquat orchard</p><p><a id="web" href="https://margin.invalid/page">the web</a></p>"#
+                    + #"<p id="state"></p>"# + script
+            )
+        ])
+        // A tap on the page gives it the keyboard, and the page then moves the focus to its link.
+        XCTAssertTrue(browser.readerShows("Kumquat orchard"), "the reader shows Page.html")
+        browser.app.webViews.staticTexts["Kumquat orchard"].firstMatch.tap()
+        XCTAssertTrue(browser.readerShows("In focus", timeout: 10), "the link has the focus")
+        browser.app.typeKey(XCUIKeyboardKey.return.rawValue, modifierFlags: [])
+        assertOpens(Self.browserApp, thenBackTo: browser)
+        XCTAssertTrue(browser.readerShows("Kumquat orchard"), "the reader still shows the document")
+        XCTAssertFalse(browser.app.alerts.firstMatch.exists, "no alert asks")
+    }
+
+    func test_LINKS_19_1_showsWhereAnAddressLeads() throws {
+        let long = "https://margin.invalid/caf%C3%A9?" + String(repeating: "x", count: 400)
+        let browser = try openPages([
+            (
+                "Long.html",
+                #"<script>location = "https://apple.com:login@margin.invalid/café?" + "x".repeat(400)</script>"#
+            ),
+            ("Mail.html", #"<script>location = "mailto:kiwi@margin.invalid"</script>"#),
+        ])
+        assertAsks(about: long.prefix(300) + "…", in: browser)
+        browser.tapInAlert("Cancel")
+        browser.close()
+        assertAsks(about: "mailto:kiwi@margin.invalid", in: browser)
     }
 
     // MARK: One question
@@ -95,7 +134,6 @@ final class LeavingMarginUITests: XCTestCase {
             </script>
             """
         let browser = try openPages([("Page.html", "<p>Kumquat orchard</p>" + Self.link(to: "third") + script)])
-        XCTAssertTrue(browser.readerShows("Kumquat orchard"), "the reader shows Page.html")
         assertAsks(about: "sms:5551111", in: browser)
         Thread.sleep(forTimeInterval: 3)
         let alert = assertAsks(about: "sms:5551111", in: browser)
@@ -114,12 +152,18 @@ final class LeavingMarginUITests: XCTestCase {
                 (
                     "Page.html",
                     #"<p>Kumquat orchard</p><p><a href="https://margin.invalid/page">the <b>web</b></a></p>"#
-                        + #"<p><a href="Other.md">the other one</a></p>"# + Self.link(to: "again")
-                        + #"<script>setInterval(() => document.getElementById("again").click(), 1000)</script>"#
+                        + #"<p><a href="Second.html">the second one</a></p>"# + Self.link(to: "again")
+                        + Self.click("again", every: 1000)
                 )
-            ], with: ["Other.md": "# Other\n\nMango orchard\n"])
-        XCTAssertTrue(browser.readerShows("Kumquat orchard"), "the reader shows Page.html")
-        assertAsks(about: "https://margin.invalid/again", in: browser).buttons["Cancel"].tap()
+            ],
+            with: [
+                "Second.html": "<!doctype html><p>Pomelo grove</p>" + Self.link(to: "second") + Self.click("second")
+            ])
+        // Open answers this question only: the next time the page tries, the app asks again.
+        assertAsks(about: "https://margin.invalid/again", in: browser).buttons["Open"].tap()
+        assertOpens(Self.browserApp, thenBackTo: browser)
+        assertAsks(about: "https://margin.invalid/again", in: browser)
+        browser.tapInAlert("Cancel")
         assertAsksNoMore(in: browser)
         assertStaysClosed(Self.browserApp, in: browser)
 
@@ -129,68 +173,163 @@ final class LeavingMarginUITests: XCTestCase {
         assertOpens(Self.browserApp, thenBackTo: browser)
         assertAsksNoMore(in: browser)
 
-        browser.app.webViews.links["the other one"].firstMatch.tap()
-        XCTAssertTrue(browser.readerShows("Mango orchard"), "the reader shows Other.md")
+        // A page the owner opens by a link may ask, and so may one they go back to.
+        browser.app.webViews.links["the second one"].firstMatch.tap()
+        assertAsks(about: "https://margin.invalid/second", in: browser)
+        browser.tapInAlert("Cancel")
+        XCTAssertTrue(browser.readerShows("Pomelo grove"), "the reader shows Second.html")
         let goBack = browser.app.buttons["Go Back"].firstMatch
         XCTAssertTrue(goBack.waitForExistence(timeout: 10), "Go Back appears")
         goBack.tap()
-        XCTAssertTrue(browser.readerShows("Kumquat orchard"), "back on Page.html")
         assertAsks(about: "https://margin.invalid/again", in: browser)
+        XCTAssertTrue(browser.readerShows("Kumquat orchard"), "back on Page.html")
     }
 
     func test_LINKS_20_1_asksNoMoreWhenThePageLoadsItselfAgain() throws {
         quitAtTheEnd(Self.browserApp)
-        // `window.name` outlives a load, so it counts them, by one page or by two in turn.
+        // A page says how many times it, or the pair it is one of, has shown: `window.name` outlives
+        // a load. `pageshow` comes also when WebKit brings a page back as it was, without a load.
         let page = { (address: String, next: String) in
             """
-            <p>Kumquat orchard</p>
+            <p id="count"></p>\(Self.link(to: address))
             <script>
-            window.name = Number(window.name) + 1;
-            document.write("<p>Load " + window.name + "</p>");
-            location = "https://margin.invalid/\(address)";
-            setTimeout(() => { \(next) }, 2000);
+            addEventListener("pageshow", () => {
+              window.name = Number(window.name) + 1;
+              document.getElementById("count").textContent = "Shown " + window.name;
+              document.getElementById("\(address)").click();
+              setTimeout(() => { \(next) }, 2000);
+            });
             </script>
             """
         }
+        let refresh = #"<meta http-equiv="refresh" content="2; url=Click.html">"#
+        let click = #"<a id="next" href="Refresh.html">a link</a>"#
         let browser = try openPages(
             [
                 ("Reload.html", page("reload", "location.reload()")),
-                ("First.html", page("first", #"location = "Second.html""#)),
-            ], with: ["Second.html": "<!doctype html>" + page("second", #"location = "First.html""#)])
-        for address in ["reload", "first"] {
-            assertAsks(about: "https://margin.invalid/\(address)", in: browser).buttons["Cancel"].tap()
-            let load = browser.app.webViews.staticTexts["Load 4"].firstMatch
-            let deadline = Date.now.addingTimeInterval(30)
-            repeat {
-                XCTAssertEqual(browser.app.alerts.count, 0, "no alert asks again")
-                Thread.sleep(forTimeInterval: 0.5)
-            } while !load.exists && Date.now < deadline
-            XCTAssertTrue(load.exists, "the page has loaded itself again and again")
-            assertAsksNoMore(in: browser)
+                ("There.html", page("history", #"location = "Back.html""#)),
+                ("Refresh.html", refresh + page("refresh", "")),
+            ],
+            with: [
+                "Back.html": "<!doctype html>" + page("history", "history.back()"),
+                "Click.html": "<!doctype html>" + click
+                    + page("refresh", #"document.getElementById("next").click()"#),
+            ])
+        for address in ["reload", "history", "refresh"] {
+            assertAsks(about: "https://margin.invalid/\(address)", in: browser)
+            browser.tapInAlert("Cancel")
+            // The page went on behind the alert too, so the count starts here.
+            var times = 0
+            for _ in 1...3 { times = assertShowsAgainWithoutAsking(after: times, in: browser) }
             assertStaysClosed(Self.browserApp, in: browser)
             browser.close()
         }
     }
 
-    // MARK: Windows and forms
+    func test_LINKS_20_1_asksNothingBesideOrAfterTheAlertOfALink() throws {
+        quitAtTheEnd(Self.browserApp)
+        let browser = try openPageLinkingOutOfReach(
+            extra: Self.link(to: "again") + Self.click("again", every: 1000))
+        assertAsks(about: "https://margin.invalid/again", in: browser)
+        browser.tapInAlert("Cancel")
+        assertAsksNoMore(in: browser)
+        // The tap shows no page yet, only the alert that asks for the folder.
+        browser.app.webViews.links["day one"].firstMatch.tap()
+        browser.assertAsksForAccess(to: "Day 1.md", saying: DocumentBrowser.linkMessage(naming: "Trips"))
+        Thread.sleep(forTimeInterval: 3)
+        browser.assertAsksForAccess(to: "Day 1.md", saying: DocumentBrowser.linkMessage(naming: "Trips"))
+        XCTAssertEqual(browser.app.alerts.count, 1, "one alert shows")
+        browser.tapInAlert("Cancel")
+        assertAsksNoMore(in: browser)
+        assertStaysClosed(Self.browserApp, in: browser)
+    }
+
+    func test_LINKS_20_1_dropsWhatAPageTriesUnderTheAlertOfALink() throws {
+        quitAtTheEnd(Self.browserApp)
+        let browser = try openPageLinkingOutOfReach(
+            extra: Self.link(to: "late")
+                + """
+                <script>
+                document.getElementById("day").addEventListener("click", () => {
+                  setTimeout(() => document.getElementById("late").click(), 4000);
+                });
+                </script>
+                """)
+        XCTAssertTrue(browser.readerShows("Kumquat orchard"), "the reader shows Page.html")
+        browser.app.webViews.links["day one"].firstMatch.tap()
+        browser.assertAsksForAccess(to: "Day 1.md", saying: DocumentBrowser.linkMessage(naming: "Trips"))
+        assertStaysClosed(Self.browserApp, in: browser)
+        Thread.sleep(forTimeInterval: 2)
+        browser.assertAsksForAccess(to: "Day 1.md", saying: DocumentBrowser.linkMessage(naming: "Trips"))
+        XCTAssertEqual(browser.app.alerts.count, 1, "one alert shows")
+        browser.tapInAlert("Cancel")
+        assertAsksNoMore(in: browser)
+        assertStaysClosed(Self.browserApp, in: browser)
+    }
+
+    // MARK: What a page can't open
 
     func test_LINKS_22_1_opensNothingForAScriptsWindowOrAForm() throws {
         quitAtTheEnd(Self.browserApp)
         let browser = try openPages([
             (
                 "Page.html",
-                "<p>Kumquat orchard</p>"
-                    + #"<p><button onclick="window.open('https://margin.invalid/window')">Preview</button></p>"#
+                "<p>Kumquat orchard</p>" + Self.link(to: "blank", target: "_blank") + Self.click("blank")
+                    + Self.button("Preview", "window.open('https://margin.invalid/window')")
                     + #"<form action="https://margin.invalid/form"><button name="q" value="1">Send</button></form>"#
             )
         ])
         XCTAssertTrue(browser.readerShows("Kumquat orchard"), "the reader shows Page.html")
+        assertOpensNothing(Self.browserApp, "as the page loads", in: browser)
         for name in ["Preview", "Send"] {
             browser.app.webViews.buttons[name].firstMatch.tap()
-            assertStaysClosed(Self.browserApp, in: browser)
-            XCTAssertFalse(browser.app.alerts.firstMatch.exists, "no alert asks after \(name)")
-            XCTAssertTrue(browser.readerShows("Kumquat orchard", timeout: 1), "the reader still shows the document")
+            assertOpensNothing(Self.browserApp, "after \(name)", in: browser)
         }
+    }
+
+    func test_LINKS_22_1_opensNothingForAFileThePageMade() throws {
+        quitAtTheEnd(Self.browserApp)
+        let script = """
+            <script>
+            const made = URL.createObjectURL(new Blob(["Persimmon"], { type: "text/plain" }));
+            function save(address) {
+              const link = document.createElement("a");
+              link.href = address;
+              link.download = "list.txt";
+              link.click();
+            }
+            </script>
+            """
+        let browser = try openPages([
+            (
+                "Page.html",
+                "<p>Kumquat orchard</p>" + script + Self.button("Download", "save(made)")
+                    + Self.button("Export", "save('data:text/plain,Persimmon')")
+                    + Self.button("Preview", "location = made") + Self.subscribe
+            )
+        ])
+        XCTAssertTrue(browser.readerShows("Kumquat orchard"), "the reader shows Page.html")
+        for name in ["Download", "Export", "Preview"] {
+            browser.app.webViews.buttons[name].firstMatch.tap()
+            assertOpensNothing(Self.browserApp, "after \(name)", in: browser)
+        }
+        browser.app.webViews.buttons["Subscribe"].firstMatch.tap()
+        assertAsks(about: "https://margin.invalid/subscribe", in: browser)
+    }
+
+    func test_LINKS_22_1_opensNothingForAFrameThatGoesToAnApp() throws {
+        quitAtTheEnd(Self.messagesApp)
+        let browser = try openPages([
+            (
+                "Page.html",
+                #"<p>Kumquat orchard</p><iframe src="sms:5551234"></iframe>"#
+                    + #"<iframe srcdoc="<script>location = 'sms:5555678'</script>"></iframe>"# + Self.subscribe
+            )
+        ])
+        XCTAssertTrue(browser.readerShows("Kumquat orchard"), "the reader shows Page.html")
+        assertOpensNothing(Self.messagesApp, "for a frame", in: browser)
+        browser.app.webViews.buttons["Subscribe"].firstMatch.tap()
+        assertAsks(about: "https://margin.invalid/subscribe", in: browser)
     }
 
     // MARK: Helpers
@@ -200,51 +339,111 @@ final class LeavingMarginUITests: XCTestCase {
         #"<p><a id="\#(path)" href="https://margin.invalid/\#(path)" target="\#(target)">a link</a></p>"#
     }
 
+    /// A script that clicks the element with `id` as the page loads, or every `interval` milliseconds.
+    private static func click(_ id: String, every interval: Int? = nil) -> String {
+        let click = #"document.getElementById("\#(id)").click()"#
+        return "<script>\(interval.map { "setInterval(() => \(click), \($0))" } ?? click)</script>"
+    }
+
+    /// A button titled `title` whose tap runs `script`.
+    private static func button(_ title: String, _ script: String) -> String {
+        #"<p><button onclick="\#(script)">\#(title)</button></p>"#
+    }
+
+    /// The button `Subscribe`, whose script goes to `https://margin.invalid/subscribe`.
+    private static let subscribe = button("Subscribe", "location = 'https://margin.invalid/subscribe'")
+
     /// Opens the first of `pages`, each a name and an HTML page's body, with `files` beside them;
     /// each time the test closes a page, the next one opens.
-    private func openPages(_ pages: [(name: String, body: String)], with files: [String: String] = [:]) throws
-        -> DocumentBrowser
-    {
+    private func openPages(
+        _ pages: [(name: String, body: String)], with files: [String: String] = [:], arguments: [String] = []
+    ) throws -> DocumentBrowser {
         let html = Dictionary(
-            uniqueKeysWithValues: pages.map { ($0.name, "<!doctype html><title>Kumquats</title>\n\($0.body)\n") })
-        let browser = try DocumentBrowser.files(files.merging(html) { $1 })
+            uniqueKeysWithValues: pages.map {
+                ($0.name, "<!doctype html><meta charset=\"utf-8\"><title>Kumquats</title>\n\($0.body)\n")
+            })
+        let browser = try DocumentBrowser.files(files.merging(html) { $1 }, arguments: arguments)
         browser.launchOpening(pages.map(\.name))
         return browser
     }
 
-    /// Checks that the alert asks whether the page may open exactly `address`, and returns it.
+    /// Opens `Trips/Notes/Page.html`, with files read as on a device: it holds `extra` and the link
+    /// `day one` to `../Days/Day 1.md`, out of reach.
+    private func openPageLinkingOutOfReach(extra: String) throws -> DocumentBrowser {
+        try openPages(
+            [
+                (
+                    "Trips/Notes/Page.html",
+                    #"<p>Kumquat orchard</p><p><a id="day" href="../Days/Day 1.md">day one</a></p>"# + extra
+                )
+            ], with: ["Trips/Days/Day 1.md": "# Day 1\n\nMango orchard\n"], arguments: DocumentBrowser.deviceSandbox)
+    }
+
+    /// Checks that the alert asks whether the page may open an address, shown as `address`, and
+    /// returns the alert.
     @discardableResult
     private func assertAsks(
         about address: String, in browser: DocumentBrowser, file: StaticString = #filePath, line: UInt = #line
     ) -> XCUIElement {
-        let alert = browser.app.alerts["Open another app?"].firstMatch
+        let alert = browser.app.alerts["Open in another app?"].firstMatch
         XCTAssertTrue(
             alert.waitForExistence(timeout: 30), "the app asks before the page opens \(address)", file: file,
             line: line)
         let message = "This page wants to open “\(address)”."
-        XCTAssertTrue(
-            alert.staticTexts[message].exists,
-            "the alert reads \(message): \(alert.staticTexts.allElementsBoundByIndex.map(\.label))", file: file,
-            line: line)
+        let texts = alert.staticTexts.allElementsBoundByIndex.map(\.label)
+        XCTAssertTrue(texts.contains(message), "the alert reads \(message): \(texts)", file: file, line: line)
         return alert
     }
 
     /// Checks that no alert shows for 5 s.
     private func assertAsksNoMore(in browser: DocumentBrowser, file: StaticString = #filePath, line: UInt = #line) {
-        XCTAssertTrue(
-            browser.app.alerts.firstMatch.waitForNonExistence(timeout: 5), "the alert closes", file: file, line: line)
         XCTAssertFalse(
             browser.app.alerts.firstMatch.waitForExistence(timeout: 5), "no alert asks again", file: file, line: line)
     }
 
-    /// Checks that the app `bundleIdentifier` does not come to the front within 3 s, and Margin stays.
+    /// Waits until the page says it has shown more than `times` times, checks that no alert shows
+    /// meanwhile, and returns how many times it says.
+    private func assertShowsAgainWithoutAsking(
+        after times: Int, in browser: DocumentBrowser, file: StaticString = #filePath, line: UInt = #line
+    ) -> Int {
+        let count = browser.app.webViews.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Shown '"))
+            .firstMatch
+        let deadline = Date.now.addingTimeInterval(30)
+        repeat {
+            XCTAssertEqual(browser.app.alerts.count, 0, "no alert asks again", file: file, line: line)
+            // One snapshot, which throws rather than failing the test when the page changes under it.
+            if let label = try? count.snapshot().label, let shown = Int(label.dropFirst("Shown ".count)),
+                shown > times
+            {
+                return shown
+            }
+            Thread.sleep(forTimeInterval: 0.5)
+        } while Date.now < deadline
+        XCTFail("the page shows itself again and again, more than \(times) times", file: file, line: line)
+        return times
+    }
+
+    /// Checks that the app `bundleIdentifier` does not come to the front within 5 s, and Margin stays.
     private func assertStaysClosed(
         _ bundleIdentifier: String, in browser: DocumentBrowser, file: StaticString = #filePath, line: UInt = #line
     ) {
         let app = XCUIApplication(bundleIdentifier: bundleIdentifier)
         XCTAssertFalse(
-            app.wait(for: .runningForeground, timeout: 3), "\(bundleIdentifier) does not open", file: file, line: line)
+            app.wait(for: .runningForeground, timeout: 5), "\(bundleIdentifier) does not open", file: file, line: line)
         XCTAssertEqual(browser.app.state, .runningForeground, "Margin stays", file: file, line: line)
+    }
+
+    /// Checks that within 5 s neither the app `bundleIdentifier` opens nor an alert asks, `when`
+    /// something happened, and that the reader still shows the document.
+    private func assertOpensNothing(
+        _ bundleIdentifier: String, _ when: String, in browser: DocumentBrowser, file: StaticString = #filePath,
+        line: UInt = #line
+    ) {
+        assertStaysClosed(bundleIdentifier, in: browser, file: file, line: line)
+        XCTAssertFalse(browser.app.alerts.firstMatch.exists, "no alert asks \(when)", file: file, line: line)
+        XCTAssertTrue(
+            browser.readerShows("Kumquat orchard", timeout: 1), "the reader still shows the document \(when)",
+            file: file, line: line)
     }
 
     /// Checks that the app `bundleIdentifier` comes to the front, then quits it and brings Margin
