@@ -136,6 +136,25 @@ final class ViewInMarginUITests: XCTestCase {
         assertBelowTheToolbar("Limes", of: sheet)
     }
 
+    func test_VIEW_9_1_opensTheDetailsAroundAHeadingFromContents() throws {
+        let filler = (1...60).map { "Paragraph \($0) of filler." }.joined(separator: "\n\n")
+        let browser = try DocumentBrowser.launch(with: [
+            "Notes.md": "# Lychees\n\n\(filler)\n\n<details><summary>More</summary>\n\n## Lemons inside\n\n"
+                + "Lemon grove.\n\n</details>\n\n\(filler)\n"
+        ])
+        let sheet = browser.view("Notes", titled: "Notes")
+        XCTAssertTrue(sheet.shows("Paragraph 1 of"))
+        let contents = sheet.button("Contents")
+        XCTAssertTrue(contents.waitForExistence(timeout: 10), "the sheet offers Contents")
+        contents.tap()
+        let lemons = browser.app.buttons["Lemons inside"].firstMatch
+        XCTAssertTrue(lemons.waitForExistence(timeout: 10), "the list shows Lemons inside")
+        lemons.tap()
+        XCTAssertTrue(lemons.waitForNonExistence(timeout: 10), "the list closes")
+        XCTAssertTrue(sheet.shows("Lemon grove.", timeout: 10), "the details the heading is in opens")
+        assertBelowTheToolbar("Lemons inside", of: sheet)
+    }
+
     func test_VIEW_9_1_offersNoContentsForPlainText() throws {
         let browser = try DocumentBrowser.launch(with: ["Notes.txt": "# Not a heading\n\nLychee orchard\n"])
         let sheet = browser.view("Notes", titled: "Notes")

@@ -100,12 +100,17 @@ WHEN the owner chooses View Source in the sheet's `More` menu for a Markdown or 
 
 ### Requirement: VIEW-9.1 Contents
 
-WHILE the sheet shows a Markdown document with headings, the sheet SHALL offer `Contents`, which lists the headings and goes to the one tapped, as READING-9.2 and READING-10.1 describe, and SHALL offer no `Contents` for any other page, as READING-11.1 describes.
+WHILE the sheet shows a Markdown document with headings, the sheet SHALL offer `Contents`, which lists the headings and goes to the one tapped, as READING-9.2 and READING-10.2 describe, and SHALL offer no `Contents` for any other page, as READING-11.1 describes.
 
 #### Scenario: going to a heading
 
 - **WHEN** a long shared document has the headings `Lychees` and, far down, `Limes`, and the owner taps `Contents`, then `Limes`
 - **THEN** the list shows `Lychees` and `Limes`, closes, and `Limes` sits just below the sheet's toolbar
+
+#### Scenario: a heading inside a closed `<details>`
+
+- **WHEN** a long shared document holds, far down, a closed `<details>` with the heading `## Lemons inside`, and the owner taps `Contents`, then `Lemons inside`
+- **THEN** the list closes, the `<details>` is open, and `Lemons inside` sits just below the sheet's toolbar
 
 #### Scenario: plain text
 

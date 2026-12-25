@@ -176,7 +176,7 @@ final class TableOfContentsUITests: XCTestCase {
 
     // MARK: Going to a heading
 
-    func test_READING_10_1_closesAndPutsTheHeadingBelowTheToolbar() throws {
+    func test_READING_10_2_closesAndPutsTheHeadingBelowTheToolbar() throws {
         let browser = try DocumentBrowser.files([
             "Long.md": "# Orchard\n\nLychee orchard.\n\n\(Self.filler)\n\n## Later\n\n\(Self.filler)\n"
         ])
@@ -195,7 +195,7 @@ final class TableOfContentsUITests: XCTestCase {
         XCTAssertFalse(goBack(in: browser).waitForExistence(timeout: 3), "no Go Back: no page was added")
     }
 
-    func test_READING_10_1_goesToTheHeadingTappedOfTwoAlike() throws {
+    func test_READING_10_2_goesToTheHeadingTappedOfTwoAlike() throws {
         let markdown = """
             # Journal
 
@@ -241,7 +241,7 @@ final class TableOfContentsUITests: XCTestCase {
         }
     }
 
-    func test_READING_10_1_scrollsToTheEndForAHeadingNearIt() throws {
+    func test_READING_10_2_scrollsToTheEndForAHeadingNearIt() throws {
         let browser = try DocumentBrowser.files([
             "Long.md": "# Orchard\n\nLychee orchard.\n\n\(Self.filler)\n\n## End\n\nThe last line of the page.\n"
         ])
@@ -266,7 +266,7 @@ final class TableOfContentsUITests: XCTestCase {
         }
     }
 
-    func test_READING_10_1_goBackSkipsTheHeadingGoneTo() throws {
+    func test_READING_10_2_goBackSkipsTheHeadingGoneTo() throws {
         let browser = try openNotesLinkingToOther()
         let link = browser.app.webViews.links["the other one"].firstMatch
         XCTAssertTrue(link.waitForExistence(timeout: 10), "Notes.md links to Other.md")
@@ -286,6 +286,56 @@ final class TableOfContentsUITests: XCTestCase {
             "no Go Back on the first page")
         openContents(in: browser)
         assertEntries(["Lychees", "Lychee care"], in: browser)
+    }
+
+    func test_READING_10_2_opensTheDetailsAroundAHeading() throws {
+        let markdown = """
+            # Orchard
+
+            Lychee orchard.
+
+            \(Self.filler)
+
+            <details><summary>Outer</summary>
+
+            <details><summary>Inner</summary>
+
+            ## Lemons inside
+
+            Lemon grove.
+
+            </details>
+
+            </details>
+
+            <details><summary>Beside</summary>
+
+            Longan grove.
+
+            </details>
+
+            \(Self.filler)
+
+            """
+        let browser = try DocumentBrowser.files(["Folded.md": markdown])
+        browser.launchOpening("Folded.md")
+        XCTAssertTrue(browser.readerShows("Lychee orchard."), "the reader shows Folded.md")
+        XCTAssertFalse(paragraph("Lemon grove.", in: browser).exists, "the details are closed")
+        openContents(in: browser)
+        let inside = assertEntries(["Orchard", "Lemons inside"], in: browser)[1]
+        inside.tap()
+        assertClosed(inside, in: browser)
+        XCTAssertTrue(
+            paragraph("Lemon grove.", in: browser).waitForExistence(timeout: 10),
+            "the details the heading is in, and the one around it, open")
+        let heading = browser.app.webViews.staticTexts["Lemons inside"].firstMatch
+        let toolbar = browser.app.navigationBars.firstMatch
+        assertWithin10Seconds("Lemons inside is just below the toolbar: \(heading.frame), toolbar \(toolbar.frame)") {
+            heading.exists && heading.frame.minY >= toolbar.frame.maxY - 1
+                && heading.frame.minY <= toolbar.frame.maxY + 100
+        }
+        XCTAssertFalse(paragraph("Longan grove.", in: browser).exists, "the details beside them stays closed")
+        XCTAssertFalse(goBack(in: browser).waitForExistence(timeout: 3), "no Go Back: no page was added")
     }
 
     // MARK: No table of contents
