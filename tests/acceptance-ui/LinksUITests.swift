@@ -217,6 +217,17 @@ final class LinksUITests: XCTestCase {
         assertNoGoBack(in: browser)
     }
 
+    func test_LINKS_7_3_asksForAccessToAFileItCantShowToo() throws {
+        let browser = try openTrip(showing: "[the archive](../Days/archive.zip)")
+        tapLink("the archive", in: browser)
+        browser.assertAsksForAccess(to: "archive.zip", saying: DocumentBrowser.linkMessage(naming: "Trips"))
+        browser.tapInAlert("Choose Folder")
+        browser.assertPickerShows("Trips", listing: "Days")
+        browser.chooseFolderInPicker()
+        XCTAssertTrue(browser.readerShows("Margin can’t show “archive.zip”."), "once granted, the reader says so")
+        XCTAssertFalse(browser.tryAgain.exists, "with nothing to try again")
+    }
+
     func test_LINKS_16_1_staysOnThePageAndAsksAgainAfterCancel() throws {
         let browser = try openTrip()
         tapLink("day one", in: browser)
@@ -237,14 +248,15 @@ final class LinksUITests: XCTestCase {
     }
 
     func test_LINKS_16_1_staysOnThePageAndAsksAgainAfterAFolderWithoutTheFile() throws {
-        let browser = try openTrip()
+        let browser = try openTrip(showing: "![photo](images/photo.png)")
         tapLink("day one", in: browser)
         browser.assertAsksForAccess(to: "Day 1.md", saying: DocumentBrowser.linkMessage(naming: "Trips"))
         browser.tapInAlert("Choose Folder")
         browser.assertPickerShows("Trips", listing: "Days")
-        // Notes holds Trip.md and not Day 1.md.
+        // Notes holds Trip.md and its photo, and not Day 1.md.
         browser.openInPicker("Notes", listing: "Trip")
         browser.chooseFolderInPicker()
+        XCTAssertTrue(browser.readerShowsImage("photo"), "the photo in Notes shows: the grant is kept")
         XCTAssertFalse(browser.readerShows("Mango orchard", timeout: 5), "Notes gives no access to Day 1.md")
         assertStaysOnTrip(in: browser)
         tapLink("day one", in: browser)
@@ -274,6 +286,27 @@ final class LinksUITests: XCTestCase {
         XCTAssertFalse(browser.anyAccessOffer.waitForExistence(timeout: 5), "with nothing more to ask for")
     }
 
+    func test_LINKS_17_1_aFolderFromTheButtonServesACancelledLinkAndOpensNothing() throws {
+        let browser = try openTrip(showing: "![photo](images/photo.png)")
+        XCTAssertTrue(browser.anyAccessOffer.waitForExistence(timeout: 30), "the page offers access for its photo")
+        tapLink("day one", in: browser)
+        browser.assertAsksForAccess(to: "Day 1.md", saying: DocumentBrowser.linkMessage(naming: "Trips"))
+        browser.tapInAlert("Cancel")
+        browser.anyAccessOffer.tap()
+        browser.assertAsksForAccess(to: "Notes", saying: DocumentBrowser.pageMessage(naming: "Notes"))
+        browser.tapInAlert("Choose Folder")
+        browser.assertPickerShows("Notes", listing: "images")
+        // Trips holds the photo, and Day 1.md too.
+        browser.goUpInPicker(to: "Trips", listing: "Days")
+        browser.chooseFolderInPicker()
+        XCTAssertTrue(browser.readerShowsImage("photo"), "the page shows its photo now")
+        XCTAssertFalse(browser.readerShows("Mango orchard", timeout: 5), "and doesn't open the cancelled link")
+        assertStaysOnTrip(in: browser)
+        tapLink("day one", in: browser)
+        XCTAssertTrue(browser.readerShows("Mango orchard"), "the next tap opens Day 1.md, as Trips holds that too")
+        XCTAssertFalse(browser.app.alerts.firstMatch.exists, "with nothing more to ask for")
+    }
+
     func test_LINKS_15_1_saysWhyALinkedFileCantBeReadAndTriesAgain() throws {
         let browser = try openTrip()
         try browser.lock("Trips/Days/Day 1.md")
@@ -298,7 +331,8 @@ final class LinksUITests: XCTestCase {
     }
 
     /// Opens `Trips/Notes/Trip.md`, with files read as on a device: it holds `extra` and links to
-    /// `../Days/Day 1.md`, out of reach like the photo `images/photo.png` beside it.
+    /// `../Days/Day 1.md`, out of reach like the photo `images/photo.png` beside it and the other
+    /// files in `Days`.
     private func openTrip(showing extra: String = "", file: StaticString = #filePath, line: UInt = #line) throws
         -> DocumentBrowser
     {
@@ -317,6 +351,8 @@ final class LinksUITests: XCTestCase {
 
     /// Checks that the reader still shows Trip.md as it was: its text and title, no `Go Back`, and
     /// neither a button nor an alert that asks for access to the link's file.
+                "Trips/Days/Packing.txt": Data("Papaya orchard".utf8),
+                "Trips/Days/archive.zip": Data([0x50, 0x4B, 0x05, 0x06] + [UInt8](repeating: 0, count: 18)),
     private func assertStaysOnTrip(
         in browser: DocumentBrowser, file: StaticString = #filePath, line: UInt = #line
     ) {

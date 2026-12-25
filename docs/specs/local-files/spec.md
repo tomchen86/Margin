@@ -42,12 +42,17 @@ WHEN a page shows an image that the app can read and that, where it really is, i
 
 ### Requirement: LOCALFILES-2.3 Offer access to the folder
 
-WHEN a page tries to load, other than through a link (LINKS-7.3), a regular file that iOS keeps out of the app's reach and that lies in the document's location, the top folder the system folder picker shows for the place the document is in, such as On My iPhone, iCloud Drive, or a provider's folder, the app SHALL show a button at the bottom of the page that reads `Allow Access` and names no folder, and SHALL show no alert until the owner taps it.
+WHEN a page tries to load, other than through a link the owner taps (LINKS-7.3), a regular file that iOS keeps out of the app's reach and that lies in the document's location, the top folder the system folder picker shows for the place the document is in, such as On My iPhone, iCloud Drive, or a provider's folder, the app SHALL show a button at the bottom of the page that reads `Allow Access` and names no folder, and SHALL show no alert until the owner taps it.
 
 #### Scenario: an image beside the document
 
 - **WHEN** `Notes/Trip.md` shows `images/photo.png`, and iOS keeps `images/photo.png` out of reach
 - **THEN** the page shows without the image, with the button `Allow Access` at the bottom and no alert
+
+#### Scenario: a script that clicks a link
+
+- **WHEN** a script in `Trips/Notes/Page.html` clicks the page's link to `../Days/Day 1.md`, which iOS keeps out of reach, with no tap by the owner
+- **THEN** the reader still shows `Page.html`, with the button `Allow Access` and no alert, and the button's alert (LOCALFILES-10.1) names `Trips`
 
 ### Requirement: LOCALFILES-3.1 Granted folders
 
@@ -164,12 +169,12 @@ WHEN Margin opens with more than one bookmark saved for a folder, as a version b
 
 ### Requirement: LOCALFILES-10.1 An alert before the folder picker
 
-WHEN the owner taps `Allow Access`, the app SHALL show an alert titled `Allow access to “<folder>”?`, with the message `Next, choose the “<folder>” folder, or a folder that contains it, so this page can load its files.`, naming the deepest folder that holds the document and every file the button is for, and with two buttons: `Cancel`, which leaves the page and the `Allow Access` button as they were, and `Choose Folder`, which opens the system folder picker and asks it to start in that folder, though iOS may start it in another.
+WHEN the owner taps `Allow Access`, the app SHALL show an alert titled `Allow access to “<folder>”?`, with the message `Next, choose the “<folder>” folder, so this page can load its files. A folder that contains it works as well.`, naming the deepest folder that holds the document and every file the button is for, and with two buttons: `Cancel`, which leaves the page and the `Allow Access` button as they were, and `Choose Folder`, which opens the system folder picker and asks it to start in that folder, though iOS may start it in another.
 
 #### Scenario: the document's own folder
 
 - **WHEN** `Notes/Trip.md` shows `images/photo.png`, which iOS keeps out of reach, and the owner taps `Allow Access`
-- **THEN** the alert asks `Allow access to “Notes”?` and says `Next, choose the “Notes” folder, or a folder that contains it, so this page can load its files.`
+- **THEN** the alert asks `Allow access to “Notes”?` and says `Next, choose the “Notes” folder, so this page can load its files. A folder that contains it works as well.`
 
 #### Scenario: a sibling folder
 

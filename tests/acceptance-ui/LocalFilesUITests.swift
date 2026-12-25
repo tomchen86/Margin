@@ -46,6 +46,29 @@ final class LocalFilesUITests: XCTestCase {
         browser.assertPickerShows("Trips", listing: "Shared")
     }
 
+    func test_LOCALFILES_2_3_offersTheButtonWhenAScriptClicksALink() throws {
+        let browser = try DocumentBrowser.files(
+            [
+                "Trips/Notes/Page.html": Data(
+                    """
+                    <!doctype html><title>Page</title>
+                    <p>Kumquat orchard: <a href="../Days/Day 1.md">day one</a></p>
+                    <script>setTimeout(() => document.querySelector("a").click(), 1000)</script>
+
+                    """.utf8),
+                "Trips/Days/Day 1.md": Data("# Day 1\n\nMango orchard\n".utf8),
+            ],
+            arguments: DocumentBrowser.deviceSandbox)
+        browser.launchOpening("Trips/Notes/Page.html")
+        XCTAssertTrue(browser.readerShows("Kumquat orchard"), "the reader shows Page.html")
+        assertOffersAccessAtTheBottom(in: browser)
+        XCTAssertFalse(
+            browser.app.alerts.firstMatch.waitForExistence(timeout: 3), "no alert asks, as the owner tapped no link")
+        XCTAssertTrue(browser.readerShows("Kumquat orchard", timeout: 1), "the reader still shows Page.html")
+        browser.accessOffer.tap()
+        browser.assertAsksForAccess(to: "Trips", saying: DocumentBrowser.pageMessage(naming: "Trips"))
+    }
+
     func test_LOCALFILES_3_1_aGrantReloadsThePageAndLastsAcrossLaunches() throws {
         let browser = try DocumentBrowser.files(
             [

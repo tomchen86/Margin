@@ -33,12 +33,12 @@ extension DocumentBrowser {
 
     /// What the alert for a page's own files says before the folder picker opens (LOCALFILES-10.1).
     static func pageMessage(naming folder: String) -> String {
-        "Next, choose the “\(folder)” folder, or a folder that contains it, so this page can load its files."
+        "Next, choose the “\(folder)” folder, so this page can load its files. A folder that contains it works as well."
     }
 
     /// What the alert for a link's file says before the folder picker opens (LINKS-7.3).
     static func linkMessage(naming folder: String) -> String {
-        "Next, choose the “\(folder)” folder, or a folder that contains it, so its other files open too."
+        "Next, choose the “\(folder)” folder, so its other files open too. A folder that contains it works as well."
     }
 
     /// Checks that an alert asks for access to `name`, a folder or a file, and says `message`, with
