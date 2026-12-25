@@ -338,6 +338,36 @@ final class TableOfContentsUITests: XCTestCase {
         XCTAssertFalse(goBack(in: browser).waitForExistence(timeout: 3), "no Go Back: no page was added")
     }
 
+    // MARK: Closing the list
+
+    func test_READING_16_1_closesTheSheetOnASwipeDown() throws {
+        try XCTSkipIf(UIDevice.current.userInterfaceIdiom == .pad, "an iPad in full screen shows a popover")
+        let browser = try openLongScrolledDown()
+        let place = try XCTUnwrap(placeOnThePage(in: browser), "a paragraph shows on the page")
+        openContents(in: browser)
+        let entries = assertEntries(["Orchard", "Later"], in: browser)
+        assertNoButtonCloses(entries, in: browser)
+        // From just above the first entry, in the list's title or on the sheet's edge, to the bottom.
+        let top = entries[0].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0))
+            .withOffset(CGVector(dx: 0, dy: -20))
+        top.press(forDuration: 0.05, thenDragTo: top.withOffset(CGVector(dx: 0, dy: browser.app.frame.height / 2)))
+        assertClosed(entries[0], in: browser)
+        try assertStillAt(place, in: browser)
+    }
+
+    func test_READING_16_1_closesThePopoverOnATapOutside() throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "an iPhone shows a sheet")
+        let browser = try openLongScrolledDown()
+        let place = try XCTUnwrap(placeOnThePage(in: browser), "a paragraph shows on the page")
+        openContents(in: browser)
+        let entries = assertEntries(["Orchard", "Later"], in: browser)
+        assertNoButtonCloses(entries, in: browser)
+        // The popover hangs from the button at the right, so the page's lower left is beside it.
+        browser.app.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.8)).tap()
+        assertClosed(entries[0], in: browser)
+        try assertStillAt(place, in: browser)
+    }
+
     // MARK: No table of contents
 
     func test_READING_11_1_offersNoContentsWithoutHeadings() throws {
@@ -454,6 +484,73 @@ final class TableOfContentsUITests: XCTestCase {
         browser.launchOpening("Notes.md")
         XCTAssertTrue(browser.readerShows("Lychee orchard"), "the reader shows Notes.md", file: file, line: line)
         return browser
+    }
+
+    /// Opens Long.md, headed `Orchard` and, far down, `Later`, and scrolls the page down a little.
+    private func openLongScrolledDown(file: StaticString = #filePath, line: UInt = #line) throws -> DocumentBrowser {
+        let browser = try DocumentBrowser.files([
+            "Long.md": "# Orchard\n\nLychee orchard.\n\n\(Self.filler)\n\n## Later\n\n\(Self.filler)\n"
+        ])
+        browser.launchOpening("Long.md")
+        XCTAssertTrue(browser.readerShows("Lychee orchard."), "the reader shows Long.md", file: file, line: line)
+        let page = browser.app.webViews.firstMatch
+        page.swipeUp()
+        let first = paragraph("Lychee orchard.", in: browser)
+        XCTAssertLessThan(first.frame.maxY, page.frame.minY, "the page scrolled down", file: file, line: line)
+        return browser
+    }
+
+    /// The first paragraph the page shows in its middle, and where it is, once the page is still.
+    private func placeOnThePage(in browser: DocumentBrowser) -> (text: String, y: CGFloat)? {
+        var last: (text: String, y: CGFloat)?
+        for _ in 0..<20 {
+            let place = (try? browser.app.webViews.firstMatch.snapshot()).flatMap { page in
+                texts(in: page).first { $0.y > page.frame.minY + page.frame.height / 4 }
+            }
+            if let place, let last, place == last { return place }
+            last = place
+            Thread.sleep(forTimeInterval: 0.5)
+        }
+        return nil
+    }
+
+    /// The texts in a snapshot of the page, and where each is, from top to bottom.
+    private func texts(in page: any XCUIElementSnapshot) -> [(text: String, y: CGFloat)] {
+        var found: [(text: String, y: CGFloat)] = []
+        var pending = [page]
+        while let element = pending.popLast() {
+            if element.elementType == .staticText { found.append((element.label, element.frame.minY)) }
+            pending += element.children
+        }
+        return found.sorted { $0.y < $1.y }
+    }
+
+    /// Checks that the page is where it was when it showed `place`, and that no page was added.
+    private func assertStillAt(
+        _ place: (text: String, y: CGFloat), in browser: DocumentBrowser, file: StaticString = #filePath,
+        line: UInt = #line
+    ) throws {
+        let now = try XCTUnwrap(placeOnThePage(in: browser), "the page still shows", file: file, line: line)
+        XCTAssertEqual(now.text, place.text, "the page is where it was", file: file, line: line)
+        XCTAssertEqual(now.y, place.y, accuracy: 1, "the page is where it was", file: file, line: line)
+        XCTAssertFalse(goBack(in: browser).exists, "no Go Back: no page was added", file: file, line: line)
+    }
+
+    /// Checks that the table of contents, whose first entries are `entries`, holds no button but its
+    /// entries: every other button the owner could tap is outside it.
+    private func assertNoButtonCloses(
+        _ entries: [XCUIElement], in browser: DocumentBrowser, file: StaticString = #filePath, line: UInt = #line
+    ) {
+        let first = entries[0].frame
+        let own = entries.map(\.label)
+        // The entry spans the list. Above it is room for a bar with the list's title.
+        let area = CGRect(x: first.minX, y: first.minY - 80, width: first.width, height: browser.app.frame.height)
+        let others = browser.app.buttons.allElementsBoundByIndex.filter {
+            !own.contains($0.label) && $0.frame.intersects(area) && $0.isHittable
+        }
+        XCTAssertEqual(
+            others.map(\.label).filter { $0 != "Sheet Grabber" }, [], "no button closes the table of contents",
+            file: file, line: line)
     }
 
     private func contents(in browser: DocumentBrowser) -> XCUIElement {

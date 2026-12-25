@@ -290,3 +290,26 @@ WHILE the reader shows a document's source, the `More` menu SHALL offer View Ren
 
 - **WHEN** the owner opens the `More` menu on a Markdown document, chooses View Source, opens it again, chooses View Rendered, and opens it once more
 - **THEN** the menu offers View Source and no View Rendered, then View Rendered and no View Source, then View Source again
+
+### Requirement: READING-16.1 Closing the table of contents
+
+WHILE the table of contents shows, the app SHALL show no button that closes it, neither one of its own nor the system's `Back`, and SHALL close it, with the page where it was, when the owner swipes it down where it is a sheet (READING-12.1), or taps outside it where it is a popover.
+
+#### Scenario: on iPhone
+
+- **WHEN** the owner has scrolled down a long document on an iPhone, taps `Contents`, and swipes the list down by its top
+- **THEN** the list has no `Back`, `Close`, or `Done`, only the headings; the swipe closes it; and the page is where it was, with no `Go Back`
+
+#### Scenario: on iPad
+
+- **WHEN** the owner has scrolled down a long document on an iPad in full screen, taps `Contents`, and taps the page beside the popover
+- **THEN** the popover has no `Back`, `Close`, or `Done`, only the headings; the tap closes it; and the page is where it was, with no `Go Back`
+
+### Requirement: READING-17.1 (manual) Closing the table of contents with VoiceOver
+
+WHEN the table of contents shows and the owner, with VoiceOver on, makes the two-finger scrub, a quick Z, the app SHALL close it, as a sheet and as a popover, with the page where it was.
+
+#### Scenario: on iPhone and iPad
+
+- **WHEN** VoiceOver is on, and the owner taps `Contents` and makes the two-finger scrub, on an iPhone and on an iPad in full screen
+- **THEN** on each the list closes, and VoiceOver is back on the page or its toolbar
