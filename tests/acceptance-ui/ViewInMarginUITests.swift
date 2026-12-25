@@ -349,7 +349,7 @@ final class ViewInMarginUITests: XCTestCase {
 
     // MARK: A file gone
 
-    func test_VIEW_13_1_saysWhenTheFileIsGone() throws {
+    func test_VIEW_13_2_saysWhenTheFileIsGone() throws {
         let browser = try DocumentBrowser.launch(with: ["Notes.md": "# Notes\n\nLychee orchard\n"])
         browser.share("Notes")
         XCTAssertTrue(browser.offersViewInMargin(), "the share sheet offers View in Margin")
@@ -389,7 +389,16 @@ final class ViewInMarginUITests: XCTestCase {
         Thread.sleep(forTimeInterval: 3)
         assertCantOpenThisFile(because: reason, in: untitled)
 
+        // Back, but the app that shares it may not read it: iOS's own words again, as Margin isn't the
+        // one refused.
         try contents.write(to: file)
+        try browser.lock("\(name).md")
+        browser.tryAgain.tap()
+        Thread.sleep(forTimeInterval: 3)
+        let refused = CocoaError(.fileReadNoPermission, userInfo: [NSFilePathErrorKey: file.path]).localizedDescription
+        assertCantOpenThisFile(because: refused, in: untitled)
+
+        try browser.unlock("\(name).md")
         browser.tryAgain.tap()
         let sheet = MarginSheet(app: browser.app, title: name)
         XCTAssertTrue(sheet.shows("Lychee orchard"), "Try Again asks for the file again, which comes now")
