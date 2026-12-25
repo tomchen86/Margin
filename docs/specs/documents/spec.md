@@ -187,7 +187,7 @@ IF a document has no byte-order mark or HTML charset declaration (HTML-6.2, HTML
 
 ### Requirement: DOCUMENTS-12.1 Documents that can't be read
 
-IF the reader can't read a document that exists, when the owner opens it or later, THEN the reader SHALL show in its place, under the document's title, a page with the line `Margin can’t open “<name>”.`, a line with the reason (DOCUMENTS-13.1, DOCUMENTS-14.1), and a `Try Again` button (DOCUMENTS-15.1), never a blank page, and the app SHALL not ask for folder access, which would not help.
+IF the reader can't read the document the owner opened, although it exists, when it opens or later, THEN the reader SHALL show in its place, under the document's title, a page with the line `Margin can’t open “<name>”.`, a line with the reason (DOCUMENTS-13.1, DOCUMENTS-14.1), and a `Try Again` button (DOCUMENTS-15.1), never a blank page, and the app SHALL not ask for folder access, which would not help.
 
 #### Scenario: no permission
 
@@ -221,6 +221,11 @@ IF a file's contents are not on the device, as iCloud Drive and other providers 
 
 - **WHEN** `Notes.md` is in iCloud Drive and not downloaded, the phone is in airplane mode, and the owner opens it
 - **THEN** the page gives that reason, and once the phone is back online, `Try Again` shows the document
+
+#### Scenario: a linked file in airplane mode
+
+- **WHEN** `Notes.md` links to `Day 1.md`, which is in a granted folder in iCloud Drive and not downloaded, the phone is in airplane mode, and the owner taps the link
+- **THEN** the page reads `Margin can’t open “Day 1.md”.`, not `Margin can’t find “Day 1.md”.`, with that reason, and once the phone is back online, `Try Again` shows `Day 1.md`
 
 ### Requirement: DOCUMENTS-15.1 Try Again
 

@@ -308,8 +308,9 @@ final class LinksUITests: XCTestCase {
     }
 
     func test_LINKS_15_1_saysWhyALinkedFileCantBeReadAndTriesAgain() throws {
-        let browser = try openTrip()
+        let browser = try openTrip(showing: "[the list](../Days/Packing.txt)")
         try browser.lock("Trips/Days/Day 1.md")
+        try browser.lock("Trips/Days/Packing.txt")
         tapLink("day one", in: browser)
         browser.tapInAlert("Choose Folder")
         browser.assertPickerShows("Trips", listing: "Days")
@@ -328,6 +329,14 @@ final class LinksUITests: XCTestCase {
         goBack(in: browser).tap()
         XCTAssertTrue(browser.readerShows("Lychee orchard"), "one Go Back returns to Trip.md")
         assertNoGoBack(in: browser)
+
+        // The reader runs no page scripts for a text file, and Try Again works for it all the same.
+        tapLink("the list", in: browser)
+        browser.assertCantOpen("Packing.txt", because: DocumentBrowser.noPermission)
+        try browser.unlock("Trips/Days/Packing.txt")
+        browser.tryAgain.tap()
+        XCTAssertTrue(browser.readerShows("Papaya orchard"), "Try Again shows Packing.txt, which can be read now")
+        XCTAssertFalse(browser.readerShows("can’t open", timeout: 1), "in place of the message")
     }
 
     /// Opens `Trips/Notes/Trip.md`, with files read as on a device: it holds `extra` and links to
@@ -342,6 +351,8 @@ final class LinksUITests: XCTestCase {
                     "# Trip\n\nLychee orchard: [day one](<../Days/Day 1.md>)\n\n\(extra)\n".utf8),
                 "Trips/Notes/images/photo.png": DocumentBrowser.photo(),
                 "Trips/Days/Day 1.md": Data("# Day 1\n\nMango orchard\n".utf8),
+                "Trips/Days/Packing.txt": Data("Papaya orchard".utf8),
+                "Trips/Days/archive.zip": Data([0x50, 0x4B, 0x05, 0x06] + [UInt8](repeating: 0, count: 18)),
             ],
             arguments: DocumentBrowser.deviceSandbox)
         browser.launchOpening("Trips/Notes/Trip.md")
@@ -351,8 +362,6 @@ final class LinksUITests: XCTestCase {
 
     /// Checks that the reader still shows Trip.md as it was: its text and title, no `Go Back`, and
     /// neither a button nor an alert that asks for access to the link's file.
-                "Trips/Days/Packing.txt": Data("Papaya orchard".utf8),
-                "Trips/Days/archive.zip": Data([0x50, 0x4B, 0x05, 0x06] + [UInt8](repeating: 0, count: 18)),
     private func assertStaysOnTrip(
         in browser: DocumentBrowser, file: StaticString = #filePath, line: UInt = #line
     ) {
@@ -405,6 +414,9 @@ final class LinksUITests: XCTestCase {
         // At the largest size the reason takes three lines, each as tall as the first line is.
         let reason = browser.app.webViews.staticTexts[DocumentBrowser.noPermission].firstMatch.frame.height
         XCTAssertGreaterThan(reason, 2.5 * title, "the reason is over 2.5 times \(title) tall: \(reason)")
+        // A button keeps a small font of its own unless it is given the page's.
+        let button = browser.tryAgain.frame.height
+        XCTAssertGreaterThan(button, 2.5 * regular, "Try Again is over 2.5 times \(regular) tall too: \(button)")
     }
 
     /// Launch arguments for the largest text size the owner can choose.
@@ -439,7 +451,7 @@ final class LinksUITests: XCTestCase {
         assertMoreOffersOnlyFind(in: browser)
     }
 
-    /// Opens the `More` menu and checks that it offers Find, and neither Share nor View Source.
+    /// Opens the `More` menu and checks that it offers Find, and no Share, View Source, or View Rendered.
     private func assertMoreOffersOnlyFind(
         in browser: DocumentBrowser, file: StaticString = #filePath, line: UInt = #line
     ) {
@@ -452,6 +464,7 @@ final class LinksUITests: XCTestCase {
         let share = browser.app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Share'")).firstMatch
         XCTAssertFalse(share.exists, "no Share, since the page shows no file", file: file, line: line)
         XCTAssertFalse(browser.app.buttons["View Source"].exists, "no View Source", file: file, line: line)
+        XCTAssertFalse(browser.app.buttons["View Rendered"].exists, "no View Rendered", file: file, line: line)
     }
 
     /// Follows a link to `x.md`, which does not exist, in a new launch with `arguments`, and measures

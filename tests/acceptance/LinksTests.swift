@@ -151,8 +151,12 @@ struct LinksTests {
         let canShow = !name.hasSuffix(".zip")
         let message = canShow ? "Margin can’t open “\(name)”." : "Margin can’t show “\(name)”."
         let lines = await shown.lines(once: message)
-        #expect(lines.contains(message), "the reader says so in place of \(name): \(lines)")
-        #expect(lines.contains(ShownDocument.noPermission) == canShow, "with the reason, for a kind it shows: \(lines)")
+        if canShow {
+            #expect(lines.contains(message), "the reader says so in place of \(name): \(lines)")
+            #expect(lines.contains(ShownDocument.noPermission), "with the reason: \(lines)")
+        } else {
+            #expect(lines == [message], "the reader says that, with no reason and no Try Again: \(lines)")
+        }
         #expect(shown.reader.canGoBack, "with Go Back")
         #expect(shown.reader.shownFile == nil, "and no file to share")
         #expect(shown.reader.folderToOffer == nil, "and no folder to ask for")
