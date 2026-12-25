@@ -137,9 +137,9 @@ WHILE the reader shows a page the owner reached by a link, a swipe from the left
 - **WHEN** the owner follows a link from `Notes.md` to `Other.md`, then swipes from the left edge
 - **THEN** the reader shows `Notes.md` again, not the document browser
 
-### Requirement: LINKS-10.1 Messages read like the reader's own pages
+### Requirement: LINKS-10.2 Messages read like the reader's own pages
 
-The reader SHALL show the pages reading `Margin can’t show “<name>”.` and `Margin can’t find “<name>”.` in the system font, with their text at the system's body size for the owner's text size, light in light mode and dark in dark mode, as READING-1.1, READING-2.1, and READING-4.1 describe for Markdown documents.
+The reader SHALL show the pages reading `Margin can’t show “<name>”.`, `Margin can’t find “<name>”.`, and `Margin can’t open “<name>”.`, the last with its reason (DOCUMENTS-12.1), in the system font, with their text at the system's body size for the owner's text size, light in light mode and dark in dark mode, as READING-1.1, READING-2.1, and READING-4.1 describe for Markdown documents.
 
 #### Scenario: in dark mode
 
@@ -156,9 +156,14 @@ The reader SHALL show the pages reading `Margin can’t show “<name>”.` and 
 - **WHEN** the owner follows a link to `x.md`, which does not exist, with the phone turned sideways, at the default and at the largest text size
 - **THEN** the line reading `Margin can’t find “x.md”.`, one line at either size, is more than 2.5 times as tall at the largest size, as the body size grows from 17 to 53 points
 
-### Requirement: LINKS-11.1 Nothing to share on a message
+#### Scenario: a document it can't open
 
-WHILE the reader shows a page reading `Margin can’t show “<name>”.` or `Margin can’t find “<name>”.`, the `More` menu SHALL offer neither Share nor View Source, since the page shows no file, and SHALL still offer Find (READING-5.1).
+- **WHEN** the reader shows the page reading `Margin can’t open “Locked.md”.` in light mode, in dark mode, and at the largest text size
+- **THEN** both that line and the reason below it look as the other messages do
+
+### Requirement: LINKS-11.2 Nothing to share on a message
+
+WHILE the reader shows a page reading `Margin can’t show “<name>”.`, `Margin can’t find “<name>”.`, or `Margin can’t open “<name>”.`, the `More` menu SHALL offer neither Share nor View Source, since the page shows no file, and SHALL still offer Find (READING-5.1).
 
 #### Scenario: a missing file
 
@@ -168,6 +173,11 @@ WHILE the reader shows a page reading `Margin can’t show “<name>”.` or `Ma
 #### Scenario: a file it can't show
 
 - **WHEN** the owner follows a link to `archive.zip` and opens the `More` menu
+- **THEN** it offers Find, and neither Share nor View Source
+
+#### Scenario: a document it can't open
+
+- **WHEN** the reader shows the page reading `Margin can’t open “Notes.md”.`, and the owner opens the `More` menu
 - **THEN** it offers Find, and neither Share nor View Source
 
 ### Requirement: LINKS-12.1 One name in the navigation bar
@@ -201,6 +211,25 @@ WHILE the reader shows an audio or video file (LINKS-5.1), the reader SHALL show
 
 - **WHEN** an HTML document, and a Markdown document in its HTML, hold `<video src="Clip.mp4" autoplay muted>` and `<audio src="Birdsong.wav" autoplay>`
 - **THEN** in each, both keep `autoplay`, and the video gets no `playsinline`
+
+### Requirement: LINKS-15.1 Linked files that can't be read
+
+IF the owner taps a link to a file that exists, is of a kind the reader shows, and can't be read although no folder is left to ask for, as in a granted folder or in Margin's own folder, THEN the reader SHALL show the page an opened document gets, reading `Margin can’t open “<name>”.` with the reason and `Try Again` (DOCUMENTS-12.1 to DOCUMENTS-15.1), with `Go Back`, and the app SHALL not ask for folder access; a file of a kind the reader doesn't show gets `Margin can’t show “<name>”.` all the same, with no reason and no `Try Again`.
+
+#### Scenario: no permission, in a granted folder
+
+- **WHEN** the owner has granted `Trips` and follows a link to `Day 1.md` in it, which the app has no permission to read
+- **THEN** the reader shows `Margin can’t open “Day 1.md”.`, `Margin doesn’t have permission to read it. Open it again from the Files app.`, and `Try Again`
+
+#### Scenario: readable again
+
+- **WHEN** the app may read `Day 1.md` again, and the owner taps `Try Again`, then `Go Back`
+- **THEN** the reader shows `Day 1.md`, with `Contents` for its headings, then the document the link is in, with no `Go Back` left
+
+#### Scenario: every kind of file, in Margin's own folder
+
+- **WHEN** a document in Margin's own folder links to `Locked.md`, `Locked.html`, `Locked.txt`, `Locked.png`, and `Locked.zip` beside it, none of which the app has permission to read
+- **THEN** each of the first four links leads to `Margin can’t open “<name>”.`, the last to `Margin can’t show “Locked.zip”.`, and the app asks for no folder
 
 ### Requirement: LINKS-16.1 Access not granted
 

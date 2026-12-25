@@ -136,4 +136,42 @@ struct DocumentsTests {
         #expect(shown.reader.page.url != nil, "the reader shows a page for the file")
         #expect(try await shown.visibleText().trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
     }
+
+    // MARK: Documents that can't be read
+
+    @Test(
+        "[DOCUMENTS-12.1] [DOCUMENTS-13.1] says that a document can't be read, and that iOS refuses it",
+        arguments: ["Locked.md", "Locked.html", "Locked.txt"])
+    func saysWhyADocumentCantBeRead(name: String) async throws {
+        let shown = try await ShownDocument.tryToShow(try ShownDocument.lockedFile(named: name))
+        defer { shown.close() }
+        let message = "Margin can’t open “\(name)”."
+        let lines = await shown.lines(once: message)
+        #expect(lines.first == message, "the page says so first, and isn't blank: \(lines)")
+        #expect(lines.dropFirst().first == ShownDocument.noPermission, "then why: \(lines)")
+        #expect(shown.reader.shownName == "Locked", "under the document's title")
+        #expect(shown.reader.shownFile == nil, "with no file to share")
+        #expect(shown.reader.folderToOffer == nil, "and no folder to ask for")
+    }
+
+    @Test("[DOCUMENTS-16.1] says that a document is gone when it opens, with no reason and no Try Again")
+    func saysThatADocumentIsGone() async throws {
+        let gone = FileManager.default.temporaryDirectory.appending(path: "\(UUID().uuidString)/Gone.md")
+        let shown = try await ShownDocument.tryToShow(gone)
+        defer { shown.close() }
+        let message = "Margin can’t find “Gone.md”."
+        #expect(await shown.lines(once: message) == [message], "the page says that, and nothing else")
+        #expect(shown.reader.shownFile == nil, "with no file to share")
+    }
+
+    @Test("[DOCUMENTS-16.1] says that a document is gone when it was deleted while it was open")
+    func saysThatAnOpenDocumentIsGone() async throws {
+        let shown = try await ShownDocument.show("# Notes\n\nLychee orchard\n", named: "Notes.md")
+        defer { shown.close() }
+        try FileManager.default.removeItem(at: shown.reader.documentURL)
+        try? await shown.reader.showSource(true)
+        let message = "Margin can’t find “Notes.md”."
+        #expect(await shown.lines(once: message) == [message], "the page says that, and nothing else")
+        #expect(shown.reader.shownFile == nil, "with no file to share")
+    }
 }
