@@ -154,6 +154,22 @@ struct DocumentsTests {
         #expect(shown.reader.folderToOffer == nil, "and no folder to ask for")
     }
 
+    @Test("[DOCUMENTS-13.1] gives iOS's own reason for any other error")
+    func givesTheSystemsReasonForAnyOtherError() async throws {
+        let folder = FileManager.default.temporaryDirectory.appending(
+            path: UUID().uuidString, directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        // A symbolic link to itself is there, and iOS can't read it, whatever the permissions.
+        let loop = folder.appending(path: "Loop.md")
+        try FileManager.default.createSymbolicLink(at: loop, withDestinationURL: loop)
+        let shown = try await ShownDocument.tryToShow(loop)
+        defer { shown.close() }
+        let message = "Margin can’t open “Loop.md”."
+        let reason = CocoaError(.fileReadUnknown, userInfo: [NSFilePathErrorKey: loop.path]).localizedDescription
+        let lines = await shown.lines(once: message)
+        #expect(Array(lines.prefix(2)) == [message, reason], "the page says so, then why: \(lines)")
+    }
+
     @Test("[DOCUMENTS-16.1] says that a document is gone when it opens, with no reason and no Try Again")
     func saysThatADocumentIsGone() async throws {
         let gone = FileManager.default.temporaryDirectory.appending(path: "\(UUID().uuidString)/Gone.md")

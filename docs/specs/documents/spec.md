@@ -208,6 +208,11 @@ WHEN the reader shows a page reading `Margin can’t open “<name>”.`, the re
 - **WHEN** the app has no permission to read `Locked.md`
 - **THEN** the reason is `Margin doesn’t have permission to read it. Open it again from the Files app.`
 
+#### Scenario: another error
+
+- **WHEN** the reader opens `Loop.md`, a symbolic link to itself, which iOS can't read
+- **THEN** the reason is iOS's own: `The file “Loop.md” couldn’t be opened.`
+
 ### Requirement: DOCUMENTS-14.1 (manual) A failed download
 
 IF a file's contents are not on the device, as iCloud Drive and other providers leave them until they are needed, and can't be downloaded, THEN the reason on the page reading `Margin can’t open “<name>”.` SHALL be `It couldn’t be downloaded. Check your internet connection and try again.`
