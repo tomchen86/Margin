@@ -131,6 +131,37 @@ struct LinksTests {
             "\(name)'s own video and audio keep autoplay, and the video gets no playsinline: \(media)")
     }
 
+    // MARK: Files that can't be read
+
+    @Test(
+        "[LINKS-15.1] says why a linked file in Margin's own folder can't be read, and offers no folder",
+        arguments: ["Locked.md", "Locked.html", "Locked.txt", "Locked.png", "Locked.zip"])
+    func saysWhyALinkedFileCantBeRead(name: String) async throws {
+        // No folder is left to ask for there: Margin's own folder is the app's.
+        let folder = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+            .appending(path: "Margin test \(UUID().uuidString)", directoryHint: .isDirectory)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        _ = try ShownDocument.lockedFile(named: name, in: folder)
+        let notes = folder.appending(path: "Notes.md")
+        try Data("# Notes\n\nLychee orchard: [the file](\(name))\n".utf8).write(to: notes)
+        let shown = try await ShownDocument.show(notes)
+        defer { shown.close() }
+        _ = try await shown.evaluate("document.querySelector('a').click(); return true")
+        // An archive is of no kind the reader shows, whether or not it can be read.
+        let canShow = !name.hasSuffix(".zip")
+        let message = canShow ? "Margin can’t open “\(name)”." : "Margin can’t show “\(name)”."
+        let lines = await shown.lines(once: message)
+        if canShow {
+            #expect(lines.contains(message), "the reader says so in place of \(name): \(lines)")
+            #expect(lines.contains(ShownDocument.noPermission), "with the reason: \(lines)")
+        } else {
+            #expect(lines == [message], "the reader says that, with no reason and no Try Again: \(lines)")
+        }
+        #expect(shown.reader.canGoBack, "with Go Back")
+        #expect(shown.reader.shownFile == nil, "and no file to share")
+        #expect(shown.reader.folderToOffer == nil, "and no folder to ask for")
+    }
+
     // MARK: Fixtures
 
     /// The addresses the reader handed to another app, such as the browser.

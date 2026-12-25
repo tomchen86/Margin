@@ -132,6 +132,58 @@ final class DocumentsUITests: XCTestCase {
             "the title offers no Rename, Move, or Duplicate, but shows \(fileAction.label)")
     }
 
+    // MARK: Documents that can't be read
+
+    func test_DOCUMENTS_12_1_DOCUMENTS_15_1_saysWhyADocumentCantBeReadAndTriesAgain() throws {
+        // The document browser opens no file that can't be read, so the reader opens this one first and
+        // reads it again when it switches to the source and back.
+        let browser = try DocumentBrowser.files(["Locked.md": "# Locked\n\nLychee orchard\n"])
+        browser.launchOpening("Locked.md")
+        XCTAssertTrue(browser.readerShows("Lychee orchard"), "the reader shows Locked.md")
+        browser.choose("View Source")
+        XCTAssertTrue(browser.readerShows("# Locked"), "then its source")
+        try browser.lock("Locked.md")
+        browser.choose("View Rendered")
+        browser.assertCantOpen("Locked.md", because: DocumentBrowser.noPermission)
+        XCTAssertTrue(
+            browser.app.navigationBars.staticTexts["Locked"].firstMatch.exists, "under the document's title")
+        XCTAssertFalse(
+            browser.anyAccessOffer.waitForExistence(timeout: 3), "and offers no folder access, which would not help")
+
+        browser.tryAgain.tap()
+        Thread.sleep(forTimeInterval: 3)
+        browser.assertCantOpen("Locked.md", because: DocumentBrowser.noPermission)
+
+        try browser.unlock("Locked.md")
+        browser.tryAgain.tap()
+        XCTAssertTrue(browser.readerShows("Lychee orchard"), "Try Again shows the document, which can be read now")
+        XCTAssertFalse(browser.readerShows("can’t open", timeout: 1), "in place of the message")
+        XCTAssertFalse(browser.readerShows("# Locked", timeout: 1), "rendered, as the owner chose")
+        XCTAssertTrue(
+            browser.app.buttons["Contents"].firstMatch.waitForExistence(timeout: 10), "with Contents for its heading")
+        XCTAssertFalse(browser.app.buttons["Go Back"].exists, "and no Go Back to the message")
+        browser.app.buttons["More"].firstMatch.tap()
+        let share = browser.app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Share'")).firstMatch
+        XCTAssertTrue(share.waitForExistence(timeout: 5), "with Share")
+        let source = browser.app.buttons["View Source"].firstMatch
+        XCTAssertTrue(source.exists, "and View Source")
+
+        try browser.lock("Locked.md")
+        source.tap()
+        browser.assertCantOpen("Locked.md", because: DocumentBrowser.noPermission)
+        try browser.unlock("Locked.md")
+        browser.tryAgain.tap()
+        XCTAssertTrue(browser.readerShows("# Locked"), "Try Again shows the source, which the owner chose this time")
+
+        try browser.lock("Locked.md")
+        browser.choose("View Rendered")
+        browser.assertCantOpen("Locked.md", because: DocumentBrowser.noPermission)
+        try FileManager.default.removeItem(at: browser.folder.appending(path: "Locked.md"))
+        browser.tryAgain.tap()
+        XCTAssertTrue(browser.readerShows("Margin can’t find “Locked.md”."), "Try Again says the document is gone now")
+        XCTAssertFalse(browser.tryAgain.exists, "with nothing left to try")
+    }
+
     /// Shows `files` in the document browser itself, not through `-OpenDocument`, and checks that it
     /// offers every one of them, then taps the one whose name starts with `name` and checks that the
     /// reader shows `text`.

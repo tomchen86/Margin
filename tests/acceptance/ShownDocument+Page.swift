@@ -1,4 +1,6 @@
 import Foundation
+import MarginReader
+import SwiftUI
 import Testing
 import UIKit
 import WebKit
@@ -18,6 +20,47 @@ extension ShownDocument {
             try contents.write(to: file)
         }
         return try await show(folder.appending(path: name), in: size)
+    }
+
+    /// Shows `file` in a phone-sized window in `style`, whether or not the reader can read it: what a
+    /// load that fails leaves on the page is the test's to check.
+    static func tryToShow(_ file: URL, style: UIUserInterfaceStyle = .light) async throws -> ShownDocument {
+        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let reader = Reader(documentURL: file)
+        let window = UIWindow(windowScene: scene)
+        window.frame = CGRect(origin: .zero, size: phone)
+        window.overrideUserInterfaceStyle = style
+        window.rootViewController = UIHostingController(rootView: WebView(reader.page).ignoresSafeArea())
+        window.makeKeyAndVisible()
+        try? await reader.load()
+        return ShownDocument(reader: reader, window: window)
+    }
+
+    /// What Margin says of a file iOS refuses it (DOCUMENTS-13.1).
+    static let noPermission = "Margin doesn’t have permission to read it. Open it again from the Files app."
+
+    /// A new file called `name`, by default in a new folder of its own, which the app, like any
+    /// program, has no permission to read.
+    static func lockedFile(named name: String, in folder: URL? = nil) throws -> URL {
+        let folder =
+            folder
+            ?? FileManager.default.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let file = folder.appending(path: name)
+        try Data("Lychee orchard".utf8).write(to: file)
+        try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: file.path)
+        return file
+    }
+
+    /// The lines of text the page shows once `line` is one of them, or after 10 s.
+    func lines(once line: String) async -> [String] {
+        var lines: [String] = []
+        for _ in 0..<50 where !lines.contains(line) {
+            // A page that is being replaced, or that never loaded, can fail to answer.
+            lines = ((try? await visibleText()) ?? "").components(separatedBy: .newlines).filter { !$0.isEmpty }
+            if !lines.contains(line) { try? await Task.sleep(for: .milliseconds(200)) }
+        }
+        return lines
     }
 
     /// Runs `body` as a JavaScript function in the page and decodes the JSON it returns.

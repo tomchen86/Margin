@@ -90,7 +90,7 @@ struct ReadingTests {
     // MARK: Margin's own messages, docs/specs/links/spec.md
 
     @Test(
-        "[LINKS-10.1] shows the can't-find and can't-show pages in the system font, at the body size, in the mode",
+        "[LINKS-10.2] shows the can't-find and can't-show pages in the system font, at the body size, in the mode",
         arguments: [
             ("missing.md", "Margin can’t find “missing.md”.", UIUserInterfaceStyle.dark),
             ("missing.md", "Margin can’t find “missing.md”.", .light),
@@ -113,7 +113,29 @@ struct ReadingTests {
             text = (try? await shown.visibleText()) ?? ""
         }
         try #require(text.contains(message), "the reader shows \(message), not: \(text)")
-        let words = target == "missing.md" ? "can’t find" : "can’t show"
+        try await Self.assertLooksLikeItsOwnPages(
+            target == "missing.md" ? "can’t find" : "can’t show", in: shown, style: style)
+    }
+
+    @Test(
+        "[LINKS-10.2] shows the can't-open page and its reason in the system font, at the body size, in the mode",
+        arguments: [UIUserInterfaceStyle.dark, .light])
+    func showsWhyItCantOpenLikeItsOwnPages(style: UIUserInterfaceStyle) async throws {
+        let shown = try await ShownDocument.tryToShow(try ShownDocument.lockedFile(named: "Locked.md"), style: style)
+        defer { shown.close() }
+        let lines = await shown.lines(once: "Margin can’t open “Locked.md”.")
+        try #require(lines.contains("Margin can’t open “Locked.md”."), "the reader says it can't open it: \(lines)")
+        try #require(lines.contains(ShownDocument.noPermission), "and why: \(lines)")
+        for words in ["can’t open", "permission"] {
+            try await Self.assertLooksLikeItsOwnPages(words, in: shown, style: style)
+        }
+    }
+
+    /// Checks that the line of a message that holds `words` is in the system font, at the system's body
+    /// size, and in the colors of `style`.
+    private static func assertLooksLikeItsOwnPages(
+        _ words: String, in shown: ShownDocument, style: UIUserInterfaceStyle
+    ) async throws {
         let family = try await shown.style("font-family", of: words) ?? ""
         let first = family.split(separator: ",").first.map { $0.trimmingCharacters(in: .whitespaces) } ?? ""
         #expect(["system-ui", "-apple-system", "-apple-system-body"].contains(first), "the system font: \(family)")

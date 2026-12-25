@@ -169,13 +169,13 @@ WHEN the owner taps a link in the sheet, the sheet SHALL scroll to its heading f
 - **WHEN** the owner taps `[Web](https://margin.invalid/page)`
 - **THEN** the sheet still shows the document, and the browser does not open
 
-### Requirement: VIEW-13.1 A file gone
+### Requirement: VIEW-13.2 A file gone
 
-IF the shared file no longer exists when the owner chooses `View in Margin`, THEN the sheet SHALL show a page reading `Margin can’t find “<name>”.`, with `Done`.
+IF the share sheet hands over a file that no longer exists, as can happen with one shared in place, THEN the sheet SHALL show a page reading `Margin can’t find “<name>”.`, with `Done`.
 
 #### Scenario: deleted while the share sheet is open
 
-- **WHEN** the owner shares `Notes.md`, the file is deleted, and the owner then chooses `View in Margin`
+- **WHEN** the owner shares `Notes.md` from the document browser, which hands it over in place, the file is deleted, and the owner then chooses `View in Margin`
 - **THEN** the sheet, titled `Notes`, shows `Margin can’t find “Notes.md”.`, and `Done` closes it
 
 ### Requirement: VIEW-14.1 (manual) From Mail and Messages
@@ -229,3 +229,35 @@ WHEN the share sheet hands the extension a copy of the file rather than the file
 
 - **WHEN** the extension's temporary folder and its caches folder each hold a file the extension did not make, made more than 24 hours before, and the owner views shared copies, both after an old copy was left and on its own, and taps `Done`
 - **THEN** both files are still there
+
+### Requirement: VIEW-17.1 No file handed over
+
+IF the share sheet hands the extension no file, THEN the sheet SHALL show, with no title, a page with the line `Margin can’t open this file.`, a line with the reason, and a `Try Again` button, looking as LINKS-10.2 describes, with `Done` in the toolbar and Find alone in the `More` menu; the reason is iOS's own description of the file error that kept the app that shared the file from handing it over, its lack of permission included, or the extension from keeping the copy it was handed (VIEW-16.2), except that a failed download reads as in DOCUMENTS-14.1; if iOS names no such error, it is `The app you shared it from didn’t provide it.`
+
+#### Scenario: the file goes while the share sheet is open
+
+- **WHEN** an app shares `Mailed.md` as a copy, and the file is deleted before the owner chooses `View in Margin`, so the app hands over nothing
+- **THEN** the sheet reads `Margin can’t open this file.`, then iOS's own `The file “Mailed.md” couldn’t be opened because there is no such file.`, offers `Try Again` and `Done`, and has no title
+
+#### Scenario: an app that may not read the file
+
+- **WHEN** an app shares `Mailed.md` as a copy, has no permission to read it, and so hands over nothing
+- **THEN** the reason is iOS's own, `The file “Mailed.md” couldn’t be opened because you don’t have permission to view it.`, not that Margin has no permission
+
+### Requirement: VIEW-18.1 Asking for the file again
+
+WHEN the owner taps `Try Again` on a page reading `Margin can’t open this file.`, the extension SHALL ask the share sheet for the file again, and the sheet SHALL show the file as VIEW-4.1 describes if it is handed over now, or the page with the reason if not.
+
+#### Scenario: not yet, then handed over
+
+- **WHEN** the owner taps `Try Again` while `Mailed.md` is still gone, then again once it is back
+- **THEN** the sheet still reads `Margin can’t open this file.`, then shows `Mailed.md`, titled `Mailed`
+
+### Requirement: VIEW-19.1 A shared file that can't be read
+
+IF the share sheet hands over a file that exists and can't be read, THEN the sheet, titled with the file's name without its extension, SHALL show the page the app shows for such a document, reading `Margin can’t open “<name>”.` with the reason and a `Try Again` that reads the file again (DOCUMENTS-12.1 to DOCUMENTS-15.1), with `Done`.
+
+#### Scenario: no permission, then readable again
+
+- **WHEN** the owner shares `Notes.md`, which the extension has no permission to read, chooses `View in Margin`, and, once it may be read, taps `Try Again`
+- **THEN** the sheet, titled `Notes`, reads `Margin can’t open “Notes.md”.` and `Margin doesn’t have permission to read it. Open it again from the Files app.`, then shows the document
