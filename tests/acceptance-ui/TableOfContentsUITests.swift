@@ -346,10 +346,9 @@ final class TableOfContentsUITests: XCTestCase {
         let place = try XCTUnwrap(placeOnThePage(in: browser), "a paragraph shows on the page")
         openContents(in: browser)
         let entries = assertEntries(["Orchard", "Later"], in: browser)
-        assertNoButtonCloses(entries, in: browser)
-        // From just above the first entry, in the list's title or on the sheet's edge, to the bottom.
-        let top = entries[0].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0))
-            .withOffset(CGVector(dx: 0, dy: -20))
+        let title = assertOnlyATitle(above: entries, in: browser)
+        // By the list's title, down to the bottom.
+        let top = title.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
         top.press(forDuration: 0.05, thenDragTo: top.withOffset(CGVector(dx: 0, dy: browser.app.frame.height / 2)))
         assertClosed(entries[0], in: browser)
         try assertStillAt(place, in: browser)
@@ -361,7 +360,7 @@ final class TableOfContentsUITests: XCTestCase {
         let place = try XCTUnwrap(placeOnThePage(in: browser), "a paragraph shows on the page")
         openContents(in: browser)
         let entries = assertEntries(["Orchard", "Later"], in: browser)
-        assertNoButtonCloses(entries, in: browser)
+        assertOnlyATitle(above: entries, in: browser)
         // The popover hangs from the button at the right, so the page's lower left is beside it.
         browser.app.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.8)).tap()
         assertClosed(entries[0], in: browser)
@@ -536,12 +535,20 @@ final class TableOfContentsUITests: XCTestCase {
         XCTAssertFalse(goBack(in: browser).exists, "no Go Back: no page was added", file: file, line: line)
     }
 
-    /// Checks that the table of contents, whose first entries are `entries`, holds no button but its
-    /// entries: every other button the owner could tap is outside it.
-    private func assertNoButtonCloses(
-        _ entries: [XCUIElement], in browser: DocumentBrowser, file: StaticString = #filePath, line: UInt = #line
-    ) {
+    /// Checks that the table of contents, whose first entries are `entries`, shows its title above
+    /// them and holds no button but them: every other button the owner could tap is outside it.
+    /// Returns the title.
+    @discardableResult
+    private func assertOnlyATitle(
+        above entries: [XCUIElement], in browser: DocumentBrowser, file: StaticString = #filePath, line: UInt = #line
+    ) -> XCUIElement {
         let first = entries[0].frame
+        // The toolbar's button of the same name is no text.
+        let title = browser.app.staticTexts["Contents"].firstMatch
+        XCTAssertTrue(
+            title.exists && title.isHittable && title.frame.maxY <= first.minY && title.frame.maxY > first.minY - 80
+                && title.frame.midX > first.minX && title.frame.midX < first.maxX,
+            "the list has its title, Contents, above its entries", file: file, line: line)
         let own = entries.map(\.label)
         // The entry spans the list. Above it is room for a bar with the list's title.
         let area = CGRect(x: first.minX, y: first.minY - 80, width: first.width, height: browser.app.frame.height)
@@ -551,6 +558,7 @@ final class TableOfContentsUITests: XCTestCase {
         XCTAssertEqual(
             others.map(\.label).filter { $0 != "Sheet Grabber" }, [], "no button closes the table of contents",
             file: file, line: line)
+        return title
     }
 
     private func contents(in browser: DocumentBrowser) -> XCUIElement {

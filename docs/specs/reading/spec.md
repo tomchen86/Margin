@@ -184,7 +184,7 @@ WHEN the reader shows a Markdown document with headings, the app SHALL offer a `
 
 ### Requirement: READING-10.2 Going to a heading
 
-WHEN the owner taps a heading in the table of contents, the app SHALL close the table of contents, and the reader SHALL open each closed `<details>` that hides the heading, the one it is in and any around that one, leaving them open and every other `<details>` as it was, and SHALL scroll the page so that the heading is at the top, below the toolbar, as a link to it does (LINKS-4.1), or as far as the page scrolls for a heading too near its end, without adding a page for `Go Back` (LINKS-3.1) to return to.
+WHEN the owner taps a heading in the table of contents, the app SHALL close the table of contents, and the reader SHALL open each closed `<details>` that hides the heading, the one it is in and any around that one, leaving them open and every other `<details>` as it was, but for one that HTML itself closes when another of the same `name` opens, and SHALL scroll the page so that the heading is at the top, below the toolbar, as a link to it does (LINKS-4.1), or as far as the page scrolls for a heading too near its end, without adding a page for `Go Back` (LINKS-3.1) to return to.
 
 #### Scenario: far down
 
@@ -293,17 +293,17 @@ WHILE the reader shows a document's source, the `More` menu SHALL offer View Ren
 
 ### Requirement: READING-16.1 Closing the table of contents
 
-WHILE the table of contents shows, the app SHALL show no button that closes it, neither one of its own nor the system's `Back`, and SHALL close it, with the page where it was, when the owner swipes it down where it is a sheet (READING-12.1), or taps outside it where it is a popover.
+WHILE the table of contents shows, the app SHALL show it under its title, `Contents`, with no button but the headings, neither one of the app's own that closes it nor the system's `Back`, and SHALL close it, with the page where it was, when the owner swipes it down where it is a sheet (READING-12.1), or taps outside it where it is a popover.
 
 #### Scenario: on iPhone
 
 - **WHEN** the owner has scrolled down a long document on an iPhone, taps `Contents`, and swipes the list down by its top
-- **THEN** the list has no `Back`, `Close`, or `Done`, only the headings; the swipe closes it; and the page is where it was, with no `Go Back`
+- **THEN** the list has its title, `Contents`, and no `Back`, `Close`, or `Done`, only the headings; the swipe closes it; and the page is where it was, with no `Go Back`
 
 #### Scenario: on iPad
 
 - **WHEN** the owner has scrolled down a long document on an iPad in full screen, taps `Contents`, and taps the page beside the popover
-- **THEN** the popover has no `Back`, `Close`, or `Done`, only the headings; the tap closes it; and the page is where it was, with no `Go Back`
+- **THEN** the popover has its title, `Contents`, and no `Back`, `Close`, or `Done`, only the headings; the tap closes it; and the page is where it was, with no `Go Back`
 
 ### Requirement: READING-17.1 (manual) Closing the table of contents with VoiceOver
 
