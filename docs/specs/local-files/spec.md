@@ -136,7 +136,7 @@ WHEN the owner grants a folder that is already granted, the app SHALL keep the o
 
 ### Requirement: LOCALFILES-8.1 No offer the owner couldn't take
 
-IF a page tries to load something that is not a regular file, such as `/dev/null` or a pipe, whether or not the app can open it, or a regular file that iOS keeps out of the app's reach and that lies outside the document's location (LOCALFILES-2.2), such as a system file, THEN the app SHALL offer no folder access for it, and the reader SHALL answer as if it did not exist.
+IF a page tries to load something that is not a regular file, such as `/dev/null` or a pipe, whether or not the app can open it, or a regular file that iOS keeps out of the app's reach and that lies outside the document's location (LOCALFILES-2.3), such as a system file, THEN the app SHALL offer no folder access for it, and the reader SHALL answer as if it did not exist.
 
 #### Scenario: a device and a pipe
 
@@ -201,7 +201,7 @@ WHILE the system find bar is shown (READING-5.1), the app SHALL hide the `Allow 
 
 ### Requirement: LOCALFILES-13.1 (manual) The button in Liquid Glass
 
-The app SHALL draw the `Allow Access` button in the system's Liquid Glass style, as iOS draws the toolbar's buttons.
+The app SHALL draw the `Allow Access` button in Liquid Glass, the system's style from iOS 26 on, as iOS draws the toolbar's buttons.
 
 #### Scenario: over a long page
 
