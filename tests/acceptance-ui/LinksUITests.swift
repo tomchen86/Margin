@@ -390,6 +390,102 @@ final class LinksUITests: XCTestCase {
         XCTAssertTrue(browser.readerShows("Kumquat orchard"), "the reader stays on the page")
     }
 
+    // MARK: Folders
+
+    func test_LINKS_23_1_showsTheFolderInTheDocumentBrowser() throws {
+        let links = ["across": "../Days", "beside": "Photos", "its own": "./"]
+        let browser = try openDocument(linkingTo: links)
+        // The folder, and what else the folder that holds it does, a different one each time, as the
+        // browser may open where it was before.
+        for (link, folder, other) in [
+            ("across", "Days", "Notes"), ("beside", "Photos", "Trip"), ("its own", "Notes", "Days"),
+        ] {
+            tapLink(link, in: browser)
+            assertBrowserShows(folder, beside: other, in: browser)
+            browser.launchOpening("Trips/Notes/Trip.md")
+            XCTAssertTrue(browser.readerShows("Lychee orchard"), "the reader shows Trip.md again")
+        }
+        tapLink("across", in: browser)
+        assertBrowserShows("Days", beside: "Notes", in: browser)
+        browser.cell("Days").tap()
+        browser.open("Day 1")
+        XCTAssertTrue(browser.readerShows("Mango orchard"), "the folder opens, and a document in it")
+    }
+
+    func test_LINKS_23_1_showsAFolderOutOfReach() throws {
+        let browser = try openDocument(linkingTo: ["across": "../Days/"], arguments: DocumentBrowser.deviceSandbox)
+        tapLink("across", in: browser)
+        assertBrowserShows("Days", beside: "Notes", in: browser)
+        assertAsksForNoAccess(in: browser)
+    }
+
+    func test_LINKS_24_1_saysWhenTheBrowserCantShowAFolder() throws {
+        let browser = try openDocument(linkingTo: ["the system's": "/System/Library/CoreServices"])
+        tapLink("the system's", in: browser)
+        assertCannotShow("CoreServices", in: browser)
+        goBack(in: browser).tap()
+        XCTAssertTrue(browser.readerShows("Lychee orchard"), "Go Back returns to the document")
+    }
+
+    func test_LINKS_24_1_keepsTheDocumentOpenForAScript() throws {
+        let browser = try DocumentBrowser.files([
+            "Page.html": "<!doctype html><title>Kumquats</title><p>Kumquat orchard</p>\n"
+                + #"<button onclick="location = 'Photos/'">Album</button>"# + "\n",
+            "Photos/List.md": "# List\n",
+        ])
+        browser.launchOpening("Page.html")
+        XCTAssertTrue(browser.readerShows("Kumquat orchard"), "the reader shows Page.html")
+        browser.app.webViews.buttons["Album"].firstMatch.tap()
+        assertCannotShow("Photos", in: browser)
+    }
+
+    /// Checks that the document is closed and the document browser shows `folder` and, in the same
+    /// folder, `other`.
+    private func assertBrowserShows(
+        _ folder: String, beside other: String, in browser: DocumentBrowser, file: StaticString = #filePath,
+        line: UInt = #line
+    ) {
+        let cell = browser.cell(folder)
+        XCTAssertTrue(
+            cell.waitForExistence(timeout: 10), "the document browser shows \(folder)", file: file, line: line)
+        XCTAssertTrue(cell.isHittable, "in front of the document", file: file, line: line)
+        XCTAssertTrue(browser.cell(other).exists, "in the folder that holds it", file: file, line: line)
+    }
+
+    /// Checks that the reader says it can't show `folder`, with `Go Back`.
+    private func assertCannotShow(
+        _ folder: String, in browser: DocumentBrowser, file: StaticString = #filePath, line: UInt = #line
+    ) {
+        XCTAssertTrue(
+            browser.readerShows("Margin can’t show “\(folder)”.", timeout: 10), "the reader says so", file: file,
+            line: line)
+        XCTAssertTrue(goBack(in: browser).waitForExistence(timeout: 10), "with Go Back", file: file, line: line)
+        assertAsksForNoAccess(in: browser, file: file, line: line)
+    }
+
+    /// Opens `Trips/Notes/Trip.md`, which holds `links`, each a link's text and address, with the
+    /// folder `Photos` beside it and the folder `Trips/Days` beside its own.
+    private func openDocument(linkingTo links: [String: String], arguments: [String] = []) throws -> DocumentBrowser {
+        let list = links.map { "- [\($0.key)](\($0.value))\n" }.sorted().joined()
+        let browser = try DocumentBrowser.files(
+            [
+                "Trips/Notes/Trip.md": "# Trip\n\nLychee orchard\n\n\(list)",
+                "Trips/Notes/Photos/List.md": "# List\n",
+                "Trips/Days/Day 1.md": "# Day 1\n\nMango orchard\n",
+            ], arguments: arguments)
+        browser.launchOpening("Trips/Notes/Trip.md")
+        XCTAssertTrue(browser.readerShows("Lychee orchard"), "the reader shows Trip.md")
+        return browser
+    }
+
+    /// Checks that the app asks for no folder, neither in an alert nor with a button on the page.
+    private func assertAsksForNoAccess(
+        in browser: DocumentBrowser, file: StaticString = #filePath, line: UInt = #line
+    ) {
+        XCTAssertFalse(browser.anyAccessOffer.exists, "no button offers access", file: file, line: line)
+        XCTAssertFalse(browser.app.alerts.firstMatch.exists, "no alert asks for access", file: file, line: line)
+    }
+
     // MARK: The navigation bar
 
     func test_LINKS_12_1_namesOnlyThePageShownInTheNavigationBar() throws {

@@ -286,3 +286,36 @@ WHEN a page's script opens a window (`window.open`), or a page sends a form to a
 
 - **WHEN** the owner taps an HTML document's `<button>` whose script calls `window.open("https://margin.invalid/window")`, then the button of a `<form action="https://margin.invalid/form">`
 - **THEN** each time no browser opens, no alert shows, and the reader still shows the document
+
+### Requirement: LINKS-23.1 Links to folders
+
+WHEN the owner taps a link to a folder, the app SHALL close the document and show the folder in the document browser, in the folder that holds it, where a tap opens it, and SHALL ask for no folder access; a link leads to a folder if there is one at its address or, where iOS keeps the app from looking, if its address ends in `/`.
+
+#### Scenario: a folder beside the document's own
+
+- **WHEN** `Trips/Notes/Trip.md` links to `../Days`, a folder that holds `Day 1.md`, and the owner taps the link, then `Days`, then `Day 1`
+- **THEN** the document browser shows `Trips`, with `Days` and `Notes` in it, then `Days`, and the reader shows `Day 1.md`
+
+#### Scenario: a folder beside the document, and the document's own
+
+- **WHEN** the owner taps a link to `Photos`, beside `Trip.md`, or to `./`
+- **THEN** the document browser shows `Notes`, with `Photos` and `Trip` in it, or `Trips`, with `Notes` in it
+
+#### Scenario: a folder out of the app's reach
+
+- **WHEN** iOS keeps `../Days/` out of the app's reach, and the owner taps the link
+- **THEN** the app asks for no folder access, and the document browser shows `Trips` with `Days` in it
+
+### Requirement: LINKS-24.1 Folders the document browser doesn't show
+
+IF iOS can't show a folder in the document browser, or a page goes to one without the owner tapping a link to it, as when a script sets the page's location, THEN the app SHALL keep the document open and ask for no folder access, and the reader SHALL show a page reading `Margin can’t show “<folder>”.`, with `Go Back`, wherever the folder is.
+
+#### Scenario: a folder of the system's
+
+- **WHEN** the owner taps a link to `/System/Library/CoreServices`, a folder the document browser can't show, then `Go Back`
+- **THEN** the reader shows `Margin can’t show “CoreServices”.`, then the document again
+
+#### Scenario: a script
+
+- **WHEN** the owner taps an HTML document's `<button>` whose script sets `location` to `Photos/`, a folder beside the document
+- **THEN** the document stays open, and the reader shows `Margin can’t show “Photos”.`, with `Go Back`
