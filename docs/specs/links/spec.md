@@ -326,7 +326,7 @@ IF a page would go to an address that leaves Margin (LINKS-1.1) without the owne
 
 ### Requirement: LINKS-20.1 One question, and no more after Cancel
 
-WHILE an alert of the app's (LINKS-19.1, LINKS-7.3, LOCALFILES-10.1) or the folder picker shows, the app SHALL drop every other address leaving Margin (LINKS-1.1) that a page goes to without the owner's tap, and once the owner taps `Cancel` in the alert of LINKS-19.1, the app SHALL neither open nor ask about any more of them until a page the owner asked for shows: one opened from the document browser, by tapping a link to a file, or with the app's `Go Back`; a page that loads itself again, or goes to another file by itself, by a script, a refresh, or the page history, is not one the owner asked for, and neither is the page a swipe goes back to (LINKS-9.1), which the app can't tell from one a script goes back to, so no page can hold the owner in alerts.
+WHILE an alert of the app's (LINKS-19.1, LINKS-7.3, LOCALFILES-10.1) or the folder picker shows, the app SHALL drop every other address leaving Margin (LINKS-1.1) that a page goes to without the owner's tap, and once the owner taps `Cancel` in the alert of LINKS-19.1, the app SHALL neither open nor ask about any more of them until a page the owner asked for takes the place of the one shown: one opened from the document browser, by tapping a link to a file, or with the app's `Go Back`; a page that loads itself again, or goes to another file by itself, by a script, a refresh, or the page history, is not one the owner asked for, and neither is the page a swipe goes back to (LINKS-9.1), which the app can't tell from one a script goes back to, so no page can hold the owner in alerts.
 
 #### Scenario: several at once
 
@@ -336,11 +336,11 @@ WHILE an alert of the app's (LINKS-19.1, LINKS-7.3, LOCALFILES-10.1) or the fold
 #### Scenario: again and again
 
 - **WHEN** an HTML document's script clicks a link to `https://margin.invalid/again` every second, and the owner taps `Open` in the alert, comes back to Margin, and taps `Cancel` when the alert asks again
-- **THEN** no alert shows after that and no browser opens, while a link the owner taps still opens the browser at once; and once the owner follows a link to `Second.html`, whose script clicks a link to `https://margin.invalid/second`, the alert asks about that, and after its `Cancel` and `Go Back`, about `https://margin.invalid/again` once more
+- **THEN** no alert shows after that and no browser opens, while a link the owner taps still opens the browser at once; and once the owner follows a link to `Second.html`, whose script clicks a link to `https://margin.invalid/second` as it loads, the alert asks about that, and after its `Cancel` and `Go Back`, about `https://margin.invalid/again` once more
 
 #### Scenario: a page that loads itself again
 
-- **WHEN** an HTML document's script clicks a link to `https://margin.invalid/loop` each time the page shows, and 2 seconds later the page loads itself again, or goes to a second page like it that comes back, there by its script's `location` and back by `history.back()`, or there by a `<meta>` refresh and back by a script's click on a link, and the owner taps `Cancel` in the alert
+- **WHEN** an HTML document's script clicks a link to `https://margin.invalid/loop` each time the page shows, and 2 seconds later the page loads itself again, or goes to a second page that comes back, there by its script's `location` and back by `history.back()`, or there by a script's click on a link and back by a `<meta>` refresh, and the owner taps `Cancel` in the alert
 - **THEN** no alert shows again, although the page shows again and again
 
 #### Scenario: beside the alert of a link
@@ -441,12 +441,12 @@ IF iOS can't show a folder in the document browser, or a page goes to one withou
 
 ### Requirement: LINKS-25.1 (manual) Opening a link without touch
 
-WHEN the owner opens a link with the Return key of a hardware keyboard, with VoiceOver, with Voice Control, or with `Open Link` in the menu a long press shows, the app SHALL do what it does for a tap (LINKS-1.1, LINKS-3.1, LINKS-7.3, LINKS-23.1), with no alert of LINKS-19.1, except that a way iOS reports to the app as it reports a script's click SHALL be treated as a script's, which is the safe side.
+WHEN the owner opens a link with the Return key of a hardware keyboard, with VoiceOver, with Voice Control, or with `Open Link` in the menu a long press shows for a link to the web, the app SHALL do what it does for a tap (LINKS-1.1, LINKS-3.1, LINKS-7.3, LINKS-23.1), with no alert of LINKS-19.1, except that a way iOS reports to the app as it reports a script's click SHALL be treated as a script's, which is the safe side.
 
 #### Scenario: on a device with iOS 27
 
-- **WHEN** `Trips/Notes/Page.html`, on a device with iOS 27, holds a link to `https://margin.invalid/page` and one to `../Days/`, and the owner opens each by touch and in each of these ways
-- **THEN** each time the browser opens at once, or the document browser shows `Trips` with `Days` in it; for a way that iOS reports as a script's, the alert of LINKS-19.1 asks about the first, and the reader shows `Margin can’t show “Days”.` for the second
+- **WHEN** `Trips/Notes/Page.html`, on a device with iOS 27, holds a link to `https://margin.invalid/page` and one to `../Days/`, and the owner opens each by touch, with Return, with VoiceOver, and with Voice Control, and the first with `Open Link` too
+- **THEN** each time the browser opens at once, or the document browser shows `Trips` with `Days` in it; only for a way that iOS reports as a script's does the alert of LINKS-19.1 ask about the first, and the reader show `Margin can’t show “Days”.` for the second
 
 #### Scenario: a script's click on a device with iOS 27
 

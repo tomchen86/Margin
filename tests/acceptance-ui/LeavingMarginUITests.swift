@@ -82,23 +82,23 @@ final class LeavingMarginUITests: XCTestCase {
 
     func test_LINKS_19_1_opensALinkAtOnceWithTheReturnKey() throws {
         quitAtTheEnd(Self.browserApp)
+        // A tap in a text field gives the page the keyboard; then the page moves the focus to its link.
         let script = """
             <script>
             const web = document.getElementById("web");
             web.addEventListener("focus", () => { document.getElementById("state").textContent = "In focus" });
-            addEventListener("click", () => web.focus());
+            document.getElementById("name").addEventListener("focus", () => setTimeout(() => web.focus(), 1000));
             </script>
             """
         let browser = try openPages([
             (
                 "Page.html",
                 #"<p>Kumquat orchard</p><p><a id="web" href="https://margin.invalid/page">the web</a></p>"#
-                    + #"<p id="state"></p>"# + script
+                    + #"<p><input id="name"></p><p id="state">Not yet</p>"# + script
             )
         ])
-        // A tap on the page gives it the keyboard, and the page then moves the focus to its link.
         XCTAssertTrue(browser.readerShows("Kumquat orchard"), "the reader shows Page.html")
-        browser.app.webViews.staticTexts["Kumquat orchard"].firstMatch.tap()
+        browser.app.webViews.textFields.firstMatch.tap()
         XCTAssertTrue(browser.readerShows("In focus", timeout: 10), "the link has the focus")
         browser.app.typeKey(XCUIKeyboardKey.return.rawValue, modifierFlags: [])
         assertOpens(Self.browserApp, thenBackTo: browser)
@@ -187,11 +187,11 @@ final class LeavingMarginUITests: XCTestCase {
 
     func test_LINKS_20_1_asksNoMoreWhenThePageLoadsItselfAgain() throws {
         quitAtTheEnd(Self.browserApp)
-        // A page says how many times it, or the pair it is one of, has shown: `window.name` outlives
-        // a load. `pageshow` comes also when WebKit brings a page back as it was, without a load.
+        // The page says how many times it has shown: `window.name` outlives a load. `pageshow` comes
+        // also when WebKit brings the page back as it was, without a load.
         let page = { (address: String, next: String) in
             """
-            <p id="count"></p>\(Self.link(to: address))
+            <p id="count"></p>\(Self.link(to: address))<p><a id="next" href="Refresh.html">a link</a></p>
             <script>
             addEventListener("pageshow", () => {
               window.name = Number(window.name) + 1;
@@ -202,20 +202,17 @@ final class LeavingMarginUITests: XCTestCase {
             </script>
             """
         }
-        let refresh = #"<meta http-equiv="refresh" content="2; url=Click.html">"#
-        let click = #"<a id="next" href="Refresh.html">a link</a>"#
         let browser = try openPages(
             [
                 ("Reload.html", page("reload", "location.reload()")),
-                ("There.html", page("history", #"location = "Back.html""#)),
-                ("Refresh.html", refresh + page("refresh", "")),
+                ("History.html", page("history", #"location = "Back.html""#)),
+                ("Click.html", page("click", #"document.getElementById("next").click()"#)),
             ],
             with: [
-                "Back.html": "<!doctype html>" + page("history", "history.back()"),
-                "Click.html": "<!doctype html>" + click
-                    + page("refresh", #"document.getElementById("next").click()"#),
+                "Back.html": "<!doctype html><script>onload = () => setTimeout(() => history.back(), 1000)</script>",
+                "Refresh.html": #"<!doctype html><meta http-equiv="refresh" content="1; url=Click.html">"#,
             ])
-        for address in ["reload", "history", "refresh"] {
+        for address in ["reload", "history", "click"] {
             assertAsks(about: "https://margin.invalid/\(address)", in: browser)
             browser.tapInAlert("Cancel")
             // The page went on behind the alert too, so the count starts here.
