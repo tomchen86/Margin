@@ -243,15 +243,7 @@ final class LeavingMarginUITests: XCTestCase {
 
     func test_LINKS_20_1_dropsWhatAPageTriesUnderTheAlertOfALink() throws {
         quitAtTheEnd(Self.browserApp)
-        let browser = try openPageLinkingOutOfReach(
-            extra: Self.link(to: "late")
-                + """
-                <script>
-                document.getElementById("day").addEventListener("click", () => {
-                  setTimeout(() => document.getElementById("late").click(), 4000);
-                });
-                </script>
-                """)
+        let browser = try openPageLinkingOutOfReach(extra: Self.late(after: 4))
         XCTAssertTrue(browser.readerShows("Kumquat orchard"), "the reader shows Page.html")
         browser.app.webViews.links["day one"].firstMatch.tap()
         browser.assertAsksForAccess(to: "Day 1.md", saying: DocumentBrowser.linkMessage(naming: "Trips"))
@@ -260,6 +252,22 @@ final class LeavingMarginUITests: XCTestCase {
         browser.assertAsksForAccess(to: "Day 1.md", saying: DocumentBrowser.linkMessage(naming: "Trips"))
         XCTAssertEqual(browser.app.alerts.count, 1, "one alert shows")
         browser.tapInAlert("Cancel")
+        assertAsksNoMore(in: browser)
+        assertStaysClosed(Self.browserApp, in: browser)
+    }
+
+    func test_LINKS_20_1_dropsWhatAPageTriesUnderTheFolderPicker() throws {
+        quitAtTheEnd(Self.browserApp)
+        let browser = try openPageLinkingOutOfReach(extra: Self.late(after: 20))
+        XCTAssertTrue(browser.readerShows("Kumquat orchard"), "the reader shows Page.html")
+        browser.app.webViews.links["day one"].firstMatch.tap()
+        let tapped = Date.now
+        browser.tapInAlert("Choose Folder")
+        browser.assertPickerShows("Trips", listing: "Days")
+        Thread.sleep(until: tapped.addingTimeInterval(20))
+        assertStaysClosed(Self.browserApp, in: browser)
+        XCTAssertEqual(browser.app.alerts.count, 0, "no alert shows over the folder picker")
+        browser.swipePickerAway()
         assertAsksNoMore(in: browser)
         assertStaysClosed(Self.browserApp, in: browser)
     }
@@ -340,6 +348,19 @@ final class LeavingMarginUITests: XCTestCase {
     private static func click(_ id: String, every interval: Int? = nil) -> String {
         let click = #"document.getElementById("\#(id)").click()"#
         return "<script>\(interval.map { "setInterval(() => \(click), \($0))" } ?? click)</script>"
+    }
+
+    /// A link to `https://margin.invalid/late` that a script clicks `seconds` after a click on the
+    /// link ``openPageLinkingOutOfReach(extra:)`` gives its page.
+    private static func late(after seconds: Int) -> String {
+        link(to: "late")
+            + """
+            <script>
+            document.getElementById("day").addEventListener("click", () => {
+              setTimeout(() => document.getElementById("late").click(), \(seconds * 1000));
+            });
+            </script>
+            """
     }
 
     /// A button titled `title` whose tap runs `script`.

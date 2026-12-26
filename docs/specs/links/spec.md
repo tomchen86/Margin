@@ -348,10 +348,10 @@ WHILE an alert of the app's (LINKS-19.1, LINKS-7.3, LOCALFILES-10.1) or the fold
 - **WHEN** the owner taps `Cancel` in the alert about `https://margin.invalid/again`, which `Trips/Notes/Page.html`'s script clicks a link to every second, then taps the page's link to `../Days/Day 1.md`, which iOS keeps out of reach, and then `Cancel` in the alert that asks for the folder (LINKS-7.3)
 - **THEN** that alert shows alone, and no alert asks about `https://margin.invalid/again` while it shows or after it
 
-#### Scenario: under the alert of a link
+#### Scenario: under the alert of a link, and under the folder picker
 
-- **WHEN** the owner taps `Page.html`'s link to `../Days/Day 1.md`, out of reach, and 4 seconds later, while the alert that asks for the folder shows, the page's script clicks a link to `https://margin.invalid/late`
-- **THEN** no browser opens, the alert stays the only one, and after its `Cancel` no alert asks about `https://margin.invalid/late`
+- **WHEN** the owner taps `Page.html`'s link to `../Days/Day 1.md`, out of reach, and the page's script clicks a link to `https://margin.invalid/late` 4 seconds later, while the alert that asks for the folder shows, or 20 seconds later, while the folder picker its `Choose Folder` opened shows
+- **THEN** no browser opens, the alert or the folder picker stays alone, and once the owner has closed it, no alert asks about `https://margin.invalid/late`
 
 ### Requirement: LINKS-21.1 Links that ask for a new window
 
