@@ -187,15 +187,25 @@ struct LocalFilesTests {
         defer { try? Self.setPermissions(0o755, of: folder.appending(path: "Hidden")) }
         for (link, target) in [
             ("locked.png", "../Elsewhere/photo.png"), ("hidden.png", "../Hidden/photo.png"),
-            ("x.md", "../Elsewhere/x.md"),
+            ("x.md", "../Elsewhere/x.md"), ("album", "../Hidden"),
         ] {
             try Self.link(folder.appending(path: "Notes/\(link)"), to: target)
         }
-        let markdown = "# Page\n\nKiwi grove\n\n![locked](locked.png)\n\n![hidden](hidden.png)\n\n[the note](x.md)\n"
+        let markdown = """
+            # Page
+
+            ![locked](locked.png)
+
+            ![hidden](hidden.png)
+
+            ![album](album/photo.png)
+
+            [the note](x.md)
+            """
         let shown = try await ShownDocument.showing(
             files: ["Notes/Page.md": Data(markdown.utf8)], opening: "Notes/Page.md", in: folder)
         defer { shown.close() }
-        #expect(try await shown.imageWidths() == ["locked": 0, "hidden": 0], "neither image shows")
+        #expect(try await shown.imageWidths() == ["locked": 0, "hidden": 0, "album": 0], "no image shows")
         try await shown.settle()
         let files = shown.reader.filesOutOfReach.map(\.lastPathComponent)
         #expect(files.isEmpty, "nothing counts as out of reach: \(files)")
@@ -230,6 +240,43 @@ struct LocalFilesTests {
         #expect(
             shown.reader.folderToOffer?.lastPathComponent == "Notes",
             "Notes is offered, not the folder that holds Elsewhere too")
+    }
+
+    /// `permissions` are those of the folder the link leads to: with none, the app can't see whether
+    /// the file is there, only the path the link holds.
+    @Test(
+        "[LOCALFILES-2.3] offers the folder that holds the document and the place a symbolic link leads to",
+        arguments: [0o755, 0])
+    func offersTheFolderForALinkThatLeadsBesideIt(permissions: Int) async throws {
+        // The reader uses the app's own grants, which outlast the test: put them back.
+        let key = "grantedFolderBookmarks"
+        let kept = UserDefaults.standard.array(forKey: key)
+        defer { UserDefaults.standard.set(kept, forKey: key) }
+        let folder = FileManager.default.temporaryDirectory.appending(
+            path: UUID().uuidString, directoryHint: .isDirectory)
+        // The name of On My iPhone's folder on disk, so all of Trips is in the document's location.
+        let trips = folder.appending(path: "File Provider Storage/Trips", directoryHint: .isDirectory)
+        let shared = trips.appending(path: "Shared")
+        _ = try ShownDocument.lockedFile(named: "photo.png", in: shared)
+        try Self.link(trips.appending(path: "Notes/photo.png"), to: "../Shared/photo.png")
+        try Self.setPermissions(permissions, of: shared)
+        defer { try? Self.setPermissions(0o755, of: shared) }
+        let shown = try await ShownDocument.showing(
+            files: ["Notes/Page.md": Data("![photo](photo.png)\n".utf8)], opening: "Notes/Page.md", in: trips)
+        defer { shown.close() }
+        #expect(try await shown.imageWidths() == ["photo": 0], "the image doesn't show")
+        try await shown.settle()
+        #expect(
+            shown.reader.folderToOffer?.lastPathComponent == "Trips",
+            "the folder that holds Shared too is offered, not the link's own")
+
+        // The owner chooses Notes, which holds the link and not the photo.
+        try FolderGrants.shared.grant(trips.appending(path: "Notes", directoryHint: .isDirectory))
+        try await shown.reader.reload()
+        #expect(try await shown.imageWidths() == ["photo": 0], "the image still doesn't show")
+        try await shown.settle()
+        #expect(
+            shown.reader.folderToOffer?.lastPathComponent == "Trips", "Notes isn't enough: Trips is offered again")
     }
 
     @Test("[LOCALFILES-2.3] offers the folder of a symbolic link it can't follow, until it can")

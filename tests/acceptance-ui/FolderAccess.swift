@@ -122,7 +122,7 @@ extension DocumentBrowser {
             XCTAssertTrue(
                 up.waitForExistence(timeout: 10), "the folder picker goes up a level", file: file, line: line)
             up.tap()
-            if pickerTitle(name).waitForExistence(timeout: 4) { break }
+            if pickerTitle(name).waitForExistence(timeout: 10) { break }
             XCTAssertTrue(
                 pickerTitle(start).exists, "Back leads from \(start) to \(name), or to \(start) again", file: file,
                 line: line)

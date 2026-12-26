@@ -42,7 +42,7 @@ WHEN a page shows an image that the app can read and that, where it really is, i
 
 ### Requirement: LOCALFILES-2.3 Offer access to the folder
 
-WHEN a page tries to load, other than through a link the owner taps (LINKS-7.3), a regular file that iOS keeps out of the app's reach and that lies in the document's location, the top folder the system folder picker shows for the place the document is in, such as On My iPhone, iCloud Drive, or a provider's folder, a symbolic link counting as the place it leads to, as far as iOS lets the app follow it, and otherwise as its own place, the app SHALL show a button at the bottom of the page that reads `Allow Access` and names no folder, and SHALL show no alert until the owner taps it.
+WHEN a page tries to load, other than through a link the owner taps (LINKS-7.3), a regular file that iOS keeps out of the app's reach and that lies in the document's location, the top folder the system folder picker shows for the place the document is in, such as On My iPhone, iCloud Drive, or a provider's folder, a symbolic link, be it the file or a folder on the way to it, counting as the place it leads to, as far as iOS lets the app follow it, and otherwise as its own place, the app SHALL show a button at the bottom of the page that reads `Allow Access` and names no folder, and SHALL show no alert until the owner taps it.
 
 #### Scenario: an image beside the document
 
@@ -58,6 +58,11 @@ WHEN a page tries to load, other than through a link the owner taps (LINKS-7.3),
 
 - **WHEN** `Notes/Page.md` shows `photo.png`, a symbolic link beside it to `images/photo.png`, which iOS keeps out of reach
 - **THEN** the page shows the button `Allow Access`, and its alert (LOCALFILES-10.1) names `Notes`, also when the owner opened the page through a symbolic link to `Notes`
+
+#### Scenario: a symbolic link to another folder in the location
+
+- **WHEN** `Trips/Notes/Page.md` shows `photo.png`, a symbolic link beside it to `../Shared/photo.png`, in the same location, and iOS keeps that file out of reach, whether or not it lets the app see that it exists
+- **THEN** the button's alert (LOCALFILES-10.1) names `Trips`, which holds both the document and the place the link leads to, and names `Trips` again if the owner chooses `Notes` instead
 
 #### Scenario: a symbolic link the app can't follow yet
 
@@ -165,8 +170,8 @@ IF a page tries to load something that is not a regular file, such as `/dev/null
 
 #### Scenario: a symbolic link that leads outside the location
 
-- **WHEN** `Notes/Page.md` shows `photo.png`, a symbolic link beside it to a file outside the document's location, such as in `/private/etc`, and links to `x.md`, another such link, and iOS keeps both files out of reach, whether or not it lets the app see that they exist
-- **THEN** the image shows nothing, the link leads to a page reading `Margin can’t find “x.md”.` (LINKS-6.1), and the app offers no folder access, so no alert names a folder the owner can't choose, such as `/`
+- **WHEN** `Notes/Page.md` shows `photo.png`, a symbolic link beside it to a file outside the document's location, such as in `/private/etc`, and `album/photo.png`, where `album` is a symbolic link to a folder outside it, and links to `x.md`, another link like `photo.png`, and iOS keeps all these files out of reach, whether or not it lets the app see that they exist
+- **THEN** neither image shows, the link leads to a page reading `Margin can’t find “x.md”.` (LINKS-6.1), and the app offers no folder access, so no alert names a folder the owner can't choose, such as `/`
 
 #### Scenario: beside a file it can offer
 
