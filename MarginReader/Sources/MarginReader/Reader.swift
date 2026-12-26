@@ -23,7 +23,7 @@ public final class Reader {
     public private(set) var canGoBack = false
 
     /// The file the page shown shows: the document, or a file a link led to. Nil while the page is a
-    /// message in place of a file the reader can't show or can't find (LINKS-11.1).
+    /// message in place of a file the reader can't show, find, or open (LINKS-11.2).
     public var shownFile: URL? { shown.isMessage ? nil : shown.file }
     /// The name of the page shown, for the title: its file's name without the extension (LINKS-3.1).
     public var shownName: String { shown.file.deletingPathExtension().lastPathComponent }
@@ -50,7 +50,7 @@ public final class Reader {
 
     /// A reader for a file another app shared, which loads nothing but that file: no file next to
     /// it, by the page or by a link, and so nothing out of reach and no folder to offer (VIEW-11.1,
-    /// VIEW-12.1). A file gone shows a message in its place (VIEW-13.1).
+    /// VIEW-12.1).
     public convenience init(sharedFile: URL) {
         self.init(documentURL: sharedFile, grants: .none, onlyTheDocument: true)
     }
@@ -89,6 +89,7 @@ public final class Reader {
                 in: .defaultClient))
         page = WebPage(configuration: configuration, navigationDecider: LinkDecider(navigation: navigation))
         navigation.onPageStart = { [weak outOfReach] page in outOfReach?.files[page] = nil }
+        navigation.tryAgain = { [weak self] in self?.tryAgain() }
         navigation.openExternally = { [weak self] url in self?.openExternally?(url) }
         navigation.loadInPlace = { [weak self] url in self?.page.load(URLRequest(url: url)) }
         watchThePage()
@@ -161,6 +162,17 @@ public final class Reader {
             }
         }
         update()
+    }
+
+    /// Reads the file a message page stands for again and shows it, or the page that says why not, in
+    /// the message's place, with no page to go back to (DOCUMENTS-15.1).
+    private func tryAgain() {
+        guard shown.isMessage else { return }
+        Task {
+            // A reload keeps the place on the page, and a file just opened shows from its top.
+            _ = try? await page.callJavaScript("scrollTo(0, 0)", contentWorld: .defaultClient)
+            page.reload()
+        }
     }
 
     /// The files the page shown, or a link the owner followed from it, tried to load that iOS keeps
@@ -253,13 +265,14 @@ public final class Reader {
         });
         """
 
-    /// Reads the headings of the page at `url` once it is shown, unless they were read for it.
+    /// Reads the headings of the page at `url` once it is shown, unless they were read for it. A message
+    /// has none, and its file can take its place at the same address (DOCUMENTS-15.1).
     private func readHeadings(of url: URL) {
-        let key = ReaderScheme.resourceKey(url)
+        let key = shown.isMessage ? nil : ReaderScheme.resourceKey(url)
         guard key != headingsPage else { return }
         headingsPage = key
         if !headings.isEmpty { headings = [] }
-        guard !shown.isMessage, !shown.isSource, DocumentKind(documentURL: shown.file) == .markdown else { return }
+        guard key != nil, !shown.isSource, DocumentKind(documentURL: shown.file) == .markdown else { return }
         Task {
             let found = try? await page.callJavaScript(
                 Self.headingsScript, arguments: ["selector": Self.headingSelector], contentWorld: .defaultClient)
@@ -304,6 +317,8 @@ final class Navigation {
     var pending: URL?
     /// Called when the page starts loading a page other than the one shown, with that page's key.
     var onPageStart: ((String) -> Void)?
+    /// Called when the owner taps `Try Again` on a message page.
+    var tryAgain: (() -> Void)?
     var openExternally: ((URL) -> Void)?
     var loadInPlace: ((URL) -> Void)?
 
@@ -334,6 +349,10 @@ struct LinkDecider: WebPage.NavigationDeciding {
             // address to the system with no tap. A redirect, a script setting the location, and a
             // form don't.
             if action.navigationType == .linkActivated { navigation.openExternally?(url) }
+            return .cancel
+        }
+        if ReaderScheme.isTryAgain(url) {
+            navigation.tryAgain?()
             return .cancel
         }
         if navigation.onlyTheDocument, url.host() == ReaderScheme.fileHost,

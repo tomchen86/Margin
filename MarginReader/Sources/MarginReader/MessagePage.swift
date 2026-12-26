@@ -1,8 +1,10 @@
-/// The page that stands in for a linked file the reader can't show or can't find (LINKS-5.1,
-/// LINKS-6.1): one sentence, in the system font at the owner's text size, light or dark with the
-/// system (LINKS-10.1).
+/// The page that stands in for a file the reader can't show, can't find, or can't open (LINKS-5.1,
+/// LINKS-6.1, DOCUMENTS-12.1): one sentence, and for a file that can't be opened the reason and a
+/// `Try Again` button, in the system font at the owner's text size, light or dark with the system
+/// (LINKS-10.2).
 enum MessagePage {
-    static func html(_ message: String, title: String) -> String {
+    /// The page that says `message`, and with a `reason`, why, above `Try Again`.
+    static func html(_ message: String, reason: String? = nil, title: String) -> String {
         """
         <!doctype html>
         <html>
@@ -13,8 +15,18 @@ enum MessagePage {
         <title>\(TextPage.escaped(title))</title>
         <link rel="stylesheet" href="\(ReaderScheme.appURL("message.css"))">
         </head>
-        <body><p class="message">\(TextPage.escaped(message))</p></body>
+        <body><p class="message">\(TextPage.escaped(message))</p>\(reason.map(why) ?? "")</body>
         </html>
+        """
+    }
+
+    /// The reason and the button. The button is a form's, which works where page scripts are off, as
+    /// they are for a text file: the page's decider takes its address for a tap (``ReaderScheme/tryAgain``).
+    private static func why(_ reason: String) -> String {
+        """
+
+        <p class="message">\(TextPage.escaped(reason))</p>
+        <form class="message" action="\(ReaderScheme.tryAgain)"><button>Try Again</button></form>
         """
     }
 
@@ -23,4 +35,13 @@ enum MessagePage {
 
     /// What the page says for a file that doesn't exist.
     static func cannotFind(_ name: String) -> String { "Margin can’t find “\(name)”." }
+
+    /// What the page says for a file that exists and can't be read, above the reason (DOCUMENTS-12.1).
+    static func cannotOpen(_ name: String) -> String { "Margin can’t open “\(name)”." }
+
+    /// The reason when iOS refuses Margin the file (DOCUMENTS-13.1).
+    static let noPermission = "Margin doesn’t have permission to read it. Open it again from the Files app."
+
+    /// The reason when the file's contents aren't on the device and can't be downloaded (DOCUMENTS-14.1).
+    static let notDownloaded = "It couldn’t be downloaded. Check your internet connection and try again."
 }

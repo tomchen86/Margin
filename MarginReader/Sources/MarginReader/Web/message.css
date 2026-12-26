@@ -1,5 +1,5 @@
-/* A message in place of a linked file: the system font at the owner's text size (Dynamic Type),
-   centered in a column as wide as a Markdown document's, in the system's light or dark colors. */
+/* A message in place of a file: the system font at the owner's text size (Dynamic Type), centered in
+   a column as wide as a Markdown document's, in the system's light or dark colors. */
 
 :root {
     color-scheme: light dark;
@@ -18,8 +18,27 @@ body {
     line-height: 1.5;
 }
 
-p.message {
+.message {
     max-width: 42em;
     margin: 0 auto;
     overflow-wrap: break-word;
+}
+
+.message + .message {
+    margin-top: 0.5em;
+}
+
+/* `Try Again`, at the size of the text beside it: a button has a small font of its own. */
+button {
+    margin: 0.25em 0 0;
+    padding: 0.6em 1.2em;
+    border: 0;
+    border-radius: 999px;
+    background: color-mix(in srgb, currentColor 12%, transparent);
+    color: inherit;
+    font: inherit;
+}
+
+button:active {
+    opacity: 0.5;
 }
