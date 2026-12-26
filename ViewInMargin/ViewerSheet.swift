@@ -15,6 +15,8 @@ struct ViewerSheet: View {
 
     @State private var reader: Reader?
     @State private var noFile: NoFilePage?
+    /// Whether the share sheet has been asked for the file and hasn't answered yet.
+    @State private var isAsking = false
     @State private var isFinding = false
     @State private var isShowingContents = false
 
@@ -69,8 +71,11 @@ struct ViewerSheet: View {
     }
 
     /// Asks for the shared file and shows it, or the page that says why none came, whose `Try Again`
-    /// does this once more (VIEW-18.1).
+    /// does this once more (VIEW-18.1), but not while the share sheet is still being asked.
     private func open() async {
+        guard !isAsking else { return }
+        isAsking = true
+        defer { isAsking = false }
         let url: URL
         do {
             url = try await file()
