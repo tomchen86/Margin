@@ -637,6 +637,31 @@ final class LinksUITests: XCTestCase {
         assertBrowserShows("Days", beside: "Notes", in: browser)
     }
 
+    /// A folder on the document's own path can't be a file, though its address looks like one's.
+    func test_LINKS_23_1_asksForNoAccessToAFolderTheDocumentIsIn() throws {
+        // The folder behind On My iPhone is the location's top one. No folder the owner can choose holds it.
+        let links = [
+            "the trip": "../../Trips", "the top": "../../../",
+            "the top by name": "../../../../File%20Provider%20Storage",
+        ]
+        let browser = try openDocument(linkingTo: links, arguments: DocumentBrowser.deviceSandbox)
+        tapLink("the trip", in: browser)
+        assertBrowserShows("Trips", beside: "Harvest", in: browser)
+        for link in ["the top", "the top by name"] {
+            browser.launchOpening("Trips/Notes/Trip.md")
+            XCTAssertTrue(browser.readerShows("Lychee orchard"), "the reader shows Trip.md again")
+            tapLink(link, in: browser)
+            // What the document browser shows for it is up to iOS.
+            let page = browser.app.webViews.firstMatch
+            let message = page.staticTexts["Margin can’t show “File Provider Storage”."].firstMatch
+            let answered = NSPredicate { _, _ in message.exists || !(page.exists && page.isHittable) }
+            XCTAssertEqual(
+                XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: answered, object: nil)], timeout: 30),
+                .completed, "the document closes, or the reader says it can't show the folder")
+            assertAsksForNoAccess(in: browser)
+        }
+    }
+
     func test_LINKS_23_1_treatsAPackageAsAFile() throws {
         let browser = try openNotes([
             "Notes.md": "# Notes\n\nLychee orchard: [the report](Report.pages)\n",
@@ -720,11 +745,12 @@ final class LinksUITests: XCTestCase {
     }
 
     /// Opens `Trips/Notes/Trip.md`, which holds `links`, each a link's text and address, with the
-    /// folder `Photos` beside it and the folder `Trips/Days` beside its own.
+    /// folder `Photos` beside it, the folder `Trips/Days` beside its own, and `Harvest.md` beside `Trips`.
     private func openDocument(linkingTo links: [String: String], arguments: [String] = []) throws -> DocumentBrowser {
         let list = links.map { "- [\($0.key)](\($0.value))\n" }.sorted().joined()
         let browser = try DocumentBrowser.files(
             [
+                "Harvest.md": "# Harvest\n",
                 "Trips/Notes/Trip.md": "# Trip\n\nLychee orchard\n\n\(list)",
                 "Trips/Notes/Photos/List.md": "# List\n",
                 "Trips/Days/Day 1.md": "# Day 1\n\nMango orchard\n",

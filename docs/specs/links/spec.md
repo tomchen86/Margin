@@ -403,7 +403,7 @@ WHEN a page's script opens a new window (`window.open`) or, other than in answer
 
 ### Requirement: LINKS-23.1 Links to folders
 
-WHEN the owner taps a link to a folder, the app SHALL close the document and show the folder in the document browser, in the folder that holds it, where a tap opens it, and SHALL ask for no folder access; here and in LINKS-24.1, a link leads to a folder if the app can see one at its address or, where iOS keeps the app from looking, if the address ends in `/`; a folder out of reach whose address has no final `/` can't be told from a file, so the app SHALL ask for access to it as to a file (LINKS-7.3) and, once the owner has chosen a folder that holds it, show it in the document browser in the same way; and a package, a folder iOS shows as one file, such as `Report.pages`, counts as a file (LINKS-5.1).
+WHEN the owner taps a link to a folder, the app SHALL close the document and show the folder in the document browser, in the folder that holds it, where a tap opens it, and SHALL ask for no folder access; here and in LINKS-24.1, a link leads to a folder if the app can see one at its address or, where iOS keeps the app from looking, if the address ends in `/` or is that of a folder the document lies in; any other folder out of reach can't be told from a file, so the app SHALL ask for access to it as to a file (LINKS-7.3) and, once the owner has chosen a folder that holds it, show it in the document browser in the same way; and a package, a folder iOS shows as one file, such as `Report.pages`, counts as a file (LINKS-5.1).
 
 #### Scenario: a folder beside the document's own
 
@@ -424,6 +424,11 @@ WHEN the owner taps a link to a folder, the app SHALL close the document and sho
 
 - **WHEN** iOS keeps `../Days` out of the app's reach, and the owner taps the link, then `Choose Folder`, and chooses `Trips`
 - **THEN** an alert asks `Allow access to “Days”?` as for a file, naming `Trips`, and once `Trips` is chosen, the document closes and the document browser shows `Trips` with `Days` in it
+
+#### Scenario: a folder the document lies in
+
+- **WHEN** iOS keeps `Trips` and the folders above it out of the app's reach, and the owner taps `Trips/Notes/Trip.md`'s link to `../../Trips`, or one to the top folder of the document's location (LOCALFILES-2.3), which lies in no folder the owner could choose, whether or not its address ends in `/`
+- **THEN** the app asks for no folder access either time; for `Trips` the document browser shows the folder that holds it, with `Trips` in it, and for the top folder it shows what iOS shows for it, or the reader shows the page of LINKS-24.1
 
 #### Scenario: a package
 
@@ -460,7 +465,7 @@ WHEN the owner opens a link with the Return key of a hardware keyboard, with Voi
 
 ### Requirement: LINKS-26.1 (manual) Folders out of reach on a device
 
-WHEN the owner, on a device, taps a link to a folder that Margin has no access to, the app SHALL show the folder in the document browser as LINKS-23.1 describes, asking for access first only if the address doesn't end in `/`, or, if iOS doesn't show it, the page of LINKS-24.1.
+WHEN the owner, on a device, taps a link to a folder that Margin has no access to, the app SHALL show the folder in the document browser as LINKS-23.1 describes, asking for access first only where LINKS-23.1 does, or, if iOS doesn't show it, the page of LINKS-24.1.
 
 #### Scenario: in On My iPhone and in iCloud Drive
 
