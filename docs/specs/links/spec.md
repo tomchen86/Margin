@@ -340,7 +340,7 @@ WHILE an alert of the app's (LINKS-19.1, LINKS-7.3, LOCALFILES-10.1), the folder
 
 #### Scenario: a page that loads itself again
 
-- **WHEN** an HTML document's script clicks a link to `https://margin.invalid/loop` each time the page shows, and 2 seconds later the page loads itself again, or goes by its script's `location` to a second page, whose script clicks such a link too and comes back by `history.back()`, or goes by a script's click on a link to a page that comes back by a `<meta>` refresh, and the owner taps `Cancel` in the alert
+- **WHEN** an HTML document's script clicks a link to `https://margin.invalid/loop` each time the page shows, and 2 seconds later the page loads itself again, or goes by its script's `location` to a second page, whose script clicks a link to `https://margin.invalid/back` and comes back by `history.back()`, or goes by a script's click on a link to a page that comes back by a `<meta>` refresh, and the owner taps `Cancel` in the alert
 - **THEN** no alert shows again, on either page, although they show again and again
 
 #### Scenario: beside the alert of a link

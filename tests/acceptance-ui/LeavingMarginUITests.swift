@@ -185,11 +185,11 @@ final class LeavingMarginUITests: XCTestCase {
             ],
             with: [
                 "Reload.html": "<!doctype html>" + page("reload", "location.reload()"),
-                "Back.html": "<!doctype html>" + Self.link(to: "history")
+                "Back.html": "<!doctype html>" + Self.link(to: "back")
                     + """
                     <script>
                     onload = () => {
-                      document.getElementById("history").click();
+                      document.getElementById("back").click();
                       setTimeout(() => history.back(), 1000);
                     };
                     </script>
