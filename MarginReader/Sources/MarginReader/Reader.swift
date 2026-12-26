@@ -17,6 +17,10 @@ public final class Reader {
     /// script clicks, to hand it to the system (LINKS-1.1). The reader stays on its page.
     public var openExternally: ((URL) -> Void)?
 
+    /// Called with each link the owner taps whose file iOS keeps out of the app's reach, to ask for a
+    /// folder that holds the file (LINKS-7.3). The reader stays on its page.
+    public var askForFolder: ((LinkOutOfReach) -> Void)?
+
     /// The page shown, as of the last navigation that finished.
     private var shown: Shown
     /// Whether there is a page before the one shown to go back to (LINKS-3.1).
@@ -68,7 +72,9 @@ public final class Reader {
         if let scheme = URLScheme(ReaderScheme.name) {
             configuration.urlSchemeHandlers[scheme] = ReaderSchemeHandler(
                 documentURL: documentURL, grants: grants, onlyTheDocument: onlyTheDocument, messages: messages,
-                outOfReach: { file, page in Task { @MainActor in outOfReach.add(file, page: page) } })
+                outOfReach: { file, page, asPage in
+                    Task { @MainActor in navigation.onOutOfReach?(file, page, asPage) }
+                })
         }
         // A Markdown page runs the app's renderer, and its policy lets nothing else run; an HTML
         // page runs its own scripts; a page that shows a document's text has nothing to run. Each
@@ -89,6 +95,9 @@ public final class Reader {
                 in: .defaultClient))
         page = WebPage(configuration: configuration, navigationDecider: LinkDecider(navigation: navigation))
         navigation.onPageStart = { [weak outOfReach] page in outOfReach?.files[page] = nil }
+        navigation.onOutOfReach = { [weak self] file, page, asPage in
+            self?.note(file, outOfReachFor: page, asPage: asPage)
+        }
         navigation.tryAgain = { [weak self] in self?.tryAgain() }
         navigation.openExternally = { [weak self] url in self?.openExternally?(url) }
         navigation.loadInPlace = { [weak self] url in self?.page.load(URLRequest(url: url)) }
@@ -147,16 +156,16 @@ public final class Reader {
         page.load(item)
     }
 
-    /// Loads the page shown again, or the page a link led to that failed because its file was out
-    /// of reach, as after the owner grants a folder (LINKS-7.2).
-    public func reload() async throws {
-        if let pending = navigation.pending, !ReaderScheme.sameResource(pending, shown.page),
-            outOfReach.files[ReaderScheme.resourceKey(pending)] != nil
-        {
-            for try await event in page.load(URLRequest(url: pending)) where event == .finished {
+    /// Loads what waited for a folder, once the owner has chosen one: the file of `link`, whose alert
+    /// asked for it, if the folder holds the file (LINKS-7.3), and otherwise the page shown again, with
+    /// the files the folder holds (LOCALFILES-3.1, LINKS-16.1). No other link opens (LINKS-17.1).
+    public func reload(for link: LinkOutOfReach? = nil) async throws {
+        if let link, grants.covers(link.file) {
+            for try await event in page.load(URLRequest(url: link.page)) where event == .finished {
                 break
             }
         } else {
+            dropGrantedFiles()
             for try await event in page.reload() where event == .finished {
                 break
             }
@@ -175,13 +184,47 @@ public final class Reader {
         }
     }
 
-    /// The files the page shown, or a link the owner followed from it, tried to load that iOS keeps
-    /// out of the app's reach.
+    /// A link the owner tapped whose file iOS keeps out of the app's reach (LINKS-7.3).
+    public struct LinkOutOfReach: Sendable {
+        /// The file the link leads to.
+        public let file: URL
+        /// The folder to ask the owner for: the deepest one that holds the page shown and the file.
+        public let folder: URL
+        /// The page to load once a folder that holds the file is granted.
+        let page: URL
+    }
+
+    /// Notes that `page` tried to load `file`, which iOS keeps out of the app's reach. For a link the
+    /// owner tapped, the app asks for the folder at once (LINKS-7.3). Any other file counts for the
+    /// `Allow Access` button (LOCALFILES-2.3): of the page that shows it, or, when a script tried to go
+    /// to it, of the page the script is on.
+    private func note(_ file: URL, outOfReachFor page: String, asPage: Bool) {
+        guard asPage, let pending = navigation.pending, ReaderScheme.resourceKey(pending.page) == page else {
+            outOfReach.add(file, page: page)
+            return
+        }
+        navigation.pending = nil
+        if !pending.isTap {
+            outOfReach.add(file, page: pending.source ?? page)
+        } else if let folder = Self.folder(holding: shown.file, and: [file]) {
+            askForFolder?(LinkOutOfReach(file: file, folder: folder, page: pending.page))
+        }
+    }
+
+    /// The files the page shown tried to load that iOS keeps out of the app's reach, other than through
+    /// a link the owner tapped (LOCALFILES-2.3).
     public var filesOutOfReach: [URL] {
-        var pages = [ReaderScheme.resourceKey(shown.page)]
-        if let pending = navigation.pending { pages.append(ReaderScheme.resourceKey(pending)) }
-        let files = pages.flatMap { outOfReach.files[$0] ?? [] }
-        return files.reduce(into: []) { if !$0.contains($1) { $0.append($1) } }.filter { !grants.covers($0) }
+        (outOfReach.files[ReaderScheme.resourceKey(shown.page)] ?? []).filter { !grants.covers($0) }
+    }
+
+    /// Forgets the files of the page shown that a folder granted since holds. Returns whether there
+    /// were any, so whether loading the page again would show more of it.
+    @discardableResult
+    private func dropGrantedFiles() -> Bool {
+        let page = ReaderScheme.resourceKey(shown.page)
+        guard let files = outOfReach.files[page], files.contains(where: grants.covers) else { return false }
+        outOfReach.files[page] = files.filter { !grants.covers($0) }
+        return true
     }
 
     /// The folder to ask the owner for: the deepest one that holds the file shown and every file out
@@ -230,10 +273,15 @@ public final class Reader {
             isMessage: navigation.messages.contains(file),
             isSource: url.query() == ReaderScheme.sourceQuery)
         if shown != self.shown { self.shown = shown }
-        readHeadings(of: url)
         let canGoBack = !page.backForwardList.backList.isEmpty
         if canGoBack != self.canGoBack { self.canGoBack = canGoBack }
-        if let pending = navigation.pending, ReaderScheme.sameResource(pending, url) { navigation.pending = nil }
+        if let pending = navigation.pending, ReaderScheme.sameResource(pending.page, url) { navigation.pending = nil }
+        // WebKit brings a page back as it was, without the files a folder granted since holds (LINKS-17.1).
+        if dropGrantedFiles() {
+            page.reload()
+            return
+        }
+        readHeadings(of: url)
     }
 
     /// The elements the table of contents lists: a Markdown page's headings, all rendered into its
@@ -313,12 +361,16 @@ final class Navigation {
     let messages: MessagePages
     /// Whether links to files other than the document go nowhere (``Reader/init(sharedFile:)``).
     let onlyTheDocument: Bool
-    /// The last page a link led to, while it isn't shown yet, or failed to load.
-    var pending: URL?
-    /// Called when the page starts loading a page other than the one shown, with that page's key.
-    var onPageStart: ((String) -> Void)?
+    /// The last page a link or a script led to, while it isn't shown yet.
+    var pending: Pending?
+    /// The address of a link the owner tapped that asks for a new window, until the page loads it.
+    var tappedForNewWindow: URL?
+    /// Called with each file iOS keeps out of the app's reach, as ``ReaderSchemeHandler/outOfReach`` is.
+    var onOutOfReach: ((_ file: URL, _ page: String, _ asPage: Bool) -> Void)?
     /// Called when the owner taps `Try Again` on a message page.
     var tryAgain: (() -> Void)?
+    /// Called when the page starts loading a page other than the one shown, with that page's key.
+    var onPageStart: ((String) -> Void)?
     var openExternally: ((URL) -> Void)?
     var loadInPlace: ((URL) -> Void)?
 
@@ -326,6 +378,24 @@ final class Navigation {
         self.documentURL = documentURL
         self.messages = messages
         self.onlyTheDocument = onlyTheDocument
+    }
+
+    /// Whether the owner tapped a link to start `action`, rather than a script clicking one or going
+    /// elsewhere by itself (LINKS-7.3, LOCALFILES-2.3). `action.navigationType` is `.linkActivated` for
+    /// a script's click too, but only a tap has a button. A link that asks for a new window comes twice,
+    /// tapped and then loaded in the page by the app (``loadInPlace``), and is the owner's both times.
+    func isOwnersTap(_ action: WebPage.NavigationAction) -> Bool {
+        !action.buttonNumber.isEmpty || action.request.url.map { $0 == tappedForNewWindow } ?? false
+    }
+
+    /// A page on its way.
+    struct Pending {
+        /// Its URL, fragment included.
+        let page: URL
+        /// The page it was asked for on, by its ``ReaderScheme/resourceKey(_:)``.
+        let source: String?
+        /// Whether the owner tapped a link to it (``Navigation/isOwnersTap(_:)``).
+        let isTap: Bool
     }
 }
 
@@ -360,11 +430,14 @@ struct LinkDecider: WebPage.NavigationDeciding {
         {
             return .cancel
         }
+        let isTap = navigation.isOwnersTap(action)
         guard action.target != nil else {
             // A link that asks for a new window opens in the page.
+            navigation.tappedForNewWindow = isTap ? url : nil
             navigation.loadInPlace?(url)
             return .cancel
         }
+        navigation.tappedForNewWindow = nil
         if url.host() == ReaderScheme.fileHost {
             let file = ReaderScheme.file(for: url)
             let isDocument = file.standardizedFileURL == navigation.documentURL.standardizedFileURL
@@ -373,7 +446,8 @@ struct LinkDecider: WebPage.NavigationDeciding {
             let current = action.source.request.url
             let isNewPage = current.map { !ReaderScheme.sameResource($0, url) } ?? true
             if isNewPage, action.navigationType != .backForward {
-                navigation.pending = url
+                navigation.pending = Navigation.Pending(
+                    page: url, source: current.map(ReaderScheme.resourceKey), isTap: isTap)
                 navigation.onPageStart?(ReaderScheme.resourceKey(url))
             }
         }

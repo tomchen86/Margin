@@ -3,20 +3,24 @@ import SwiftUI
 import UniformTypeIdentifiers
 import WebKit
 
-/// An open document, shown by the reader, with an offer of folder access when its page tries to
-/// load files iOS keeps out of reach, and a `More` menu in the toolbar that finds in the page, shares
-/// the file shown, and switches a Markdown or HTML page between its rendered page and its source,
-/// and, for a Markdown page with headings, `Contents`, which lists them and goes to the one tapped.
-/// Links to the web and other apps go to the system; after a link to a file, the title names the
-/// page shown and `Go Back` returns to the page before.
+/// An open document, shown by the reader, with a button that offers folder access when its page tries
+/// to load files iOS keeps out of reach, and an alert that asks for a folder before the folder picker
+/// opens, for the button or for a tapped link to such a file. A `More` menu in the toolbar finds in the
+/// page, shares the file shown, and switches a Markdown or HTML page between its rendered page and its
+/// source; for a Markdown page with headings, `Contents` lists them and goes to the one tapped. Links to
+/// the web and other apps go to the system; after a link to a file, the title names the page shown and
+/// `Go Back` returns to the page before.
 struct DocumentView: View {
     let fileURL: URL?
 
     @Environment(\.openURL) private var openURL
 
     @State private var reader: Reader?
+    @State private var folderRequest: FolderRequest?
+    @State private var isAskingForFolder = false
     @State private var isPickingFolder = false
-    @State private var offeredFolder: URL?
+    /// How much of the page's end the `Allow Access` button covers.
+    @State private var offerHeight: CGFloat = 0
     @State private var isFinding = false
     @State private var isShowingContents = false
 
@@ -28,25 +32,16 @@ struct DocumentView: View {
                         .webViewBackForwardNavigationGestures(.enabled)
                         .findNavigator(isPresented: $isFinding)
                         // The page runs on under the find bar and any keyboard, as in Safari, and
-                        // the web view scrolls the current match above the find bar itself. The offer
-                        // below stays above the keyboard but can sit behind the find bar, as on main
-                        // before this; a follow-up will move it. Nor does the match clear the
-                        // offer: a match on the page's last line can sit behind it.
+                        // the web view scrolls the current match above the find bar itself.
                         .ignoresSafeArea(.keyboard)
-                        .safeAreaInset(edge: .bottom) {
-                            if let folder = reader.folderToOffer {
-                                Button("Allow Access to “\(folder.lastPathComponent)”") {
-                                    offeredFolder = folder
-                                    isPickingFolder = true
-                                }
-                                .buttonStyle(.borderedProminent)
-                                .padding(.bottom, 8)
-                            }
-                        }
+                        .background { PageEndMargin(height: offerHeight) }
                 }
-                // The page runs under the bars, as on its own. The controller inside passes the safe
-                // area, the offer below included, on to the web view.
+                // The page runs under the bars, as on its own, and under the button, whose glass shows
+                // it (LOCALFILES-13.1): a safe area for the button would cut the page off above it.
                 .ignoresSafeArea()
+                .overlay(alignment: .bottom) {
+                    offer(of: reader).onGeometryChange(for: CGFloat.self, of: \.size.height) { offerHeight = $0 }
+                }
             } else {
                 Color(.systemBackground)
             }
@@ -113,19 +108,58 @@ struct DocumentView: View {
                 }
             }
         }
+        .alert(
+            "Allow access to “\(folderRequest?.name ?? "")”?", isPresented: $isAskingForFolder,
+            presenting: folderRequest
+        ) { _ in
+            Button("Cancel", role: .cancel) {}
+            Button("Choose Folder") { isPickingFolder = true }
+        } message: { request in
+            let folder = request.folder.lastPathComponent
+            if request.link == nil {
+                Text(
+                    "Next, choose the “\(folder)” folder, so this page can load its files. A folder that contains it works as well."
+                )
+            } else {
+                Text(
+                    "Next, choose the “\(folder)” folder, so its other files open too. A folder that contains it works as well."
+                )
+            }
+        }
         .fileImporter(isPresented: $isPickingFolder, allowedContentTypes: [.folder]) { result in
             guard case .success(let folder) = result, let reader else { return }
             try? FolderGrants.shared.grant(folder)
-            Task { try? await reader.reload() }
+            let link = folderRequest?.link
+            Task { try? await reader.reload(for: link) }
         }
-        .fileDialogDefaultDirectory(offeredFolder)
+        .fileDialogDefaultDirectory(folderRequest?.folder)
         .task {
             guard reader == nil, let fileURL else { return }
             let reader = Reader(documentURL: fileURL)
             reader.openExternally = { openURL($0) }
+            reader.askForFolder = { ask(FolderRequest(folder: $0.folder, link: $0)) }
             self.reader = reader
             try? await reader.load()
         }
+    }
+
+    /// The button for the files the page shown can't load, but not while the find bar shows, which would
+    /// cover it, as it would cover a match (LOCALFILES-12.1).
+    private func offer(of reader: Reader) -> some View {
+        ZStack {
+            if !isFinding, let folder = reader.folderToOffer {
+                Button("Allow Access") { ask(FolderRequest(folder: folder)) }
+                    .buttonStyle(.glass)
+                    .controlSize(.large)
+                    .padding(.bottom, 8)
+            }
+        }
+    }
+
+    /// Asks the owner for a folder in an alert, whose `Choose Folder` opens the folder picker.
+    private func ask(_ request: FolderRequest) {
+        folderRequest = request
+        isAskingForFolder = true
     }
 
     /// Shows the source of the page shown, or its rendered page, from the top. The find bar closes,
@@ -133,6 +167,43 @@ struct DocumentView: View {
     private func show(source: Bool, of reader: Reader) {
         isFinding = false
         Task { try? await reader.showSource(source) }
+    }
+}
+
+/// A folder the app asks the owner for: for the files the page shown loads by itself (LOCALFILES-10.1),
+/// or for the file of a link the owner tapped (LINKS-7.3).
+private struct FolderRequest {
+    /// The folder to name, and to ask the folder picker to start in.
+    let folder: URL
+    var link: Reader.LinkOutOfReach?
+
+    /// What the alert asks for access to: the link's file, or the folder.
+    var name: String { (link?.file ?? folder).lastPathComponent }
+}
+
+/// Lets the page beside it scroll `height` past its end, so that its last lines can clear a button drawn
+/// over it. SwiftUI's `WebView` has no such margin of its own, so this sets it on the scroll view inside.
+private struct PageEndMargin: UIViewRepresentable {
+    let height: CGFloat
+
+    func makeUIView(context: Context) -> UIView { UIView() }
+
+    func updateUIView(_ view: UIView, context: Context) {
+        // After this update, when both views are in the window.
+        DispatchQueue.main.async {
+            var ancestor = view.superview
+            while let views = ancestor {
+                if let page = Self.webView(in: views) {
+                    page.scrollView.contentInset.bottom = height
+                    return
+                }
+                ancestor = views.superview
+            }
+        }
+    }
+
+    private static func webView(in view: UIView) -> WKWebView? {
+        (view as? WKWebView) ?? view.subviews.lazy.compactMap(webView).first
     }
 }
 

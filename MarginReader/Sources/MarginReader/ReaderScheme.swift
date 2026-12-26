@@ -53,7 +53,7 @@ enum ReaderScheme {
     }
 
     /// Where the `Try Again` button of a ``MessagePage`` goes. Nothing is there: the page's navigation
-    /// decider reads the file again instead (DOCUMENTS-15.1).
+    /// decider reads the file again instead (DOCUMENTS-15.1, VIEW-18.1).
     static let tryAgain = appURL("try-again")
 
     /// Whether `url` is ``tryAgain``, to which the button's form adds an empty query.
@@ -71,9 +71,10 @@ struct ReaderSchemeHandler: URLSchemeHandler {
     let onlyTheDocument: Bool
     /// The pages served in place of a linked file, which show a message rather than a file.
     let messages: MessagePages
-    /// Called with each file a page tried to load that iOS keeps out of the app's reach, and the
-    /// ``ReaderScheme/resourceKey(_:)`` of that page.
-    let outOfReach: @Sendable (URL, String) -> Void
+    /// Called with each file a page tried to load that iOS keeps out of the app's reach, the
+    /// ``ReaderScheme/resourceKey(_:)`` of that page, and whether the file was to be the page itself, as
+    /// for a link, so that the page before it still shows.
+    let outOfReach: @Sendable (_ file: URL, _ page: String, _ asPage: Bool) -> Void
 
     func reply(for request: URLRequest) -> AsyncThrowingStream<URLSchemeTaskResult, any Error> {
         let documentURL = documentURL
@@ -95,7 +96,8 @@ struct ReaderSchemeHandler: URLSchemeHandler {
                             asPage: asPage)
                     } catch let error where url.host() == ReaderScheme.fileHost && FileReading.isOutOfReach(error) {
                         outOfReach(
-                            ReaderScheme.file(for: url), ReaderScheme.resourceKey(request.mainDocumentURL ?? url))
+                            ReaderScheme.file(for: url), ReaderScheme.resourceKey(request.mainDocumentURL ?? url),
+                            asPage)
                         throw error
                     }
                     if asPage, url.host() == ReaderScheme.fileHost {
@@ -186,7 +188,7 @@ struct ReaderSchemeHandler: URLSchemeHandler {
 
     /// The page for a file a link leads to: a document as the document browser would show it, an
     /// image or other media as it is, or a message for a file the reader can't show, find, or open.
-    /// A file out of reach throws, so the page stays and the reader offers its folder (LINKS-7.3).
+    /// A file out of reach throws, so the page stays and the app asks for its folder (LINKS-7.3).
     private static func linkedPage(_ file: URL, documentURL: URL, grants: FolderGrants, query: String?) throws
         -> Resource
     {
