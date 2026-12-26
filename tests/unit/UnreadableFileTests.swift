@@ -106,6 +106,7 @@ import Testing
         let error = CocoaError(.fileReadUnknown, userInfo: [NSUnderlyingErrorKey: cause])
         #expect(!FileReading.isMissing(error) && !FileReading.isOutOfReach(error))
         #expect(UnreadableFile(document, because: error).reason == MessagePage.notDownloaded)
+        #expect(NoFilePage.reason(for: Self.fromTheShareSheet(error)) == MessagePage.notDownloaded)
     }
 
     @Test func givesIOSsOwnReasonForAnyOtherError() {
@@ -114,6 +115,17 @@ import Testing
             .fileReadUnknown, userInfo: [NSFilePathErrorKey: document.path, NSUnderlyingErrorKey: cause])
         #expect(UnreadableFile(document, because: error).reason == error.localizedDescription)
         #expect(error.localizedDescription.contains("Trip.md"))
+    }
+
+    @Test func givesTheFileErrorUnderTheShareSheetsOwn() {
+        // The refusal of the app that shares the file is iOS's to describe: Margin isn't the one refused.
+        for code in [CocoaError.fileReadNoSuchFile, .fileReadNoPermission, .fileWriteOutOfSpace] {
+            let error = CocoaError(code, userInfo: [NSFilePathErrorKey: document.path])
+            #expect(NoFilePage.reason(for: Self.fromTheShareSheet(error)) == error.localizedDescription)
+            #expect(NoFilePage.reason(for: error) == error.localizedDescription, "as when the copy can't be kept")
+        }
+        let nothing = NSError(domain: "NSItemProviderErrorDomain", code: -1000)
+        #expect(NoFilePage.reason(for: nothing) == MessagePage.notProvided)
     }
 
     @Test func offersTryAgainOnlyWithAReasonAndEscapesBoth() {
@@ -154,5 +166,10 @@ import Testing
 
     private func unlock(_ file: URL) throws {
         try FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: file.path)
+    }
+
+    /// `error` as the share sheet hands it on.
+    private static func fromTheShareSheet(_ error: any Error) -> NSError {
+        NSError(domain: "NSItemProviderErrorDomain", code: -1000, userInfo: [NSUnderlyingErrorKey: error])
     }
 }

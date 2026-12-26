@@ -14,7 +14,7 @@ final class ActionViewController: UIViewController {
         let items = extensionContext?.inputItems as? [NSExtensionItem] ?? []
         let sheet = UIHostingController(
             rootView: ViewerSheet(
-                file: { await SharedFile.url(in: items, keepingCopiesIn: copies) },
+                file: { try await SharedFile.url(in: items, keepingCopiesIn: copies) },
                 done: { [weak self] in
                     copies.removeOwn()
                     self?.extensionContext?.completeRequest(returningItems: nil)

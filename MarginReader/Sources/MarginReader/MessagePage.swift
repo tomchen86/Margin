@@ -44,4 +44,10 @@ enum MessagePage {
 
     /// The reason when the file's contents aren't on the device and can't be downloaded (DOCUMENTS-14.1).
     static let notDownloaded = "It couldn’t be downloaded. Check your internet connection and try again."
+
+    /// What the page says when the share sheet hands over no file, above the reason (VIEW-17.1).
+    static let cannotOpenSharedFile = "Margin can’t open this file."
+
+    /// The reason when the share sheet hands over no file and iOS names no file error.
+    static let notProvided = "The app you shared it from didn’t provide it."
 }
