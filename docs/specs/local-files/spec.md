@@ -194,7 +194,7 @@ WHEN Margin opens with more than one bookmark saved for a folder, as a version b
 
 ### Requirement: LOCALFILES-10.1 An alert before the folder picker
 
-WHEN the owner taps `Allow Access`, the app SHALL show an alert titled `Allow access to “<folder>”?`, with the message `Next, choose the “<folder>” folder, so this page can load its files. A folder that contains it works as well.`, naming the deepest folder that holds the page shown, be it the document or one a link led to, and every file the button is for, and with two buttons: `Cancel`, which leaves the page and the `Allow Access` button as they were, and `Choose Folder`, which opens the system folder picker and asks it to start in that folder, though iOS may start it in another.
+WHEN the owner taps `Allow Access`, the app SHALL show an alert titled `Allow access to “<folder>”?`, with the message `Next, choose the “<folder>” folder, so this page can load its files. A folder that contains it works as well.`, naming the deepest folder that holds the page shown, be it the document or one a link led to, and every file the button is for, or, if that page lies outside the document's location (LOCALFILES-2.3), the deepest that holds those files, and with two buttons: `Cancel`, which leaves the page and the `Allow Access` button as they were, and `Choose Folder`, which opens the system folder picker and asks it to start in that folder, though iOS may start it in another.
 
 #### Scenario: the document's own folder
 
@@ -211,14 +211,24 @@ WHEN the owner taps `Allow Access`, the app SHALL show an alert titled `Allow ac
 - **WHEN** the owner taps `Cancel` in that alert, then `Allow Access` again, then `Choose Folder`
 - **THEN** after `Cancel` the page and the button are as they were, and no folder picker opens; the second time the folder picker opens, in `Trips` where iOS starts it in the folder the app asks for
 
+#### Scenario: a page in another location
+
+- **WHEN** `Trips/Notes/Page.html`, in On My iPhone, links to `Plan.html`, in a folder in iCloud Drive that the owner granted before, and `Plan.html` shows `photos/photo.png` and `maps/map.png` from `Trips/Shared`, which iOS keeps out of reach, and the owner taps the link, then `Allow Access`
+- **THEN** the alert names `Shared`, the deepest folder that holds both images, and once the owner has chosen it, `Plan.html` shows them, and the button is gone
+
 ### Requirement: LOCALFILES-11.1 Another folder than the one named
 
-WHEN the owner, asked for a folder by the button's alert (LOCALFILES-10.1), chooses another one, the app SHALL keep the grant (LOCALFILES-3.1), the page SHALL load every file the chosen folder holds, and the `Allow Access` button SHALL be gone if that is all of them, as in a folder that contains the one named, and otherwise stay, and ask again when tapped.
+WHEN the owner, asked for a folder by the button's alert (LOCALFILES-10.1), chooses another one, the app SHALL keep the grant (LOCALFILES-3.1), the page SHALL load every file the chosen folder holds, and the `Allow Access` button SHALL be gone if that is all of them, as in a folder that contains the one named, and otherwise stay, and ask again when tapped, except for a file that a script or a form's button led to, for which the button comes back only once the page tries to load it again.
 
 #### Scenario: a folder with some of the files, then one that contains them all
 
 - **WHEN** `Trips/Notes/Trip.md` shows `images/photo.png` and `../Shared/map.png`, both out of reach, the alert names `Trips`, and the owner chooses `Notes`; then taps `Allow Access` again, and chooses the folder that contains `Trips`
 - **THEN** after `Notes` the page shows the photo but not the map, the button is still there, and its alert names `Trips` again; after the second folder the page shows both, and the button is gone
+
+#### Scenario: a script's link, and a folder without its file
+
+- **WHEN** a script in `Trips/Notes/Page.html` clicks the page's link to `../Days/Day 1.md`, which iOS keeps out of reach, the button's alert names `Trips`, and the owner chooses `Notes`; then the script clicks the link again
+- **THEN** after `Notes` the reader still shows `Page.html`, without the button; after the second click the button is back, and its alert names `Trips` again
 
 ### Requirement: LOCALFILES-12.1 No button while finding
 
