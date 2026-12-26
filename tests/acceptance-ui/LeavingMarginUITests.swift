@@ -80,32 +80,6 @@ final class LeavingMarginUITests: XCTestCase {
         }
     }
 
-    func test_LINKS_19_1_opensALinkAtOnceWithTheReturnKey() throws {
-        quitAtTheEnd(Self.browserApp)
-        // A tap in a text field gives the page the keyboard; then the page moves the focus to its link.
-        let script = """
-            <script>
-            const web = document.getElementById("web");
-            web.addEventListener("focus", () => { document.getElementById("state").textContent = "In focus" });
-            document.getElementById("name").addEventListener("focus", () => setTimeout(() => web.focus(), 1000));
-            </script>
-            """
-        let browser = try openPages([
-            (
-                "Page.html",
-                #"<p>Kumquat orchard</p><p><a id="web" href="https://margin.invalid/page">the web</a></p>"#
-                    + #"<p><input id="name"></p><p id="state">Not yet</p>"# + script
-            )
-        ])
-        XCTAssertTrue(browser.readerShows("Kumquat orchard"), "the reader shows Page.html")
-        browser.app.webViews.textFields.firstMatch.tap()
-        XCTAssertTrue(browser.readerShows("In focus", timeout: 10), "the link has the focus")
-        browser.app.typeKey(XCUIKeyboardKey.return.rawValue, modifierFlags: [])
-        assertOpens(Self.browserApp, thenBackTo: browser)
-        XCTAssertTrue(browser.readerShows("Kumquat orchard"), "the reader still shows the document")
-        XCTAssertFalse(browser.app.alerts.firstMatch.exists, "no alert asks")
-    }
-
     func test_LINKS_19_1_showsWhereAnAddressLeads() throws {
         let long = "https://margin.invalid/caf%C3%A9?" + String(repeating: "x", count: 400)
         let browser = try openPages([

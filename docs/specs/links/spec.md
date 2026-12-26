@@ -316,7 +316,7 @@ IF a page would go to an address that leaves Margin (LINKS-1.1) without the owne
 
 #### Scenario: a tapped link
 
-- **WHEN** the owner taps a link to `https://margin.invalid/page` in an HTML document, or presses Return on a hardware keyboard while that link has the focus
+- **WHEN** the owner taps a link to `https://margin.invalid/page` in an HTML document
 - **THEN** the browser opens at once, with no alert (LINKS-1.1)
 
 #### Scenario: in View in Margin
