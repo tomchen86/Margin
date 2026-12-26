@@ -101,6 +101,7 @@ public final class Reader {
         navigation.tryAgain = { [weak self] in self?.tryAgain() }
         navigation.openExternally = { [weak self] url in self?.openExternally?(url) }
         navigation.loadInPlace = { [weak self] url in self?.page.load(URLRequest(url: url)) }
+        navigation.address = { [weak self] in self?.page.url }
         watchThePage()
     }
 
@@ -165,7 +166,7 @@ public final class Reader {
                 break
             }
         } else {
-            dropSettledFiles()
+            forgetFiles()
             for try await event in page.reload() where event == .finished {
                 break
             }
@@ -206,7 +207,7 @@ public final class Reader {
         navigation.pending = nil
         if !pending.isTap {
             outOfReach.add(file, page: pending.source ?? page)
-        } else if let folder = Self.folder(holding: shown.file, and: [file]) {
+        } else if let folder = folder(holding: [file]) {
             askForFolder?(LinkOutOfReach(file: file, folder: folder, page: pending.page))
         }
     }
@@ -223,33 +224,46 @@ public final class Reader {
         !grants.covers(file) && FileReading.isInLocation(file, of: documentURL)
     }
 
-    /// Forgets the files of the page shown that a folder granted since settles (``isLeftToGrant(_:)``).
-    /// Returns whether there were any, so whether loading the page again could show more of it.
-    @discardableResult
-    private func dropSettledFiles() -> Bool {
-        let page = ReaderScheme.resourceKey(shown.page)
-        guard let files = outOfReach.files[page] else { return false }
-        let left = files.filter(isLeftToGrant)
-        guard left.count < files.count else { return false }
-        outOfReach.files[page] = left
-        return true
+    /// Whether a folder granted since settles a file of the page shown (``isLeftToGrant(_:)``), so whether
+    /// loading the page again could show more of it.
+    private var hasSettledFiles: Bool {
+        !(outOfReach.files[ReaderScheme.resourceKey(shown.page)] ?? []).allSatisfy(isLeftToGrant)
+    }
+
+    /// Forgets the files of the page shown before it loads again, as it names again those it still needs:
+    /// its document may no longer show them (LOCALFILES-4.1), or no longer open (DOCUMENTS-12.1).
+    private func forgetFiles() {
+        outOfReach.files[ReaderScheme.resourceKey(shown.page)] = nil
     }
 
     /// The folder to ask the owner for: the deepest one that holds the file shown and every file out
     /// of reach, by the place a symbolic link leads to. Nil while nothing is out of reach.
     public var folderToOffer: URL? {
-        Self.folder(holding: shown.file, and: filesOutOfReach)
+        folder(holding: filesOutOfReach)
     }
 
-    nonisolated static func folder(holding document: URL, and files: [URL]) -> URL? {
-        guard !files.isEmpty else { return nil }
+    /// The deepest folder that holds the page shown and `files`.
+    private func folder(holding files: [URL]) -> URL? {
+        Self.folder(holding: shown.file, and: files, inLocationOf: documentURL)
+    }
+
+    /// The deepest folder that holds `page` and `files`, which lie in the location of `document`. A page
+    /// elsewhere, which a link led to through another grant, is left out, as no folder the owner can choose
+    /// holds both locations.
+    nonisolated static func folder(holding page: URL, and files: [URL], inLocationOf document: URL) -> URL? {
+        var folders = files.compactMap { FolderGrants.canonicalComponents($0)?.dropLast() }
+        guard !folders.isEmpty else { return nil }
         // The page's own files are beside its address, also when that is a link.
-        guard let documents = FolderGrants.canonicalComponents(document.deletingLastPathComponent()) else { return nil }
-        let folders = files.compactMap { FolderGrants.canonicalComponents($0)?.dropLast() }
-        let common = folders.reduce(documents) { common, folder in
-            Array(zip(common, folder).prefix { $0 == $1 }.map(\.0))
+        let pageFolder = page.deletingLastPathComponent()
+        if FileReading.isInLocation(pageFolder, of: document),
+            let folder = FolderGrants.canonicalComponents(pageFolder)
+        {
+            folders.append(folder[...])
         }
-        return URL(filePath: NSString.path(withComponents: common), directoryHint: .isDirectory)
+        let common = folders.dropFirst().reduce(folders[0]) { common, folder in
+            common.prefix(zip(common, folder).prefix { $0 == $1 }.count)
+        }
+        return URL(filePath: NSString.path(withComponents: Array(common)), directoryHint: .isDirectory)
     }
 
     private func isPage(_ file: URL) -> Bool {
@@ -285,7 +299,8 @@ public final class Reader {
         if canGoBack != self.canGoBack { self.canGoBack = canGoBack }
         if let pending = navigation.pending, ReaderScheme.sameResource(pending.page, url) { navigation.pending = nil }
         // WebKit brings a page back as it was, without the files a folder granted since holds (LINKS-17.1).
-        if dropSettledFiles() {
+        if hasSettledFiles {
+            forgetFiles()
             page.reload()
             return
         }
@@ -381,6 +396,8 @@ final class Navigation {
     var onPageStart: ((String) -> Void)?
     var openExternally: ((URL) -> Void)?
     var loadInPlace: ((URL) -> Void)?
+    /// The address of the page itself, for a link in one of its frames.
+    var address: (() -> URL?)?
 
     init(documentURL: URL, messages: MessagePages, onlyTheDocument: Bool = false) {
         self.documentURL = documentURL
@@ -390,10 +407,12 @@ final class Navigation {
 
     /// Whether the owner tapped a link to start `action`, rather than a script clicking one or going
     /// elsewhere by itself (LINKS-7.3, LOCALFILES-2.3). `action.navigationType` is `.linkActivated` for
-    /// a script's click too, but only a tap has a button. A link that asks for a new window comes twice,
-    /// tapped and then loaded in the page by the app (``loadInPlace``), and is the owner's both times.
+    /// a script's click too, but only a tap has a button, as a tap on a form's button also has. A link
+    /// that asks for a new window comes twice, tapped and then loaded in the page by the app
+    /// (``loadInPlace``), and is the owner's both times.
     func isOwnersTap(_ action: WebPage.NavigationAction) -> Bool {
-        !action.buttonNumber.isEmpty || action.request.url.map { $0 == tappedForNewWindow } ?? false
+        action.navigationType == .linkActivated && !action.buttonNumber.isEmpty
+            || action.request.url.map { $0 == tappedForNewWindow } ?? false
     }
 
     /// A page on its way.
@@ -451,7 +470,8 @@ struct LinkDecider: WebPage.NavigationDeciding {
             let isDocument = file.standardizedFileURL == navigation.documentURL.standardizedFileURL
             preferences.allowsContentJavaScript =
                 isDocument ? DocumentKind(documentURL: file) != .text : LinkedFile(file).runsScripts
-            let current = action.source.request.url
+            // A link in a frame leaves the page the frame is in.
+            let current = action.source.isMainFrame ? action.source.request.url : navigation.address?()
             let isNewPage = current.map { !ReaderScheme.sameResource($0, url) } ?? true
             if isNewPage, action.navigationType != .backForward {
                 navigation.pending = Navigation.Pending(

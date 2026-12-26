@@ -45,19 +45,7 @@ enum FileReading {
         // Non-blocking, so opening a pipe doesn't wait for a writer.
         let descriptor = open(file.path, O_RDONLY | O_NONBLOCK | O_CLOEXEC)
         guard descriptor >= 0 else {
-            let code = errno
-            switch code {
-            case EPERM, EACCES: throw refused(file, document: document, grants: grants)
-            // Nothing is there, or a symbolic link leads nowhere or in a circle (LINKS-15.1).
-            case ENOENT, ENOTDIR, ELOOP, ENAMETOOLONG: throw missing(file)
-            default:
-                // The file is there, as when its download fails (DOCUMENTS-14.1), which the reader says
-                // only of a file a page may read.
-                guard isRegular(file), let place = RealPlace(file), mayRead(place, document: document, grants: grants)
-                else { throw missing(file) }
-                let error = NSError(domain: NSPOSIXErrorDomain, code: Int(code))
-                throw UnreadableFile(file, because: self.error(.fileReadUnknown, file, underlying: error))
-            }
+            throw notOpened(file, errno, document: document, grants: grants)
         }
         defer { close(descriptor) }
         var info = stat()
@@ -81,6 +69,22 @@ enum FileReading {
     /// Whether a page of `document` may read what really is at `place` (LOCALFILES-5.1).
     private static func mayRead(_ place: RealPlace, document: URL, grants: FolderGrants) -> Bool {
         place.isIn(document.deletingLastPathComponent()) || place.isIn(marginsOwnFolder) || grants.reallyHold(place)
+    }
+
+    /// The error for a file that `open` fails for with `code`.
+    static func notOpened(_ file: URL, _ code: Int32, document: URL, grants: FolderGrants) -> any Error {
+        switch code {
+        case EPERM, EACCES: return refused(file, document: document, grants: grants)
+        // Nothing is there, or a symbolic link leads nowhere or in a circle (LINKS-15.1).
+        case ENOENT, ENOTDIR, ELOOP, ENAMETOOLONG: return missing(file)
+        default:
+            // The file is there, as when its download fails (DOCUMENTS-14.1), which the reader says
+            // only of a file a page may read.
+            guard isRegular(file), let place = RealPlace(file), mayRead(place, document: document, grants: grants)
+            else { return missing(file) }
+            let error = NSError(domain: NSPOSIXErrorDomain, code: Int(code))
+            return UnreadableFile(file, because: self.error(.fileReadUnknown, file, underlying: error))
+        }
     }
 
     /// The error for a file iOS refuses the app. A regular file in a granted folder or in Margin's own

@@ -16,15 +16,26 @@ import Testing
 
     @Test func offersTheDeepestFolderHoldingTheDocumentAndEveryBlockedFile() {
         let document = URL(filePath: "/a/Trips/Notes/Trip.md")
-        #expect(Reader.folder(holding: document, and: []) == nil)
+        #expect(Reader.folder(holding: document, and: [], inLocationOf: document) == nil)
         #expect(
-            Reader.folder(holding: document, and: [URL(filePath: "/a/Trips/Notes/images/photo.png")])?.path
-                == "/a/Trips/Notes")
+            Reader.folder(
+                holding: document, and: [URL(filePath: "/a/Trips/Notes/images/photo.png")], inLocationOf: document
+            )?.path == "/a/Trips/Notes")
         #expect(
             Reader.folder(
                 holding: document,
-                and: [URL(filePath: "/a/Trips/Notes/images/photo.png"), URL(filePath: "/a/Trips/Shared/photo.png")]
+                and: [URL(filePath: "/a/Trips/Notes/images/photo.png"), URL(filePath: "/a/Trips/Shared/photo.png")],
+                inLocationOf: document
             )?.path == "/a/Trips")
+    }
+
+    /// A page in a granted folder of another location links back to a file beside the document.
+    @Test func offersNoFolderAboveTheLocation() {
+        #expect(
+            Reader.folder(
+                holding: URL(filePath: "/b/Elsewhere/Page.md"), and: [URL(filePath: "/a/Notes/images/photo.png")],
+                inLocationOf: URL(filePath: "/a/Notes/Trip.md")
+            )?.path == "/a/Notes/images", "not /, which holds both and which the owner can't choose")
     }
 
     @Test func readsOnlyFilesReallyInTheDocumentsFolderGrantsOrMarginsOwnFolder() throws {
@@ -201,8 +212,8 @@ import Testing
         #expect(FileReading.isInLocation(outer.appending(path: "Notes/a.png"), of: page))
         #expect(!FileReading.isInLocation(outer.appending(path: "Alias/photo.png"), of: page))
         #expect(
-            Reader.folder(holding: page, and: [outer.appending(path: "Alias/photo.png")])?.lastPathComponent
-                == outer.lastPathComponent)
+            Reader.folder(holding: page, and: [outer.appending(path: "Alias/photo.png")], inLocationOf: page)?
+                .lastPathComponent == outer.lastPathComponent)
         let grants = FolderGrants(defaultsKey: nil)
         try grants.grant(outer.appending(path: "Notes", directoryHint: .isDirectory))
         #expect(grants.covers(outer.appending(path: "Alias/a.png")))

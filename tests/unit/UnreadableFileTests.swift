@@ -125,6 +125,23 @@ import Testing
         #expect(NoFilePage.reason(for: Self.fromTheShareSheet(error)) == MessagePage.notDownloaded)
     }
 
+    /// An error of `open` that means neither "no permission" nor "nothing there", as when a disk fails or
+    /// a download does.
+    @Test func aFileThatDoesntOpenForAnotherReasonIsNamedOnlyWhereAPageMayRead() throws {
+        let day = notes.appending(path: "Day 1.md")
+        let secret = outer.appending(path: "secret.md")
+        for file in [day, secret] { try Data("text".utf8).write(to: file) }
+        func error(_ code: Int32, opening file: URL) -> any Error {
+            FileReading.notOpened(file, code, document: document, grants: grants)
+        }
+        let failed = try #require(error(EIO, opening: day) as? UnreadableFile)
+        #expect(failed.reason.contains("Day 1.md") && failed.reason != MessagePage.notDownloaded)
+        #expect((error(ETIMEDOUT, opening: day) as? UnreadableFile)?.reason == MessagePage.notDownloaded)
+        #expect(FileReading.isMissing(error(EIO, opening: secret)), "nothing is said of a file elsewhere")
+        #expect(FileReading.isMissing(error(EIO, opening: notes)), "a folder is no file to say this of")
+        #expect(FileReading.isMissing(error(ELOOP, opening: day)))
+    }
+
     @Test func givesIOSsOwnReasonForAnyOtherError() {
         let cause = NSError(domain: NSPOSIXErrorDomain, code: Int(EIO))
         let error = CocoaError(
