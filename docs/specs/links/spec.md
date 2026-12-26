@@ -326,7 +326,7 @@ IF a page would go to an address that leaves Margin (LINKS-1.1) without the owne
 
 ### Requirement: LINKS-20.1 One question, and no more after Cancel
 
-WHILE an alert of the app's (LINKS-19.1, LINKS-7.3, LOCALFILES-10.1) or the folder picker shows, the app SHALL drop every other address leaving Margin (LINKS-1.1) that a page goes to without the owner's tap, and once the owner taps `Cancel` in the alert of LINKS-19.1, the app SHALL neither open nor ask about any more of them until a page the owner asked for takes the place of the one shown: one opened from the document browser, by tapping a link to a file, or with the app's `Go Back`; a page that loads itself again, or goes to another file by itself, by a script, a refresh, or the page history, is not one the owner asked for, and neither is the page a swipe goes back to (LINKS-9.1), which the app can't tell from one a script goes back to, so no page can hold the owner in alerts.
+WHILE an alert of the app's (LINKS-19.1, LINKS-7.3, LOCALFILES-10.1) or the folder picker shows, the app SHALL drop every other address leaving Margin (LINKS-1.1) that a page goes to without the owner's tap, and once the owner taps `Cancel` in the alert of LINKS-19.1, the app SHALL neither open nor ask about any more of them until a page the owner asked for takes the place of the one shown: one opened from the document browser, by tapping a link to a file, or with the app's `Go Back`; a page that loads itself again, or goes to another file by itself, by a script, a refresh, or the page history, is not one the owner asked for, and neither is the page a swipe goes back to (LINKS-9.1), so no page can hold the owner in alerts.
 
 #### Scenario: several at once
 
