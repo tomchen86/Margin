@@ -396,7 +396,7 @@ final class Navigation {
     var onPageStart: ((String) -> Void)?
     var openExternally: ((URL) -> Void)?
     var loadInPlace: ((URL) -> Void)?
-    /// The address of the page itself, for a link in one of its frames.
+    /// The address of the page.
     var address: (() -> URL?)?
 
     init(documentURL: URL, messages: MessagePages, onlyTheDocument: Bool = false) {
@@ -458,7 +458,7 @@ struct LinkDecider: WebPage.NavigationDeciding {
             return .cancel
         }
         let isTap = navigation.isOwnersTap(action)
-        guard action.target != nil else {
+        guard let target = action.target else {
             // A link that asks for a new window opens in the page.
             navigation.tappedForNewWindow = isTap ? url : nil
             navigation.loadInPlace?(url)
@@ -470,8 +470,10 @@ struct LinkDecider: WebPage.NavigationDeciding {
             let isDocument = file.standardizedFileURL == navigation.documentURL.standardizedFileURL
             preferences.allowsContentJavaScript =
                 isDocument ? DocumentKind(documentURL: file) != .text : LinkedFile(file).runsScripts
-            // A link in a frame leaves the page the frame is in.
-            let current = action.source.isMainFrame ? action.source.request.url : navigation.address?()
+            // The page to leave, also for a link in one of its frames, whose source is the frame. WebKit
+            // names no page for such a link to a heading of the page itself.
+            let left = target.request.url
+            let current = left?.scheme == ReaderScheme.name ? left : navigation.address?()
             let isNewPage = current.map { !ReaderScheme.sameResource($0, url) } ?? true
             if isNewPage, action.navigationType != .backForward {
                 navigation.pending = Navigation.Pending(
