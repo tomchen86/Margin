@@ -54,6 +54,11 @@ WHEN a page tries to load, other than through a link the owner taps (LINKS-7.3),
 - **WHEN** a script in `Trips/Notes/Page.html` clicks the page's link to `../Days/Day 1.md`, which iOS keeps out of reach, with no tap by the owner
 - **THEN** the reader still shows `Page.html`, with the button `Allow Access` and no alert, and the button's alert (LOCALFILES-10.1) names `Trips`
 
+#### Scenario: a form's button
+
+- **WHEN** the owner taps the button of a form in `Trips/Notes/Page.html` that leads to `../Days/Day 1.md`, which iOS keeps out of reach
+- **THEN** the reader still shows `Page.html`, with the button `Allow Access` and no alert, and the button's alert (LOCALFILES-10.1) names `Trips`
+
 #### Scenario: a symbolic link to a file in the location
 
 - **WHEN** `Notes/Page.md` shows `photo.png`, a symbolic link beside it to `images/photo.png`, which iOS keeps out of reach
@@ -232,3 +237,12 @@ The app SHALL draw the `Allow Access` button in Liquid Glass, the system's style
 
 - **WHEN** the owner scrolls a long document that shows `Allow Access`, in light mode and in dark mode
 - **THEN** the page's text shows through the button's glass as it passes under it, and `Allow Access` stays readable
+
+### Requirement: LOCALFILES-14.1 The page's last line clears the button
+
+WHILE a page shows the `Allow Access` button, the app SHALL let the owner scroll the page far enough that its last line stands clear of the button, above it.
+
+#### Scenario: the end of a long page
+
+- **WHEN** a page longer than the screen shows `Allow Access`, and the owner scrolls to its end
+- **THEN** the page comes to rest with its last line above the button, also after the owner has opened and closed the find bar
