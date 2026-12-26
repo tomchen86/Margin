@@ -74,6 +74,11 @@ extension DocumentBrowser {
         app.navigationBars.containing(.button, identifier: "Open").firstMatch
     }
 
+    /// The title of the system folder picker while it shows the folder `name`.
+    private func pickerTitle(_ name: String) -> XCUIElement {
+        pickerBar.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", name + ",")).firstMatch
+    }
+
     /// Checks that the system folder picker is open in the folder `name`, listing `entry`. Both are
     /// looked up in the picker itself, by the navigation bar that holds its Open button and by cells
     /// the owner can tap, since the document browser behind the reader may show the same folder.
@@ -81,8 +86,8 @@ extension DocumentBrowser {
         _ name: String, listing entry: String, file: StaticString = #filePath, line: UInt = #line
     ) {
         XCTAssertTrue(pickerBar.waitForExistence(timeout: 30), "the folder picker opens", file: file, line: line)
-        let title = pickerBar.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", name + ",")).firstMatch
-        XCTAssertTrue(title.waitForExistence(timeout: 10), "the folder picker shows \(name)", file: file, line: line)
+        XCTAssertTrue(
+            pickerTitle(name).waitForExistence(timeout: 10), "the folder picker shows \(name)", file: file, line: line)
         let cell = cell(entry)
         let listed = NSPredicate { _, _ in cell.exists && cell.isHittable }
         XCTAssertEqual(
@@ -101,13 +106,27 @@ extension DocumentBrowser {
         assertPickerShows(name, listing: entry, file: file, line: line)
     }
 
-    /// Goes from the folder the picker shows up to the folder `name`, which contains it.
+    /// Goes from the folder `start`, which the picker shows, up to the folder `name`, which contains it.
+    ///
+    /// A picker opened again keeps the places it showed before under the folder the app asks for, so
+    /// Back can lead from `start` to `start` first: it is tapped up to three times. Any other folder on
+    /// the way fails the test, as then the picker didn't open where the caller says.
     func goUpInPicker(
-        to name: String, listing entry: String, file: StaticString = #filePath, line: UInt = #line
+        from start: String, to name: String, listing entry: String, file: StaticString = #filePath, line: UInt = #line
     ) {
+        XCTAssertTrue(
+            pickerTitle(start).waitForExistence(timeout: 10), "the folder picker shows \(start)", file: file,
+            line: line)
         let up = pickerBar.system(.browserBackButton)
-        XCTAssertTrue(up.waitForExistence(timeout: 10), "the folder picker goes up a level", file: file, line: line)
-        up.tap()
+        for _ in 1...3 {
+            XCTAssertTrue(
+                up.waitForExistence(timeout: 10), "the folder picker goes up a level", file: file, line: line)
+            up.tap()
+            if pickerTitle(name).waitForExistence(timeout: 10) { break }
+            XCTAssertTrue(
+                pickerTitle(start).exists, "Back leads from \(start) to \(name), or to \(start) again", file: file,
+                line: line)
+        }
         assertPickerShows(name, listing: entry, file: file, line: line)
     }
 
