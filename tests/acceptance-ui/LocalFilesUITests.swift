@@ -69,6 +69,33 @@ final class LocalFilesUITests: XCTestCase {
         browser.assertAsksForAccess(to: "Trips", saying: DocumentBrowser.pageMessage(naming: "Trips"))
     }
 
+    func test_LOCALFILES_2_3_offersTheButtonWhenTheOwnerSubmitsAForm() throws {
+        let browser = try DocumentBrowser.files(
+            [
+                "Trips/Notes/Page.html": Data(
+                    """
+                    <!doctype html><title>Page</title>
+                    <p>Papaya orchard</p>
+                    <form action="../Days/Day 1.md"><button>Open day one</button></form>
+
+                    """.utf8),
+                "Trips/Days/Day 1.md": Data("# Day 1\n\nMango orchard\n".utf8),
+            ],
+            arguments: DocumentBrowser.deviceSandbox)
+        browser.launchOpening("Trips/Notes/Page.html")
+        XCTAssertTrue(browser.readerShows("Papaya orchard"), "the reader shows Page.html")
+        XCTAssertFalse(browser.anyAccessOffer.exists, "nothing is out of reach before the tap")
+        let submit = browser.app.webViews.buttons["Open day one"].firstMatch
+        XCTAssertTrue(submit.waitForExistence(timeout: 10), "the page shows the form's button")
+        submit.tap()
+        XCTAssertFalse(
+            browser.app.alerts.firstMatch.waitForExistence(timeout: 3), "no alert asks, as the owner tapped no link")
+        assertOffersAccessAtTheBottom(in: browser)
+        XCTAssertTrue(browser.readerShows("Papaya orchard", timeout: 1), "the reader still shows Page.html")
+        browser.accessOffer.tap()
+        browser.assertAsksForAccess(to: "Trips", saying: DocumentBrowser.pageMessage(naming: "Trips"))
+    }
+
     func test_LOCALFILES_3_1_aGrantReloadsThePageAndLastsAcrossLaunches() throws {
         let browser = try DocumentBrowser.files(
             [
@@ -198,6 +225,50 @@ final class LocalFilesUITests: XCTestCase {
         XCTAssertFalse(browser.anyAccessOffer.exists, "and stays hidden while the owner finds")
         browser.closeFindBar()
         XCTAssertTrue(browser.anyAccessOffer.waitForExistence(timeout: 10), "the button is back once the bar closes")
+    }
+
+    func test_LOCALFILES_14_1_scrollsThePagesLastLineClearOfTheButton() throws {
+        let paragraphs = (1...40).map { "Paragraph \($0) of a long page." }.joined(separator: "\n\n")
+        let browser = try DocumentBrowser.files(
+            [
+                "Notes/Trip.md": Data(
+                    "# Trip\n\n![photo](images/photo.png)\n\n\(paragraphs)\n\nPomelo orchard\n".utf8),
+                "Notes/images/photo.png": DocumentBrowser.photo(),
+            ],
+            arguments: DocumentBrowser.deviceSandbox)
+        browser.launchOpening("Notes/Trip.md")
+        XCTAssertTrue(browser.readerShows("Paragraph 1 of"))
+        XCTAssertTrue(browser.accessOffer.waitForExistence(timeout: 30), "the page offers access")
+        let last = browser.app.webViews.staticTexts["Pomelo orchard"].firstMatch
+        XCTAssertTrue(last.waitForExistence(timeout: 10), "the page has its last line")
+        XCTAssertGreaterThan(
+            last.frame.minY, browser.app.windows.firstMatch.frame.maxY, "the page is longer than the screen")
+        assertClearsTheButtonAtTheEnd(last, swipes: 6, in: browser)
+
+        browser.chooseFind()
+        browser.app.assertSystem(.findField, "the system find bar opens", timeout: 10)
+        browser.closeFindBar()
+        XCTAssertTrue(browser.accessOffer.waitForExistence(timeout: 10), "the button is back once the bar closes")
+        assertClearsTheButtonAtTheEnd(last, swipes: 2, in: browser)
+    }
+
+    /// Swipes the page up `swipes` times, which has to reach its end, and checks that `last`, its last
+    /// line, rests in sight and above the `Allow Access` button.
+    private func assertClearsTheButtonAtTheEnd(
+        _ last: XCUIElement, swipes: Int, in browser: DocumentBrowser, file: StaticString = #filePath,
+        line: UInt = #line
+    ) {
+        let page = browser.app.webViews.firstMatch
+        for _ in 0..<swipes { page.swipeUp() }
+        // A page pulled past its end springs back: only where it comes to rest counts.
+        Thread.sleep(forTimeInterval: 1)
+        let text = last.frame
+        let button = browser.accessOffer.frame
+        XCTAssertGreaterThan(
+            text.minY, browser.app.windows.firstMatch.frame.midY,
+            "the last line is in sight, at the page's end: \(text)", file: file, line: line)
+        XCTAssertLessThanOrEqual(
+            text.maxY, button.minY, "the last line is above the button: \(text), \(button)", file: file, line: line)
     }
 
     /// Checks that the page shows its `Allow Access` button, at the bottom of the window, and has not
