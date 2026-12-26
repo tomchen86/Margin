@@ -194,6 +194,7 @@ import WebKit
 
         try setPermissions(0o644, of: "photo.svg")
         try grants.grant(notes)
+        try await reader.reload()  // It forgets this page's files, not those of the page before.
         reader.goBack()
         try await wait("the page is back, with its image") {
             guard reader.shownName == "Page" else { return false }

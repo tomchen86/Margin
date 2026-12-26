@@ -214,6 +214,11 @@ import Testing
         #expect(
             Reader.folder(holding: page, and: [outer.appending(path: "Alias/photo.png")], inLocationOf: page)?
                 .lastPathComponent == outer.lastPathComponent)
+        // A page's own files are beside its address, also when that is a link.
+        let linked = outer.appending(path: "Notes/photo.png")
+        #expect(
+            Reader.folder(holding: linked, and: [outer.appending(path: "Notes/images/a.png")], inLocationOf: page)?
+                .lastPathComponent == "Notes")
         let grants = FolderGrants(defaultsKey: nil)
         try grants.grant(outer.appending(path: "Notes", directoryHint: .isDirectory))
         #expect(grants.covers(outer.appending(path: "Alias/a.png")))
