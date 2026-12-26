@@ -655,21 +655,25 @@ final class LinksUITests: XCTestCase {
     }
 
     func test_LINKS_24_1_keepsTheDocumentOpenForAScript() throws {
-        let browser = try DocumentBrowser.files([
-            "Page.html": "<!doctype html><title>Kumquats</title><p>Kumquat orchard</p>\n"
-                + #"<p><button onclick="location = 'Photos/'">Album</button></p>"# + "\n"
-                + #"<p><button onclick="document.getElementById('album').click()">Slides</button></p>"# + "\n"
-                + #"<p><a id="album" href="Photos/">a link</a></p>"# + "\n",
-            "Photos/List.md": "# List\n",
-        ])
-        browser.launchOpening("Page.html")
-        for name in ["Album", "Slides"] {
-            XCTAssertTrue(browser.readerShows("Kumquat orchard"), "the reader shows Page.html")
-            browser.app.webViews.buttons[name].firstMatch.tap()
-            assertCannotShow("Photos", in: browser)
-            goBack(in: browser).tap()
+        // With the folder in the app's reach, then out of it, as on a device.
+        for arguments in [[], DocumentBrowser.deviceSandbox] {
+            let browser = try DocumentBrowser.files(
+                [
+                    "Page.html": "<!doctype html><title>Kumquats</title><p>Kumquat orchard</p>\n"
+                        + #"<p><button onclick="location = 'Photos/'">Album</button></p>"# + "\n"
+                        + #"<p><button onclick="document.getElementById('album').click()">Slides</button></p>"# + "\n"
+                        + #"<p><a id="album" href="Photos/">a link</a></p>"# + "\n",
+                    "Photos/List.md": "# List\n",
+                ], arguments: arguments)
+            browser.launchOpening("Page.html")
+            for name in ["Album", "Slides"] {
+                XCTAssertTrue(browser.readerShows("Kumquat orchard"), "the reader shows Page.html")
+                browser.app.webViews.buttons[name].firstMatch.tap()
+                assertCannotShow("Photos", in: browser)
+                goBack(in: browser).tap()
+            }
+            XCTAssertTrue(browser.readerShows("Kumquat orchard"), "Go Back returns to the document")
         }
-        XCTAssertTrue(browser.readerShows("Kumquat orchard"), "Go Back returns to the document")
     }
 
     /// Checks that the document is closed and the document browser shows `folder` and, in the same

@@ -292,7 +292,7 @@ WHILE the reader shows the source (READING-6.1) of a page the owner reached by a
 
 ### Requirement: LINKS-19.1 Asking before a page opens another app
 
-IF a page would go to an address that leaves Margin (LINKS-1.1) without the owner tapping a link to it, as when its script, or the script of a frame in it, clicks a link or sets the page's location, by itself or for a button the owner taps, or when its `<meta http-equiv="refresh">` sends it there, THEN the app SHALL stay on the page and ask in an alert titled `Open in another app?` that reads `This page wants to open “<address>”.`, with the buttons `Cancel` and `Open`, and SHALL hand the whole address to the system only when the owner taps `Open`; the alert SHALL give the address percent-encoded, as WebKit does, without the user name and password a web address can carry before its `@`, and, if it is still longer than 300 characters, cut after 300 and ending in `…`, which leaves the site whole; the sheet `View in Margin` shows SHALL open nothing and not ask, as for a link (VIEW-12.1).
+IF a page would go to an address that leaves Margin (LINKS-1.1) without the owner tapping a link to it, as when its script, or the script of a frame in it, clicks a link or sets the page's location, by itself or for a button the owner taps, or when its `<meta http-equiv="refresh">` sends it there, THEN the app SHALL stay on the page and ask in an alert titled `Open in another app?` that reads `This page wants to open “<address>”.`, with the buttons `Cancel` and `Open`, and SHALL hand the whole address to the system only when the owner taps `Open`; the alert SHALL give the address percent-encoded, as WebKit does, without the user name and password an address can carry between its `//` and the site, and, if it is still longer than 300 characters, cut after 300 and ending in `…`, which leaves the site whole; the sheet `View in Margin` shows SHALL open nothing and not ask, as for a link (VIEW-12.1).
 
 #### Scenario: as the page loads
 
@@ -326,7 +326,7 @@ IF a page would go to an address that leaves Margin (LINKS-1.1) without the owne
 
 ### Requirement: LINKS-20.1 One question, and no more after Cancel
 
-WHILE an alert of the app's (LINKS-19.1, LINKS-7.3, LOCALFILES-10.1) or the folder picker shows, the app SHALL drop every other address leaving Margin (LINKS-1.1) that a page goes to without the owner's tap, and once the owner taps `Cancel` in the alert of LINKS-19.1, the app SHALL neither open nor ask about any more of them until a page the owner asked for takes the place of the one shown: one opened from the document browser, by tapping a link to a file, or with the app's `Go Back`; a page that loads itself again, or goes to another file by itself, by a script, a refresh, or the page history, is not one the owner asked for, and neither is the page a swipe goes back to (LINKS-9.1), so no page can hold the owner in alerts.
+WHILE an alert of the app's (LINKS-19.1, LINKS-7.3, LOCALFILES-10.1), the folder picker, the share sheet, or the table of contents shows, the app SHALL drop every other address leaving Margin (LINKS-1.1) that a page goes to without the owner's tap, and once the owner taps `Cancel` in the alert of LINKS-19.1, the app SHALL neither open nor ask about any more of them until a page the owner asked for takes the place of the one shown: one opened from the document browser, by tapping a link to a file, or with the app's `Go Back`; a page that loads itself again, or goes to another file by itself, by a script, a refresh, or the page history, is not one the owner asked for, and neither is the page a swipe goes back to (LINKS-9.1), so no page can hold the owner in alerts.
 
 #### Scenario: several at once
 
@@ -340,8 +340,8 @@ WHILE an alert of the app's (LINKS-19.1, LINKS-7.3, LOCALFILES-10.1) or the fold
 
 #### Scenario: a page that loads itself again
 
-- **WHEN** an HTML document's script clicks a link to `https://margin.invalid/loop` each time the page shows, and 2 seconds later the page loads itself again, or goes to a second page that comes back, there by its script's `location` and back by `history.back()`, or there by a script's click on a link and back by a `<meta>` refresh, and the owner taps `Cancel` in the alert
-- **THEN** no alert shows again, although the page shows again and again
+- **WHEN** an HTML document's script clicks a link to `https://margin.invalid/loop` each time the page shows, and 2 seconds later the page loads itself again, or goes by its script's `location` to a second page, whose script clicks such a link too and comes back by `history.back()`, or goes by a script's click on a link to a page that comes back by a `<meta>` refresh, and the owner taps `Cancel` in the alert
+- **THEN** no alert shows again, on either page, although they show again and again
 
 #### Scenario: beside the alert of a link
 
@@ -352,6 +352,11 @@ WHILE an alert of the app's (LINKS-19.1, LINKS-7.3, LOCALFILES-10.1) or the fold
 
 - **WHEN** the owner taps `Page.html`'s link to `../Days/Day 1.md`, out of reach, and the page's script clicks a link to `https://margin.invalid/late` 4 seconds later, while the alert that asks for the folder shows, or 20 seconds later, while the folder picker its `Choose Folder` opened shows
 - **THEN** no browser opens, the alert or the folder picker stays alone, and once the owner has closed it, no alert asks about `https://margin.invalid/late`
+
+#### Scenario: under the share sheet
+
+- **WHEN** the owner taps an HTML document's `<button>` whose script clicks a link to `https://margin.invalid/late` 20 seconds later, then chooses `Share` in the `More` menu, and the share sheet shows by then
+- **THEN** no browser opens, no alert shows, and once the owner has closed the share sheet, no alert asks about `https://margin.invalid/late`
 
 ### Requirement: LINKS-21.1 Links that ask for a new window
 
@@ -379,7 +384,7 @@ WHEN the owner taps a link that asks for a new window, such as one with `target=
 
 ### Requirement: LINKS-22.1 What a page can't open
 
-WHEN a page's script opens a new window (`window.open`) or, with no tap before it, clicks a link that asks for one, when a page sends a form to an address that leaves Margin, for the owner or by its script, when a page goes to an address only the page itself can use, which no app can take, such as the `blob:` or `data:` address of a file it made, or when a frame in a page goes to another app's address by itself, the app SHALL stay on the page, open nothing, and not ask, and SHALL still ask about the next address the page goes to that LINKS-19.1 covers.
+WHEN a page's script opens a new window (`window.open`) or, other than in answer to a tap, clicks a link that asks for one, when a page sends a form to an address that leaves Margin, for the owner or by its script, when a page goes to an address only the page itself can use, which no app can take, such as the `blob:` or `data:` address of a file it made, or when a frame in a page goes to another app's address without the owner tapping a link to it, the app SHALL stay on the page, open nothing, and not ask, and SHALL still ask about the next address the page goes to that LINKS-19.1 covers, unless LINKS-20.1 keeps it from asking.
 
 #### Scenario: two buttons, and a script's click on a link that asks for a window
 
@@ -427,7 +432,7 @@ WHEN the owner taps a link to a folder, the app SHALL close the document and sho
 
 ### Requirement: LINKS-24.1 Folders the document browser doesn't show
 
-IF iOS can't show a folder in the document browser, or a page goes to one without the owner tapping a link to it, as when a script sets the page's location or clicks the link, THEN the app SHALL keep the document open and ask for no folder access, and the reader SHALL show a page reading `Margin can’t show “<folder>”.`, with `Go Back`, wherever the folder is, although LOCALFILES-8.1 answers everything else that is not a regular file as if it did not exist.
+IF iOS can't show a folder in the document browser, or a page goes to one without the owner tapping a link to it, as when a script sets the page's location or clicks the link, THEN the app SHALL keep the document open and ask for no folder access, and the reader SHALL show a page reading `Margin can’t show “<folder>”.`, with `Go Back`, wherever the folder is, although LOCALFILES-8.1 answers everything else that is neither a regular file nor a package (LINKS-23.1) as if it did not exist.
 
 #### Scenario: a folder of the system's
 
@@ -436,8 +441,8 @@ IF iOS can't show a folder in the document browser, or a page goes to one withou
 
 #### Scenario: a script
 
-- **WHEN** the owner taps an HTML document's `<button>` whose script sets `location` to `Photos/`, a folder beside the document, then `Go Back`, then one whose script clicks a link to `Photos/`
-- **THEN** each time the document stays open, and the reader shows `Margin can’t show “Photos”.`, with `Go Back`
+- **WHEN** the owner taps an HTML document's `<button>` whose script sets `location` to `Photos/`, a folder beside the document, then `Go Back`, then one whose script clicks a link to `Photos/`, once with the folder in the app's reach and once with iOS keeping it out of reach
+- **THEN** each time the document stays open, the app asks for no folder access, and the reader shows `Margin can’t show “Photos”.`, with `Go Back`
 
 ### Requirement: LINKS-25.1 (manual) Opening a link without touch
 

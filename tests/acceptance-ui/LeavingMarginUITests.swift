@@ -176,16 +176,29 @@ final class LeavingMarginUITests: XCTestCase {
             </script>
             """
         }
+        // The owner reaches Reload.html by a link: a page asked for once, not each time it loads.
         let browser = try openPages(
             [
-                ("Reload.html", page("reload", "location.reload()")),
+                ("Start.html", #"<p><a href="Reload.html">start</a></p>"#),
                 ("History.html", page("history", #"location = "Back.html""#)),
                 ("Click.html", page("click", #"document.getElementById("next").click()"#)),
             ],
             with: [
-                "Back.html": "<!doctype html><script>onload = () => setTimeout(() => history.back(), 1000)</script>",
+                "Reload.html": "<!doctype html>" + page("reload", "location.reload()"),
+                "Back.html": "<!doctype html>" + Self.link(to: "history")
+                    + """
+                    <script>
+                    onload = () => {
+                      document.getElementById("history").click();
+                      setTimeout(() => history.back(), 1000);
+                    };
+                    </script>
+                    """,
                 "Refresh.html": #"<!doctype html><meta http-equiv="refresh" content="1; url=Click.html">"#,
             ])
+        let start = browser.app.webViews.links["start"].firstMatch
+        XCTAssertTrue(start.waitForExistence(timeout: 30), "the reader shows Start.html")
+        start.tap()
         for address in ["reload", "history", "click"] {
             assertAsks(about: "https://margin.invalid/\(address)", in: browser)
             browser.tapInAlert("Cancel")
@@ -242,6 +255,31 @@ final class LeavingMarginUITests: XCTestCase {
         assertStaysClosed(Self.browserApp, in: browser)
         XCTAssertEqual(browser.app.alerts.count, 0, "no alert shows over the folder picker")
         browser.swipePickerAway()
+        assertAsksNoMore(in: browser)
+        assertStaysClosed(Self.browserApp, in: browser)
+    }
+
+    func test_LINKS_20_1_dropsWhatAPageTriesUnderTheShareSheet() throws {
+        quitAtTheEnd(Self.browserApp)
+        let browser = try openPages([
+            (
+                "Page.html",
+                "<p>Kumquat orchard</p>" + Self.link(to: "late")
+                    + Self.button("Later", "setTimeout(() => document.getElementById('late').click(), 20000)")
+            )
+        ])
+        XCTAssertTrue(browser.readerShows("Kumquat orchard"), "the reader shows Page.html")
+        browser.app.webViews.buttons["Later"].firstMatch.tap()
+        let tapped = Date.now
+        browser.app.buttons["More"].firstMatch.tap()
+        let share = browser.app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Share'")).firstMatch
+        XCTAssertTrue(share.waitForExistence(timeout: 5), "the More menu offers Share")
+        share.tap()
+        browser.assertShareSheetOpens()
+        Thread.sleep(until: tapped.addingTimeInterval(20))
+        assertStaysClosed(Self.browserApp, in: browser)
+        XCTAssertEqual(browser.app.alerts.count, 0, "no alert shows over the share sheet")
+        browser.closeShareSheet()
         assertAsksNoMore(in: browser)
         assertStaysClosed(Self.browserApp, in: browser)
     }
