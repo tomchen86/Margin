@@ -93,6 +93,22 @@ import Testing
         #expect(error(reading: link) == nil, "a folder that holds the file itself serves it")
     }
 
+    /// Following a link by hand decides what to ask for, never what a page may read (LOCALFILES-5.1).
+    @Test func aLinkToAPlaceItCantSeeIsMissingAndNeverRead() throws {
+        let hidden = outer.appending(path: "Hidden", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: hidden, withIntermediateDirectories: true)
+        try Data("secret".utf8).write(to: hidden.appending(path: "secret.md"))
+        let link = notes.appending(path: "Day 1.md")
+        try FileManager.default.createSymbolicLink(atPath: link.path, withDestinationPath: "../Hidden/secret.md")
+        try lock(hidden)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: hidden.path) }
+        #expect(FileReading.isMissing(try #require(error(reading: link))), "no folder is offered")
+        try grants.grant(notes)
+        #expect(FileReading.isMissing(try #require(error(reading: link))), "the folder of the link isn't enough")
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: hidden.path)
+        #expect(FileReading.isMissing(try #require(error(reading: link))), "nor once iOS would let the app read it")
+    }
+
     static let failedDownloads: [NSError] = [
         NSError(domain: NSPOSIXErrorDomain, code: Int(ETIMEDOUT)),
         NSError(domain: NSPOSIXErrorDomain, code: Int(EDEADLK)),

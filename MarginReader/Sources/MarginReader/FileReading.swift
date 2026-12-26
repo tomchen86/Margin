@@ -86,7 +86,8 @@ enum FileReading {
     /// The error for a file iOS refuses the app. A regular file in a granted folder or in Margin's own
     /// can't be read, as no folder is left to ask for (LINKS-15.1). Another one in the document's
     /// location is out of reach, and gets iOS's own error, as the owner could grant its folder
-    /// (LOCALFILES-2.3). Anything else is missing (LOCALFILES-8.1).
+    /// (LOCALFILES-2.3). Anything else is missing (LOCALFILES-8.1). A symbolic link counts as the place it
+    /// leads to, as far as the app can follow it (``FolderGrants/canonicalComponents(_:)``).
     private static func refused(_ file: URL, document: URL, grants: FolderGrants) -> any Error {
         guard isRegular(file) else { return missing(file) }
         let error = error(.fileReadNoPermission, file)
@@ -122,9 +123,11 @@ enum FileReading {
     /// folder above the document named in ``locationFolderNames``, or else the document's own
     /// folder. The system's own answer, from the file provider, is left to a device check.
     static func isInLocation(_ file: URL, of document: URL) -> Bool {
-        let folder = document.deletingLastPathComponent().standardizedFileURL.pathComponents
+        guard let folder = FolderGrants.canonicalComponents(document.deletingLastPathComponent()),
+            let file = FolderGrants.canonicalComponents(file)
+        else { return false }
         let top = folder.lastIndex(where: locationFolderNames.contains).map { Array(folder[...$0]) } ?? folder
-        return file.standardizedFileURL.pathComponents.starts(with: top)
+        return file.starts(with: top)
     }
 
     /// Margin's own folder, the app's Documents folder, which Files shows as On My iPhone › Margin.

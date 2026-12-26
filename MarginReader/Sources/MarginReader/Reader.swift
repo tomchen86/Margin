@@ -165,7 +165,7 @@ public final class Reader {
                 break
             }
         } else {
-            dropGrantedFiles()
+            dropSettledFiles()
             for try await event in page.reload() where event == .finished {
                 break
             }
@@ -214,31 +214,39 @@ public final class Reader {
     /// The files the page shown tried to load that iOS keeps out of the app's reach, other than through
     /// a link the owner tapped (LOCALFILES-2.3).
     public var filesOutOfReach: [URL] {
-        (outOfReach.files[ReaderScheme.resourceKey(shown.page)] ?? []).filter { !grants.covers($0) }
+        (outOfReach.files[ReaderScheme.resourceKey(shown.page)] ?? []).filter(isLeftToGrant)
     }
 
-    /// Forgets the files of the page shown that a folder granted since holds. Returns whether there
-    /// were any, so whether loading the page again would show more of it.
+    /// Whether a folder the owner could still grant holds `file`: not once one does, nor once a grant lets
+    /// the app see that a symbolic link leads out of the document's location (LOCALFILES-2.3).
+    private func isLeftToGrant(_ file: URL) -> Bool {
+        !grants.covers(file) && FileReading.isInLocation(file, of: documentURL)
+    }
+
+    /// Forgets the files of the page shown that a folder granted since settles (``isLeftToGrant(_:)``).
+    /// Returns whether there were any, so whether loading the page again could show more of it.
     @discardableResult
-    private func dropGrantedFiles() -> Bool {
+    private func dropSettledFiles() -> Bool {
         let page = ReaderScheme.resourceKey(shown.page)
-        guard let files = outOfReach.files[page], files.contains(where: grants.covers) else { return false }
-        outOfReach.files[page] = files.filter { !grants.covers($0) }
+        guard let files = outOfReach.files[page] else { return false }
+        let left = files.filter(isLeftToGrant)
+        guard left.count < files.count else { return false }
+        outOfReach.files[page] = left
         return true
     }
 
     /// The folder to ask the owner for: the deepest one that holds the file shown and every file out
-    /// of reach. Nil while nothing is out of reach.
+    /// of reach, by the place a symbolic link leads to. Nil while nothing is out of reach.
     public var folderToOffer: URL? {
         Self.folder(holding: shown.file, and: filesOutOfReach)
     }
 
     nonisolated static func folder(holding document: URL, and files: [URL]) -> URL? {
         guard !files.isEmpty else { return nil }
-        let folders = ([document] + files).map {
-            FolderGrants.canonicalComponents($0.deletingLastPathComponent())
-        }
-        let common = folders.dropFirst().reduce(folders[0]) { common, folder in
+        // The page's own files are beside its address, also when that is a link.
+        guard let documents = FolderGrants.canonicalComponents(document.deletingLastPathComponent()) else { return nil }
+        let folders = files.compactMap { FolderGrants.canonicalComponents($0)?.dropLast() }
+        let common = folders.reduce(documents) { common, folder in
             Array(zip(common, folder).prefix { $0 == $1 }.map(\.0))
         }
         return URL(filePath: NSString.path(withComponents: common), directoryHint: .isDirectory)
@@ -277,7 +285,7 @@ public final class Reader {
         if canGoBack != self.canGoBack { self.canGoBack = canGoBack }
         if let pending = navigation.pending, ReaderScheme.sameResource(pending.page, url) { navigation.pending = nil }
         // WebKit brings a page back as it was, without the files a folder granted since holds (LINKS-17.1).
-        if dropGrantedFiles() {
+        if dropSettledFiles() {
             page.reload()
             return
         }
