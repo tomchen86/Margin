@@ -297,7 +297,7 @@ final class LinksUITests: XCTestCase {
         browser.tapInAlert("Choose Folder")
         browser.assertPickerShows("Notes", listing: "images")
         // Trips holds the photo, and Day 1.md too.
-        browser.goUpInPicker(to: "Trips", listing: "Days")
+        browser.goUpInPicker(from: "Notes", to: "Trips", listing: "Days")
         browser.chooseFolderInPicker()
         XCTAssertTrue(browser.readerShowsImage("photo"), "the page shows its photo now")
         XCTAssertFalse(browser.readerShows("Mango orchard", timeout: 5), "and doesn't open the cancelled link")

@@ -174,7 +174,7 @@ final class LocalFilesUITests: XCTestCase {
         browser.tapInAlert("Choose Folder")
         browser.assertPickerShows("Trips", listing: "Shared")
         // The test's own folder contains Trips.
-        browser.goUpInPicker(to: browser.folder.lastPathComponent, listing: "Trips")
+        browser.goUpInPicker(from: "Trips", to: browser.folder.lastPathComponent, listing: "Trips")
         browser.chooseFolderInPicker()
         XCTAssertTrue(browser.readerShowsImage("map"), "a folder that contains the one named serves the map")
         XCTAssertTrue(browser.readerShowsImage("photo", timeout: 5), "and the photo")
