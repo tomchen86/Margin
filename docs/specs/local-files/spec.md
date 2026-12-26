@@ -169,7 +169,7 @@ WHEN Margin opens with more than one bookmark saved for a folder, as a version b
 
 ### Requirement: LOCALFILES-10.1 An alert before the folder picker
 
-WHEN the owner taps `Allow Access`, the app SHALL show an alert titled `Allow access to “<folder>”?`, with the message `Next, choose the “<folder>” folder, so this page can load its files. A folder that contains it works as well.`, naming the deepest folder that holds the document and every file the button is for, and with two buttons: `Cancel`, which leaves the page and the `Allow Access` button as they were, and `Choose Folder`, which opens the system folder picker and asks it to start in that folder, though iOS may start it in another.
+WHEN the owner taps `Allow Access`, the app SHALL show an alert titled `Allow access to “<folder>”?`, with the message `Next, choose the “<folder>” folder, so this page can load its files. A folder that contains it works as well.`, naming the deepest folder that holds the page shown, be it the document or one a link led to, and every file the button is for, and with two buttons: `Cancel`, which leaves the page and the `Allow Access` button as they were, and `Choose Folder`, which opens the system folder picker and asks it to start in that folder, though iOS may start it in another.
 
 #### Scenario: the document's own folder
 

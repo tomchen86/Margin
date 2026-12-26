@@ -232,7 +232,7 @@ WHEN the share sheet hands the extension a copy of the file rather than the file
 
 ### Requirement: VIEW-17.1 No file handed over
 
-IF the share sheet hands the extension no file, THEN the sheet SHALL show, with no title, a page with the line `Margin can’t open this file.`, a line with the reason, and a `Try Again` button, looking as LINKS-10.2 describes, with `Done` in the toolbar and Find alone in the `More` menu; the reason is iOS's own description of the file error that kept the app that shared the file from handing it over, its lack of permission included, or the extension from keeping the copy it was handed (VIEW-16.2), except that a failed download reads as in DOCUMENTS-14.1; if iOS names no such error, it is `The app you shared it from didn’t provide it.`
+IF the share sheet hands the extension no file, or a copy it can't keep (VIEW-16.2), THEN the sheet SHALL show, with no title, a page with the line `Margin can’t open this file.`, a line with the reason, and a `Try Again` button, looking as LINKS-10.2 describes, with `Done` in the toolbar and Find alone in the `More` menu; the reason is iOS's own description of the file error that kept the app that shared the file from handing it over, its lack of permission included, or the extension from keeping the copy it was handed, except that a failed download reads as in DOCUMENTS-14.1; if iOS names no such error, it is `The app you shared it from didn’t provide it.`
 
 #### Scenario: the file goes while the share sheet is open
 
