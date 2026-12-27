@@ -6,8 +6,8 @@ import WebKit
 /// the app uses and titled with its name, with `Done`, `Contents` for a Markdown page with headings,
 /// and a `More` menu that finds in the page and switches a Markdown or HTML page between its
 /// rendered page and its source. Nothing in it leaves the sheet: no Share, no `Go Back`, no folder
-/// access, and links to files, the web, or other apps go nowhere (VIEW-10.1, VIEW-12.1). While no file
-/// comes, it shows a page that says why, untitled, with `Done` and Find (VIEW-17.1).
+/// access, and tapped links to files, the web, or other apps go nowhere (VIEW-10.1, VIEW-12.2). While no
+/// file comes, it shows a page that says why, untitled, with `Done` and Find (VIEW-17.1).
 struct ViewerSheet: View {
     /// The shared file, once the share sheet hands it over. Asks for it each time it is called.
     let file: () async throws -> URL

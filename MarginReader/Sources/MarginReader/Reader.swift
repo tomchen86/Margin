@@ -68,7 +68,7 @@ public final class Reader {
 
     /// A reader for a file another app shared, which loads nothing but that file: no file next to
     /// it, by the page or by a link, and so nothing out of reach and no folder to offer (VIEW-11.1,
-    /// VIEW-12.1).
+    /// VIEW-12.2).
     public convenience init(sharedFile: URL) {
         self.init(documentURL: sharedFile, grants: .none, onlyTheDocument: true)
     }
@@ -548,7 +548,7 @@ final class Navigation {
 /// (LINKS-19.1); a frame stays in the page (LINKS-2.1); a tapped link to a folder goes to the document
 /// browser (LINKS-23.1); a link to a file loads in the page, with scripts as its kind of page runs them
 /// (LINKS-3.1, LINKS-5.1), unless the reader shows only its document, which a link to a file or a folder
-/// then leaves in place (VIEW-12.1).
+/// then leaves in place (VIEW-12.2).
 struct LinkDecider: WebPage.NavigationDeciding {
     let navigation: Navigation
 
