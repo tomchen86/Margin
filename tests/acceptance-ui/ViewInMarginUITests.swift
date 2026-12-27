@@ -326,7 +326,7 @@ final class ViewInMarginUITests: XCTestCase {
 
     // MARK: Links
 
-    func test_VIEW_12_1_scrollsToAHeadingOnThePage() throws {
+    func test_VIEW_12_2_scrollsToAHeadingOnThePage() throws {
         let filler = (1...60).map { "Paragraph \($0) of filler." }.joined(separator: "\n\n")
         let browser = try DocumentBrowser.launch(with: [
             "Notes.md": "# Notes\n\nLychee orchard: [Jump to later](#later)\n\n\(filler)\n\n## Later\n\n\(filler)\n"
@@ -338,7 +338,7 @@ final class ViewInMarginUITests: XCTestCase {
         XCTAssertFalse(browser.app.buttons["Go Back"].waitForExistence(timeout: 5), "and there is no Go Back")
     }
 
-    func test_VIEW_12_1_staysOnThePageForALinkToAFileOrAFolder() throws {
+    func test_VIEW_12_2_staysOnThePageForALinkToAFileOrAFolder() throws {
         let browser = try DocumentBrowser.launch(with: [
             "Notes.md": "# Notes\n\nLychee orchard: [Other](Other.md), [Photos](Photos/)\n",
             "Other.md": "# Other\n\nMango orchard\n", "Photos/List.md": "# List\n",
@@ -356,7 +356,7 @@ final class ViewInMarginUITests: XCTestCase {
     /// A guard more than a check: `margin.invalid` never loads, and the simulator refuses to open it
     /// from the extension, so a sheet that tried to show the page in place, or to open the browser,
     /// would pass here too. A device with a network tells them apart.
-    func test_VIEW_12_1_staysOnThePageForAWebLink() throws {
+    func test_VIEW_12_2_staysOnThePageForAWebLink() throws {
         let browser = try DocumentBrowser.launch(with: [
             "Notes.md": "# Notes\n\nLychee orchard: [Web](https://margin.invalid/page)\n"
         ])
