@@ -8,17 +8,20 @@ import WebKit
 /// opens, for the button or for a tapped link to such a file. A `More` menu in the toolbar finds in the
 /// page, shares the file shown, and switches a Markdown or HTML page between its rendered page and its
 /// source; for a Markdown page with headings, `Contents` lists them and goes to the one tapped. Links to
-/// the web and other apps go to the system; after a link to a file, the title names the page shown and
-/// `Go Back` returns to the page before.
+/// the web and other apps go to the system; a link to a folder closes the document and shows it in the
+/// document browser; after a link to a file, the title names the page shown and `Go Back` returns to the
+/// page before.
 struct DocumentView: View {
     let fileURL: URL?
 
     @Environment(\.openURL) private var openURL
+    @Environment(\.dismiss) private var dismiss
 
     @State private var reader: Reader?
     @State private var folderRequest: FolderRequest?
     @State private var isAskingForFolder = false
     @State private var isPickingFolder = false
+    @State private var place = DocumentPlace()
     /// How much of the page's end the `Allow Access` button covers.
     @State private var offerHeight: CGFloat = 0
     @State private var isFinding = false
@@ -57,6 +60,7 @@ struct DocumentView: View {
                     title: reader.shownName,
                     toolbar: [reader.canGoBack, reader.headings.isEmpty, reader.hasSource, reader.isShowingSource])
             }
+            DocumentPlaceView(place: place)
         }
         .toolbar {
             if let reader {
@@ -138,6 +142,7 @@ struct DocumentView: View {
             let reader = Reader(documentURL: fileURL)
             reader.openExternally = { openURL($0) }
             reader.askForFolder = { ask(FolderRequest(folder: $0.folder, link: $0)) }
+            reader.showFolder = { await show($0) }
             self.reader = reader
             try? await reader.load()
         }
@@ -160,6 +165,14 @@ struct DocumentView: View {
     private func ask(_ request: FolderRequest) {
         folderRequest = request
         isAskingForFolder = true
+    }
+
+    /// Shows `folder` in the document browser and closes the document, or answers false if iOS can't show it
+    /// (LINKS-23.1).
+    private func show(_ folder: URL) async -> Bool {
+        guard await place.reveal(folder) else { return false }
+        dismiss()
+        return true
     }
 
     /// Shows the source of the page shown, or its rendered page, from the top. The find bar closes,
@@ -242,4 +255,37 @@ private struct NavigationItemTitle: UIViewControllerRepresentable {
             if let item, item.title != wanted { item.title = wanted }
         }
     }
+}
+
+/// Where the document shows among UIKit's view controllers, for what SwiftUI neither says nor does.
+private final class DocumentPlace {
+    /// One of the view controllers the document shows in.
+    weak var controller: UIViewController?
+
+    /// Shows `folder`, in the folder that holds it, in the document browser behind the document. SwiftUI shows
+    /// a `DocumentGroup`'s document in UIKit's document view controller, which knows its browser.
+    func reveal(_ folder: URL) async -> Bool {
+        var parent = controller
+        while let controller = parent, !(controller is UIDocumentViewController) { parent = controller.parent }
+        guard let document = parent as? UIDocumentViewController else { return false }
+        return await withCheckedContinuation { continuation in
+            // Without importing, the browser copies nothing it shows (DOCUMENTS-4.1).
+            document.launchOptions.browserViewController.revealDocument(at: folder, importIfNeeded: false) {
+                @Sendable url, error in continuation.resume(returning: url != nil && error == nil)
+            }
+        }
+    }
+}
+
+/// Tells `place` a view controller the document shows in.
+private struct DocumentPlaceView: UIViewControllerRepresentable {
+    let place: DocumentPlace
+
+    func makeUIViewController(context: Context) -> UIViewController {
+        let controller = UIViewController()
+        place.controller = controller
+        return controller
+    }
+
+    func updateUIViewController(_ controller: UIViewController, context: Context) {}
 }

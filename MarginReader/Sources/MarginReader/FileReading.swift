@@ -9,7 +9,7 @@ enum FileReading {
     /// Any other file is served only from where it really is in the document's folder, a granted
     /// folder, or Margin's own folder (LOCALFILES-5.1), and only if it is a regular file
     /// (LOCALFILES-8.1). A folder there throws an error that is neither missing nor out of reach,
-    /// so a link to it shows that the reader can't show it.
+    /// so a link to a package, which counts as a file, shows that the reader can't show it.
     ///
     /// A regular file iOS keeps out of reach in the document's location throws iOS's own error, so
     /// its folder is offered (LOCALFILES-2.3). The document, or a file in one of those places, that is
@@ -75,12 +75,12 @@ enum FileReading {
     static func notOpened(_ file: URL, _ code: Int32, document: URL, grants: FolderGrants) -> any Error {
         switch code {
         case EPERM, EACCES: return refused(file, document: document, grants: grants)
-        // Nothing is there, or a symbolic link leads nowhere or in a circle (LINKS-15.1).
-        case ENOENT, ENOTDIR, ELOOP, ENAMETOOLONG: return missing(file)
+        case _ where nothingThere.contains(code): return missing(file)
         default:
             // The file is there, as when its download fails (DOCUMENTS-14.1), which the reader says
             // only of a file a page may read.
-            guard isRegular(file), let place = RealPlace(file), mayRead(place, document: document, grants: grants)
+            guard isRegular(file, document: document, grants: grants), let place = RealPlace(file),
+                mayRead(place, document: document, grants: grants)
             else { return missing(file) }
             let error = NSError(domain: NSPOSIXErrorDomain, code: Int(code))
             return UnreadableFile(file, because: self.error(.fileReadUnknown, file, underlying: error))
@@ -93,7 +93,7 @@ enum FileReading {
     /// (LOCALFILES-2.3). Anything else is missing (LOCALFILES-8.1). A symbolic link counts as the place it
     /// leads to, as far as the app can follow it (``FolderGrants/canonicalComponents(_:)``).
     private static func refused(_ file: URL, document: URL, grants: FolderGrants) -> any Error {
-        guard isRegular(file) else { return missing(file) }
+        guard isRegular(file, document: document, grants: grants) else { return missing(file) }
         let error = error(.fileReadNoPermission, file)
         if grants.covers(file) || FolderGrants.folder(marginsOwnFolder, holds: file) {
             return UnreadableFile(file, because: error)
@@ -101,11 +101,36 @@ enum FileReading {
         return isInLocation(file, of: document) ? error : missing(file)
     }
 
+    /// The error codes that mean nothing is there, or a symbolic link leads nowhere or in a circle
+    /// (LINKS-15.1).
+    private static let nothingThere: Set<Int32> = [ENOENT, ENOTDIR, ELOOP, ENAMETOOLONG]
+
     /// Whether `file` is a regular file, as far as the app can tell: a file iOS keeps out of reach
     /// usually can't be looked at either, and counts as one.
-    private static func isRegular(_ file: URL) -> Bool {
+    private static func isRegular(_ file: URL, document: URL, grants: FolderGrants) -> Bool {
+        fileType(at: file, document: document, grants: grants).map { $0 == S_IFREG } ?? true
+    }
+
+    /// Whether a link to `file` leads to a folder (LINKS-23.1): the app sees one there, other than a
+    /// package, which counts as a file; or iOS keeps the app from looking, and the address ends in `/` or
+    /// is that of a folder `document` lies in, since a file holds no document.
+    static func isFolder(_ file: URL, document: URL, grants: FolderGrants) -> Bool {
+        guard let type = fileType(at: file, document: document, grants: grants) else {
+            return file.hasDirectoryPath || FolderGrants.folder(file, holds: document.deletingLastPathComponent())
+        }
+        return type == S_IFDIR && (try? file.resourceValues(forKeys: [.isPackageKey]))?.isPackage != true
+    }
+
+    /// The type of what is at `file` (`S_IFMT`), 0 if nothing is, or nil where iOS keeps the app from looking.
+    private static func fileType(at file: URL, document: URL, grants: FolderGrants) -> mode_t? {
+        #if DEBUG
+            if SandboxSimulation.isOn, !SandboxSimulation.allows(file, document: document, grants: grants) {
+                return nil
+            }
+        #endif
         var info = stat()
-        return stat(file.path, &info) != 0 || info.st_mode & S_IFMT == S_IFREG
+        if stat(file.path, &info) == 0 { return info.st_mode & S_IFMT }
+        return nothingThere.contains(errno) ? 0 : nil
     }
 
     private static func missing(_ file: URL) -> CocoaError { error(.fileReadNoSuchFile, file) }
@@ -242,7 +267,8 @@ struct RealPlace {
     /// The test hook ADR-0004 calls for: with the launch argument `-SimulateSandbox`, files are
     /// readable as iOS allows on a device. The simulator does not enforce the sandbox for files
     /// outside the app, so then only the opened document, the app's bundle and container, and the
-    /// granted folders are readable; any other read fails as on a device. Debug builds only.
+    /// granted folders are readable; any other read fails as on a device, and the app can't look at
+    /// what is there either. Debug builds only.
     enum SandboxSimulation {
         static let isOn = ProcessInfo.processInfo.arguments.contains("-SimulateSandbox")
 

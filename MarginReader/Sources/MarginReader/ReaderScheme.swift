@@ -217,6 +217,10 @@ struct ReaderSchemeHandler: URLSchemeHandler {
         -> Resource
     {
         let name = file.lastPathComponent
+        // Wherever it is, unlike anything else outside the folders a page may read (LINKS-24.1).
+        if FileReading.isFolder(file, document: documentURL, grants: grants) {
+            return message(MessagePage.cannotShow(name), title: name)
+        }
         let data: Data
         do {
             data = try FileReading.data(of: file, document: documentURL, grants: grants)
@@ -227,7 +231,7 @@ struct ReaderSchemeHandler: URLSchemeHandler {
         } catch let error as UnreadableFile where LinkedFile(file) != .unshowable {
             return message(MessagePage.cannotOpen(name), reason: error.reason, title: name)
         } catch {
-            // A folder, or a file of a kind the reader doesn't show, which reading it wouldn't change.
+            // A package, or a file of a kind the reader doesn't show, which reading it wouldn't change.
             return message(MessagePage.cannotShow(name), title: name)
         }
         switch LinkedFile(file) {

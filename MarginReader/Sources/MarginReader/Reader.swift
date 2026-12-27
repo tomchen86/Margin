@@ -17,6 +17,10 @@ public final class Reader {
     /// script clicks, to hand it to the system (LINKS-1.1). The reader stays on its page.
     public var openExternally: ((URL) -> Void)?
 
+    /// Shows the folder a link the owner taps leads to in the document browser, in place of the document,
+    /// or answers false, and the reader says that it can't (LINKS-23.1, LINKS-24.1).
+    public var showFolder: ((URL) async -> Bool)?
+
     /// Called with each link the owner taps whose file iOS keeps out of the app's reach, to ask for a
     /// folder that holds the file (LINKS-7.3). The reader stays on its page.
     public var askForFolder: ((LinkOutOfReach) -> Void)?
@@ -66,7 +70,8 @@ public final class Reader {
         let outOfReach = OutOfReachFiles()
         self.outOfReach = outOfReach
         let messages = MessagePages()
-        let navigation = Navigation(documentURL: documentURL, messages: messages, onlyTheDocument: onlyTheDocument)
+        let navigation = Navigation(
+            documentURL: documentURL, grants: grants, messages: messages, onlyTheDocument: onlyTheDocument)
         self.navigation = navigation
         var configuration = WebPage.Configuration()
         if let scheme = URLScheme(ReaderScheme.name) {
@@ -100,6 +105,7 @@ public final class Reader {
         }
         navigation.tryAgain = { [weak self] in self?.tryAgain() }
         navigation.openExternally = { [weak self] url in self?.openExternally?(url) }
+        navigation.openFolder = { [weak self] url in self?.openFolder(at: url) }
         navigation.loadInPlace = { [weak self] url in self?.page.load(URLRequest(url: url)) }
         navigation.address = { [weak self] in self?.page.url }
         watchThePage()
@@ -167,11 +173,23 @@ public final class Reader {
         page.load(item)
     }
 
+    /// Shows the folder at `url`, a page's, in the document browser, or else the page that says it can't.
+    private func openFolder(at url: URL) {
+        Task {
+            if await showFolder?(ReaderScheme.file(for: url)) != true { page.load(URLRequest(url: url)) }
+        }
+    }
+
     /// Loads what waited for a folder, once the owner has chosen one: the file of `link`, whose alert
     /// asked for it, if the folder holds the file (LINKS-7.3), and otherwise the page shown again, with
-    /// the files the folder holds (LOCALFILES-3.1, LINKS-16.1). No other link opens (LINKS-17.1).
+    /// the files the folder holds (LOCALFILES-3.1, LINKS-16.1). No other link opens (LINKS-17.1). What
+    /// looked like a file can turn out to be a folder now that the app can look (LINKS-23.1).
     public func reload(for link: LinkOutOfReach? = nil) async throws {
         if let link, grants.covers(link.file) {
+            if FileReading.isFolder(link.file, document: documentURL, grants: grants) {
+                openFolder(at: link.page)
+                return
+            }
             for try await event in page.load(URLRequest(url: link.page)) where event == .finished {
                 break
             }
@@ -391,6 +409,7 @@ public final class Reader {
 @MainActor
 final class Navigation {
     let documentURL: URL
+    let grants: FolderGrants
     let messages: MessagePages
     /// Whether links to files other than the document go nowhere (``Reader/init(sharedFile:)``).
     let onlyTheDocument: Bool
@@ -405,12 +424,15 @@ final class Navigation {
     /// Called when the page starts loading a page other than the one shown, with that page's key.
     var onPageStart: ((String) -> Void)?
     var openExternally: ((URL) -> Void)?
+    /// Called with the page of each folder a link the owner tapped leads to.
+    var openFolder: ((URL) -> Void)?
     var loadInPlace: ((URL) -> Void)?
     /// The address of the page.
     var address: (() -> URL?)?
 
-    init(documentURL: URL, messages: MessagePages, onlyTheDocument: Bool = false) {
+    init(documentURL: URL, grants: FolderGrants, messages: MessagePages, onlyTheDocument: Bool = false) {
         self.documentURL = documentURL
+        self.grants = grants
         self.messages = messages
         self.onlyTheDocument = onlyTheDocument
     }
@@ -437,9 +459,10 @@ final class Navigation {
 }
 
 /// Decides where each navigation of the page goes: a link to the web or another app's address
-/// leaves Margin through the system (LINKS-1.1); a frame stays in the page (LINKS-2.1); a link to a
-/// file loads in the page, with scripts as its kind of page runs them (LINKS-3.1, LINKS-5.1), unless
-/// the reader shows only its document, which a link to a file then leaves in place (VIEW-12.1).
+/// leaves Margin through the system (LINKS-1.1); a frame stays in the page (LINKS-2.1); a tapped link
+/// to a folder goes to the document browser (LINKS-23.1); a link to a file loads in the page, with
+/// scripts as its kind of page runs them (LINKS-3.1, LINKS-5.1), unless the reader shows only its
+/// document, which a link to a file or a folder then leaves in place (VIEW-12.1).
 struct LinkDecider: WebPage.NavigationDeciding {
     let navigation: Navigation
 
@@ -468,6 +491,13 @@ struct LinkDecider: WebPage.NavigationDeciding {
             return .cancel
         }
         let isTap = navigation.isOwnersTap(action)
+        if isTap, url.host() == ReaderScheme.fileHost,
+            FileReading.isFolder(
+                ReaderScheme.file(for: url), document: navigation.documentURL, grants: navigation.grants)
+        {
+            navigation.openFolder?(url)
+            return .cancel
+        }
         guard let target = action.target else {
             // A link that asks for a new window opens in the page.
             navigation.tappedForNewWindow = isTap ? url : nil
