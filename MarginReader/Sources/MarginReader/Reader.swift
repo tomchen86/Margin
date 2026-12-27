@@ -143,13 +143,23 @@ public final class Reader {
     }
 
     /// Scrolls the page shown so that `heading` is at its top, below the toolbar, as a link to it
-    /// does (LINKS-4.1), without adding a page to go back to (READING-10.1).
+    /// does (LINKS-4.1), without adding a page to go back to (READING-10.2).
     public func go(to heading: Heading) async {
         guard ReaderScheme.resourceKey(page.url ?? shown.page) == headingsPage else { return }
         _ = try? await page.callJavaScript(
-            "document.querySelectorAll(selector)[index]?.scrollIntoView()",
-            arguments: ["selector": Self.headingSelector, "index": heading.id], contentWorld: .defaultClient)
+            Self.goScript, arguments: ["selector": Self.headingSelector, "index": heading.id],
+            contentWorld: .defaultClient)
     }
+
+    /// Opens each `<details>` that hides the heading, and scrolls to it. A heading in a `<summary>` shows
+    /// without its own `<details>` being open.
+    private static let goScript = """
+        const heading = document.querySelectorAll(selector)[index];
+        for (let details = heading?.closest("details"); details; details = details.parentElement.closest("details")) {
+          if (!details.querySelector(":scope > summary")?.contains(heading)) details.open = true;
+        }
+        heading?.scrollIntoView();
+        """
 
     /// Goes back to the page before the one shown (LINKS-3.1).
     public func goBack() {
