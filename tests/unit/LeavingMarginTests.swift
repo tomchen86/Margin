@@ -309,7 +309,8 @@ import WebKit
             try await Task.sleep(for: .milliseconds(5))
         }
         for _ in 0..<1000 where shown.reader.shownName != "Long" {
-            try? await shown.run("blank.click()")
+            // Not waited for: WebKit may never answer a call whose page goes away in that moment.
+            Task { try? await shown.run("blank.click()") }
             try await Task.sleep(for: .milliseconds(5))
         }
         try await shown.wait("the link leads to Long.txt") { shown.reader.shownName == "Long" }
