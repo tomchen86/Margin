@@ -176,7 +176,7 @@ final class TableOfContentsUITests: XCTestCase {
 
     // MARK: Going to a heading
 
-    func test_READING_10_1_closesAndPutsTheHeadingBelowTheToolbar() throws {
+    func test_READING_10_2_closesAndPutsTheHeadingBelowTheToolbar() throws {
         let browser = try DocumentBrowser.files([
             "Long.md": "# Orchard\n\nLychee orchard.\n\n\(Self.filler)\n\n## Later\n\n\(Self.filler)\n"
         ])
@@ -195,7 +195,7 @@ final class TableOfContentsUITests: XCTestCase {
         XCTAssertFalse(goBack(in: browser).waitForExistence(timeout: 3), "no Go Back: no page was added")
     }
 
-    func test_READING_10_1_goesToTheHeadingTappedOfTwoAlike() throws {
+    func test_READING_10_2_goesToTheHeadingTappedOfTwoAlike() throws {
         let markdown = """
             # Journal
 
@@ -241,7 +241,7 @@ final class TableOfContentsUITests: XCTestCase {
         }
     }
 
-    func test_READING_10_1_scrollsToTheEndForAHeadingNearIt() throws {
+    func test_READING_10_2_scrollsToTheEndForAHeadingNearIt() throws {
         let browser = try DocumentBrowser.files([
             "Long.md": "# Orchard\n\nLychee orchard.\n\n\(Self.filler)\n\n## End\n\nThe last line of the page.\n"
         ])
@@ -266,7 +266,7 @@ final class TableOfContentsUITests: XCTestCase {
         }
     }
 
-    func test_READING_10_1_goBackSkipsTheHeadingGoneTo() throws {
+    func test_READING_10_2_goBackSkipsTheHeadingGoneTo() throws {
         let browser = try openNotesLinkingToOther()
         let link = browser.app.webViews.links["the other one"].firstMatch
         XCTAssertTrue(link.waitForExistence(timeout: 10), "Notes.md links to Other.md")
@@ -286,6 +286,85 @@ final class TableOfContentsUITests: XCTestCase {
             "no Go Back on the first page")
         openContents(in: browser)
         assertEntries(["Lychees", "Lychee care"], in: browser)
+    }
+
+    func test_READING_10_2_opensTheDetailsAroundAHeading() throws {
+        let markdown = """
+            # Orchard
+
+            Lychee orchard.
+
+            \(Self.filler)
+
+            <details><summary>Outer</summary>
+
+            <details><summary>Inner</summary>
+
+            ## Lemons inside
+
+            Lemon grove.
+
+            </details>
+
+            </details>
+
+            <details><summary>Beside</summary>
+
+            Longan grove.
+
+            </details>
+
+            \(Self.filler)
+
+            """
+        let browser = try DocumentBrowser.files(["Folded.md": markdown])
+        browser.launchOpening("Folded.md")
+        XCTAssertTrue(browser.readerShows("Lychee orchard."), "the reader shows Folded.md")
+        XCTAssertFalse(paragraph("Lemon grove.", in: browser).exists, "the details are closed")
+        openContents(in: browser)
+        let inside = assertEntries(["Orchard", "Lemons inside"], in: browser)[1]
+        inside.tap()
+        assertClosed(inside, in: browser)
+        XCTAssertTrue(
+            paragraph("Lemon grove.", in: browser).waitForExistence(timeout: 10),
+            "the details the heading is in, and the one around it, open")
+        let heading = browser.app.webViews.staticTexts["Lemons inside"].firstMatch
+        let toolbar = browser.app.navigationBars.firstMatch
+        assertWithin10Seconds("Lemons inside is just below the toolbar: \(heading.frame), toolbar \(toolbar.frame)") {
+            heading.exists && heading.frame.minY >= toolbar.frame.maxY - 1
+                && heading.frame.minY <= toolbar.frame.maxY + 100
+        }
+        XCTAssertFalse(paragraph("Longan grove.", in: browser).exists, "the details beside them stays closed")
+        XCTAssertFalse(goBack(in: browser).waitForExistence(timeout: 3), "no Go Back: no page was added")
+    }
+
+    // MARK: Closing the list
+
+    func test_READING_16_1_closesTheSheetOnASwipeDown() throws {
+        try XCTSkipIf(UIDevice.current.userInterfaceIdiom == .pad, "an iPad in full screen shows a popover")
+        let browser = try openLongScrolledDown()
+        let place = try XCTUnwrap(placeOnThePage(in: browser), "a paragraph shows on the page")
+        openContents(in: browser)
+        let entries = assertEntries(["Orchard", "Later"], in: browser)
+        let title = assertOnlyATitle(above: entries, in: browser)
+        // By the list's title, down to the bottom.
+        let top = title.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        top.press(forDuration: 0.05, thenDragTo: top.withOffset(CGVector(dx: 0, dy: browser.app.frame.height / 2)))
+        assertClosed(entries[0], in: browser)
+        try assertStillAt(place, in: browser)
+    }
+
+    func test_READING_16_1_closesThePopoverOnATapOutside() throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "an iPhone shows a sheet")
+        let browser = try openLongScrolledDown()
+        let place = try XCTUnwrap(placeOnThePage(in: browser), "a paragraph shows on the page")
+        openContents(in: browser)
+        let entries = assertEntries(["Orchard", "Later"], in: browser)
+        assertOnlyATitle(above: entries, in: browser)
+        // The popover hangs from the button at the right, so the page's lower left is beside it.
+        browser.app.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.8)).tap()
+        assertClosed(entries[0], in: browser)
+        try assertStillAt(place, in: browser)
     }
 
     // MARK: No table of contents
@@ -404,6 +483,82 @@ final class TableOfContentsUITests: XCTestCase {
         browser.launchOpening("Notes.md")
         XCTAssertTrue(browser.readerShows("Lychee orchard"), "the reader shows Notes.md", file: file, line: line)
         return browser
+    }
+
+    /// Opens Long.md, headed `Orchard` and, far down, `Later`, and scrolls the page down a little.
+    private func openLongScrolledDown(file: StaticString = #filePath, line: UInt = #line) throws -> DocumentBrowser {
+        let browser = try DocumentBrowser.files([
+            "Long.md": "# Orchard\n\nLychee orchard.\n\n\(Self.filler)\n\n## Later\n\n\(Self.filler)\n"
+        ])
+        browser.launchOpening("Long.md")
+        XCTAssertTrue(browser.readerShows("Lychee orchard."), "the reader shows Long.md", file: file, line: line)
+        let page = browser.app.webViews.firstMatch
+        page.swipeUp()
+        let first = paragraph("Lychee orchard.", in: browser)
+        XCTAssertLessThan(first.frame.maxY, page.frame.minY, "the page scrolled down", file: file, line: line)
+        return browser
+    }
+
+    /// The first paragraph the page shows in its middle, and where it is, once the page is still.
+    private func placeOnThePage(in browser: DocumentBrowser) -> (text: String, y: CGFloat)? {
+        var last: (text: String, y: CGFloat)?
+        for _ in 0..<20 {
+            let place = (try? browser.app.webViews.firstMatch.snapshot()).flatMap { page in
+                texts(in: page).first { $0.y > page.frame.minY + page.frame.height / 4 }
+            }
+            if let place, let last, place == last { return place }
+            last = place
+            Thread.sleep(forTimeInterval: 0.5)
+        }
+        return nil
+    }
+
+    /// The texts in a snapshot of the page, and where each is, from top to bottom.
+    private func texts(in page: any XCUIElementSnapshot) -> [(text: String, y: CGFloat)] {
+        var found: [(text: String, y: CGFloat)] = []
+        var pending = [page]
+        while let element = pending.popLast() {
+            if element.elementType == .staticText { found.append((element.label, element.frame.minY)) }
+            pending += element.children
+        }
+        return found.sorted { $0.y < $1.y }
+    }
+
+    /// Checks that the page is where it was when it showed `place`, and that no page was added.
+    private func assertStillAt(
+        _ place: (text: String, y: CGFloat), in browser: DocumentBrowser, file: StaticString = #filePath,
+        line: UInt = #line
+    ) throws {
+        let now = try XCTUnwrap(placeOnThePage(in: browser), "the page still shows", file: file, line: line)
+        XCTAssertEqual(now.text, place.text, "the page is where it was", file: file, line: line)
+        XCTAssertEqual(now.y, place.y, accuracy: 1, "the page is where it was", file: file, line: line)
+        XCTAssertFalse(goBack(in: browser).exists, "no Go Back: no page was added", file: file, line: line)
+    }
+
+    /// Checks that the table of contents, whose first entries are `entries`, shows its title above
+    /// them and holds no button but them: every other button the owner could tap is outside it.
+    /// Returns the title.
+    @discardableResult
+    private func assertOnlyATitle(
+        above entries: [XCUIElement], in browser: DocumentBrowser, file: StaticString = #filePath, line: UInt = #line
+    ) -> XCUIElement {
+        let first = entries[0].frame
+        // The toolbar's button of the same name is no text.
+        let title = browser.app.staticTexts["Contents"].firstMatch
+        XCTAssertTrue(
+            title.exists && title.isHittable && title.frame.maxY <= first.minY && title.frame.maxY > first.minY - 80
+                && title.frame.midX > first.minX && title.frame.midX < first.maxX,
+            "the list has its title, Contents, above its entries", file: file, line: line)
+        let own = entries.map(\.label)
+        // The entry spans the list. Above it is room for a bar with the list's title.
+        let area = CGRect(x: first.minX, y: first.minY - 80, width: first.width, height: browser.app.frame.height)
+        let others = browser.app.buttons.allElementsBoundByIndex.filter {
+            !own.contains($0.label) && $0.frame.intersects(area) && $0.isHittable
+        }
+        XCTAssertEqual(
+            others.map(\.label).filter { $0 != "Sheet Grabber" }, [], "no button closes the table of contents",
+            file: file, line: line)
+        return title
     }
 
     private func contents(in browser: DocumentBrowser) -> XCUIElement {
