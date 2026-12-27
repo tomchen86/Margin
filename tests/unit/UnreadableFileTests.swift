@@ -23,9 +23,9 @@ import Testing
 
     @Test func aDocumentIOSRefusesIsNeverOutOfReach() throws {
         try lock(document)
-        let error = try #require(error(reading: document))
-        #expect((error as? UnreadableFile)?.reason == MessagePage.noPermission)
-        #expect(!FileReading.isOutOfReach(error) && !FileReading.isMissing(error))
+        let thrown = try #require(error(reading: document))
+        #expect((thrown as? UnreadableFile)?.reason == MessagePage.noPermission)
+        #expect(!FileReading.isOutOfReach(thrown) && !FileReading.isMissing(thrown))
         for source in [false, true] {
             let page = try ReaderSchemeHandler.contents(
                 of: ReaderScheme.pageURL(for: document, showingSource: source), documentURL: document, grants: grants,
@@ -44,9 +44,9 @@ import Testing
         #expect(throws: CocoaError.self, "so its page is not a message") { try page(for: day) }
 
         try grants.grant(notes)
-        let error = try #require(error(reading: day))
-        #expect((error as? UnreadableFile)?.reason == MessagePage.noPermission, "the grant leaves nothing to ask for")
-        #expect(!FileReading.isOutOfReach(error) && !FileReading.isMissing(error))
+        let thrown = try #require(error(reading: day))
+        #expect((thrown as? UnreadableFile)?.reason == MessagePage.noPermission, "the grant leaves nothing to ask for")
+        #expect(!FileReading.isOutOfReach(thrown) && !FileReading.isMissing(thrown))
         #expect(try page(for: day).contains("Margin can’t open “Day 1.md”."))
     }
 
@@ -77,8 +77,8 @@ import Testing
         #expect(error(reading: link).map { $0 is UnreadableFile } == false, "nothing is said of a file elsewhere")
         try unlock(secret)
         for file in [link, secret, notes.appending(path: "../secret.md")] {
-            let error = try #require(error(reading: file), "\(file.path): Notes doesn't hold it")
-            #expect(FileReading.isMissing(error), "\(file.path)")
+            let thrown = try #require(error(reading: file), "\(file.path): Notes doesn't hold it")
+            #expect(FileReading.isMissing(thrown), "\(file.path)")
         }
 
         // A readable file in the granted folder, then a link out of it in its place, at one address.
