@@ -215,17 +215,45 @@ struct DocumentBrowser {
         XCTAssertTrue(browse.waitForExistence(timeout: 30), "the document browser shows", file: file, line: line)
         browse.tap()
         let onMyIPhone = app.staticTexts["On My iPhone"].firstMatch
-        let up = app.buttons.matching(
-            NSPredicate(format: "identifier == %@ AND label != 'Back'", SystemID.browserBackButton.rawValue)
-        ).firstMatch
         for _ in 0..<6 where !onMyIPhone.isHittable {
-            guard up.waitForExistence(timeout: 2) else { break }
-            up.tap()
+            guard backArrow.waitForExistence(timeout: 2) else { break }
+            backArrow.tap()
         }
         XCTAssertTrue(onMyIPhone.waitForExistence(timeout: 5), "the browser lists On My iPhone", file: file, line: line)
         onMyIPhone.tap()
         let folder = cell(name)
         XCTAssertTrue(folder.waitForExistence(timeout: 30), "On My iPhone lists \(name)", file: file, line: line)
         folder.tap()
+    }
+
+    /// The arrow at the top left of the document browser that leads back to the folder before, or to the list of
+    /// locations. The reader's own Back button, which has the same identifier, is there behind the browser too.
+    var backArrow: XCUIElement {
+        app.buttons.matching(
+            NSPredicate(format: "identifier == %@ AND label != 'Back'", SystemID.browserBackButton.rawValue)
+        ).firstMatch
+    }
+
+    /// Taps the middle of ``backArrow`` once, whatever lies there: XCUITest's own tap could look for a spot of the arrow
+    /// that nothing covers.
+    func tapBackArrow(file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertTrue(backArrow.waitForExistence(timeout: 10), "the browser has an arrow back", file: file, line: line)
+        let arrow = backArrow.frame
+        app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: arrow.midX, dy: arrow.midY)).tap()
+    }
+
+    /// Pulls the document browser up by its top to its full height, as the owner does on an iPhone, where it opens as
+    /// a sheet below the app's name.
+    func pullUp(file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertTrue(backArrow.waitForExistence(timeout: 10), "the browser has an arrow back", file: file, line: line)
+        let top = app.coordinate(withNormalizedOffset: .zero)
+            .withOffset(CGVector(dx: app.frame.midX, dy: backArrow.frame.midY))
+        top.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.05)))
+        let deadline = Date.now.addingTimeInterval(10)
+        while backArrow.frame.maxY > 150, Date.now < deadline { Thread.sleep(forTimeInterval: 0.5) }
+        XCTAssertLessThan(
+            backArrow.frame.maxY, 150, "the browser is at its full height: its arrow is at \(backArrow.frame)",
+            file: file,
+            line: line)
     }
 }

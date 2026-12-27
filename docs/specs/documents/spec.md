@@ -287,3 +287,26 @@ WHEN a document whose page plays a sound closes, because the owner goes back to 
 
 - **WHEN** `Page.html`, playing its sound, is open in one of Margin's windows on an iPad and `Other.md` in another, and the owner closes the first in the App Switcher
 - **THEN** the sound ends at once, and the other window still shows `Other.md`
+
+### Requirement: DOCUMENTS-19.1 The arrow back in the document browser
+
+WHEN the owner taps the arrow at the top left of the document browser, which leads back to the folder before, the document browser SHALL go back at that one tap, at its full height as at the height it opens at on an iPhone, and also when a document has just closed.
+
+#### Scenario: at full height
+
+- **WHEN** the owner, on an iPhone, pulls the document browser up to its full height, then opens `Trips` in it and taps the arrow, three times over
+- **THEN** each tap on the arrow leads back to the folder that holds `Trips`
+
+#### Scenario: a document has just closed
+
+- **WHEN** the owner, with the document browser at its full height, opens `Trips`, then `Notes`, then `Trip.md`, goes back to the document browser, and taps the arrow as soon as it shows
+- **THEN** the document browser goes back from `Notes` to `Trips`
+
+### Requirement: DOCUMENTS-20.1 (manual) The arrow back on an iPhone, right after a document
+
+WHEN the owner, on an iPhone, closes a document and taps the arrow of DOCUMENTS-19.1 as soon as the document browser shows, the document browser SHALL go back at that first tap.
+
+#### Scenario: five times over
+
+- **WHEN** the owner, with the document browser at its full height, opens `Trip.md` in `Notes`, goes back to the document browser, and taps the arrow at once, five times over
+- **THEN** each time the first tap leads back from `Notes` to the folder before

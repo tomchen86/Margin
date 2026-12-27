@@ -230,6 +230,37 @@ final class DocumentsUITests: XCTestCase {
         XCTAssertTrue(server.hears("/before/silent", within: 10), "and its script goes on")
     }
 
+    // MARK: The document browser's arrow
+
+    func test_DOCUMENTS_19_1_leadsBackAtFullHeight() throws {
+        try XCTSkipIf(UIDevice.current.userInterfaceIdiom == .pad, "on iPhone, where the browser can be pulled up")
+        let browser = try DocumentBrowser.launch(with: ["Trips/Notes/Trip.md": "# Trip\n\nLychee orchard\n"])
+        XCTAssertTrue(browser.cell("Trips").waitForExistence(timeout: 30), "the browser lists Trips")
+        browser.pullUp()
+        for _ in 1...3 {
+            browser.cell("Trips").tap()
+            XCTAssertTrue(browser.cell("Notes").waitForExistence(timeout: 10), "Trips opens and lists Notes")
+            browser.tapBackArrow()
+            XCTAssertTrue(browser.cell("Trips").waitForExistence(timeout: 5), "one tap on the arrow leads back")
+        }
+    }
+
+    func test_DOCUMENTS_19_1_leadsBackOnceADocumentHasClosed() throws {
+        try XCTSkipIf(UIDevice.current.userInterfaceIdiom == .pad, "on iPhone, where the browser can be pulled up")
+        let browser = try DocumentBrowser.launch(with: ["Trips/Notes/Trip.md": "# Trip\n\nLychee orchard\n"])
+        XCTAssertTrue(browser.cell("Trips").waitForExistence(timeout: 30), "the browser lists Trips")
+        browser.pullUp()
+        browser.cell("Trips").tap()
+        XCTAssertTrue(browser.cell("Notes").waitForExistence(timeout: 10), "Trips opens and lists Notes")
+        browser.cell("Notes").tap()
+        browser.open("Trip")
+        XCTAssertTrue(browser.readerShows("Lychee orchard"), "the reader shows Trip.md")
+        browser.close()
+        XCTAssertTrue(browser.app.webViews.firstMatch.waitForNonExistence(timeout: 10), "the document closes")
+        browser.tapBackArrow()
+        XCTAssertTrue(browser.cell("Notes").waitForExistence(timeout: 5), "one tap on the arrow leads back to Trips")
+    }
+
     /// Shows `files` in the document browser itself, not through `-OpenDocument`, and checks that it
     /// offers every one of them, then taps the one whose name starts with `name` and checks that the
     /// reader shows `text`.
