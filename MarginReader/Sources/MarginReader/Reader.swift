@@ -56,8 +56,8 @@ public final class Reader {
     private let grants: FolderGrants
     private let outOfReach: OutOfReachFiles
     let navigation: Navigation
-    /// Runs ``watchArrivals()``. Nothing but the reader ends its wait for the page's news.
-    @ObservationIgnored private var arrivals: Task<Void, Never>?
+    /// Waits for the page the owner asked for last (``endSilence(onArrivalOf:tappedLoad:)``).
+    @ObservationIgnored private var arrival: Task<Void, any Error>?
 
     public convenience init(documentURL: URL) {
         self.init(documentURL: documentURL, grants: .shared)
@@ -116,11 +116,15 @@ public final class Reader {
         navigation.openFolder = { [weak self] url in self?.openFolder(at: url) }
         navigation.loadInPlace = { [weak self] url in self?.page.load(URLRequest(url: url)) }
         navigation.address = { [weak self] in self?.page.url }
+        navigation.onTappedLoad = { [weak self] in
+            guard let self else { return }
+            endSilence(onArrivalOf: page.navigations, tappedLoad: navigation.loads)
+        }
         watchThePage()
-        watchArrivals()
     }
 
-    deinit { arrivals?.cancel() }
+    /// Nothing else ends a wait for a page that never comes.
+    deinit { arrival?.cancel() }
 
     /// Makes the player on an audio or video file's own page play in the page and wait for the
     /// owner (LINKS-14.1). It does nothing on any other page.
@@ -181,15 +185,32 @@ public final class Reader {
     /// Goes back to the page before the one shown (LINKS-3.1).
     public func goBack() {
         guard let item = page.backForwardList.backList.last else { return }
-        // Going back to another place on the same page loads nothing.
-        if !ReaderScheme.sameResource(item.url, page.url ?? shown.page) { navigation.askedFor = item.url }
-        page.load(item)
+        endSilence(onArrivalOf: page.load(item))
     }
 
     /// Lets no page ask to open an address, now that the owner has said no to one, until a page the owner
     /// asked for takes the place of the one shown (LINKS-20.1).
     public func stopAsking() {
         navigation.isSilent = true
+    }
+
+    /// Lets pages ask again once `news`, WebKit's of a load the owner asked for, say that its page has taken the place
+    /// of the one shown (LINKS-20.1). The page's address doesn't say so: a script can give its page any other's.
+    ///
+    /// The wait is for this one load and ends with it, so a page that comes instead never ends the silence. A load the
+    /// app begins has news of its own, and going back to another place on the page shown has none. WebKit begins the
+    /// load of a tapped link, the `tappedLoad`th of all, and its news are the page's: they are of this load for as long
+    /// as no other has begun, which would stop it.
+    private func endSilence(
+        onArrivalOf news: some AsyncSequence<WebPage.NavigationEvent, any Error>, tappedLoad: Int? = nil
+    ) {
+        arrival?.cancel()
+        arrival = Task { [navigation] in
+            for try await event in news where event == .committed {
+                if tappedLoad == nil || tappedLoad == navigation.loads { navigation.isSilent = false }
+                return
+            }
+        }
     }
 
     /// `address` as the question about it shows it: without the user name and password it can carry between
@@ -216,9 +237,9 @@ public final class Reader {
                 openFolder(at: link.page)
                 return
             }
-            navigation.askedFor = link.page
-            for try await event in page.load(URLRequest(url: link.page)) where event == .finished {
-                break
+            for try await event in page.load(URLRequest(url: link.page)) {
+                if event == .committed { navigation.isSilent = false }
+                if event == .finished { break }
             }
         } else {
             forgetFiles()
@@ -335,20 +356,6 @@ public final class Reader {
             Task { @MainActor in
                 self?.update()
                 self?.watchThePage()
-            }
-        }
-    }
-
-    /// Tells the navigation as each page takes the place of the one before. Only WebKit's own news shows that for
-    /// certain: a page's script can give the page any other page's address.
-    private func watchArrivals() {
-        arrivals = Task { [weak self] in
-            // The news ends with each load that fails, and goes on anew.
-            while let news = self?.page.navigations {
-                do {
-                    for try await event in news where event == .committed { self?.navigation.pageArrived() }
-                    return
-                } catch {}
             }
         }
     }
@@ -474,9 +481,11 @@ final class Navigation {
 
     /// Whether no page may ask to open an address (``Reader/stopAsking()``).
     var isSilent = false
-    /// The page the owner asked for, by a tap on a link or with `Go Back`, while it is on its way. Each tap
-    /// ends the silence once at most, so no page can hold the owner in alerts (LINKS-20.1).
-    var askedFor: URL?
+    /// How many loads the page has begun, by whomever, going to a heading of its own included. Each stops the one
+    /// before it, if that is still on its way.
+    var loads = 0
+    /// Called as the owner's tap on a link has begun the last of them.
+    var onTappedLoad: (() -> Void)?
 
     init(documentURL: URL, grants: FolderGrants, messages: MessagePages, onlyTheDocument: Bool = false) {
         self.documentURL = documentURL
@@ -485,17 +494,14 @@ final class Navigation {
         self.onlyTheDocument = onlyTheDocument
     }
 
-    /// Ends the silence if the page that has just taken the place of the one before is ``askedFor``.
-    func pageArrived() {
-        if askedFor != nil { isSilent = false }
-        askedFor = nil
-    }
-
-    /// Asks the owner about `url`, which `page` goes to by itself, unless pages are to be silent.
-    func ask(toOpen url: URL, for page: URL?) async {
-        // The page the owner asked for can try before the news that it is here has come.
-        if isSilent, let askedFor, let page, ReaderScheme.sameResource(askedFor, page) {
+    /// Asks the owner about `url`, which a page goes to by itself, unless pages are to be silent.
+    func ask(toOpen url: URL) async {
+        if isSilent {
+            // The page the owner asked for can try before the news that it is here has come. Once another load has
+            // begun, this try is over: the page it came from is gone, or as good as gone.
+            let load = loads
             try? await Task.sleep(for: .milliseconds(100))
+            guard load == loads else { return }
         }
         if !isSilent { askToOpen?(url) }
     }
@@ -565,6 +571,7 @@ struct LinkDecider: WebPage.NavigationDeciding {
             return .cancel
         }
         navigation.tappedForNewWindow = nil
+        navigation.loads += 1
         if url.host() == ReaderScheme.fileHost {
             let file = ReaderScheme.file(for: url)
             let isDocument = file.standardizedFileURL == navigation.documentURL.standardizedFileURL
@@ -581,13 +588,7 @@ struct LinkDecider: WebPage.NavigationDeciding {
                 navigation.onPageStart?(ReaderScheme.resourceKey(url))
             }
             // A link to a heading of the page itself loads nothing.
-            if isNewPage || url.fragment() == nil {
-                if isTap {
-                    navigation.askedFor = url
-                } else if url != navigation.askedFor {
-                    navigation.askedFor = nil
-                }
-            }
+            if isTap, isNewPage || url.fragment() == nil { navigation.onTappedLoad?() }
         }
         return .allow
     }
@@ -601,7 +602,7 @@ struct LinkDecider: WebPage.NavigationDeciding {
         if navigation.isOwnersTap(action) {
             navigation.openExternally?(url)
         } else if ![.formSubmitted, .formResubmitted].contains(action.navigationType) {
-            await navigation.ask(toOpen: url, for: (action.target ?? action.source).request.url)
+            await navigation.ask(toOpen: url)
         }
     }
 }

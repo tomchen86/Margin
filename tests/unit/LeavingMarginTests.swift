@@ -6,7 +6,8 @@ import WebKit
 
 /// What a page's script can and can't do to leave Margin: which addresses the reader asks about, what the
 /// question shows, and how long pages stay silent once the owner has said no. A test's script clicks and goes
-/// as a page's own does; no test can tap, so one that needs the owner's tap says what a tap would have.
+/// as a page's own does; no test can tap, so one that needs the owner's tap has a script's click count as one
+/// (``Shown/countAsTap(_:)``). `Locked.html`, with no permissions, stands for a file iOS keeps out of reach.
 @MainActor
 @Suite struct LeavingMarginTests {
     let folder = FileManager.default.temporaryDirectory.appending(
@@ -14,15 +15,18 @@ import WebKit
 
     init() throws {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        for name in ["Page.html", "Other.html"] {
+        for name in ["Page.html", "Other.html", "Locked.html"] {
             try Data(
                 """
                 <!doctype html><p>Kiwi grove</p><a id="out" href="https://margin.invalid/click">out</a>
                 <a id="blank" href="https://margin.invalid/blank" target="_blank">blank</a>
-                <a id="other" href="Other.html">other</a><p id="end">End</p>
+                <a id="other" href="Other.html">other</a><a id="locked" href="Locked.html">locked</a>
+                <p id="end">End</p>
                 """.utf8
             ).write(to: folder.appending(path: name))
         }
+        try FileManager.default.setAttributes(
+            [.posixPermissions: 0], ofItemAtPath: folder.appending(path: "Locked.html").path)
     }
 
     // MARK: The address
@@ -120,7 +124,7 @@ import WebKit
         let shown = try await open()
         shown.reader.stopAsking()
         try await shown.expectSilence("the page itself")
-        try await shown.loadItselfAgain()
+        try await shown.loadAgain()
         try await shown.expectSilence("a page that loads itself again")
         try await shown.run("location.hash = 'end'")
         try await shown.expectSilence("a heading of the page")
@@ -148,17 +152,82 @@ import WebKit
         try await shown.expectQuestion("the page the owner went back to")
     }
 
-    /// Going back from a heading to the top of the same page brings no other page.
-    @Test func thePageItselfStaysSilentWhenTheOwnerGoesBackOnIt() async throws {
+    /// Going back to another place on the page shown brings no page, also when a script gave that place an address of
+    /// its own.
+    @Test(arguments: ["location.hash = 'end'", "history.pushState(null, '', 'Fake.html')"])
+    func thePageItselfStaysSilentWhenTheOwnerGoesBackOnIt(_ goesOn: String) async throws {
         let shown = try await open()
         shown.reader.stopAsking()
-        try await shown.run("location.hash = 'end'")
+        try await shown.run(goesOn)
         try await shown.wait("the page adds a place to go back to") { shown.reader.canGoBack }
         shown.reader.goBack()
         try await shown.wait("the page is back at its top") { !shown.reader.canGoBack }
         try await shown.expectSilence("the page")
-        try await shown.loadItselfAgain()
+        try await shown.loadAgain()
         try await shown.expectSilence("the page once it has loaded itself again")
+    }
+
+    /// The page shown can stop the load of a page the owner tapped a link to, before it starts. Whatever comes then
+    /// is the script's doing, be it that very page.
+    @Test(arguments: [
+        ("location.hash = 'end'", "location.reload()"), ("window.stop()", "location.hash = 'end'; location.reload()"),
+        ("window.stop()", "location = 'Other.html'"),
+    ])
+    func aPageThatStopsTheOneTheOwnerAskedForStaysSilent(_ stops: String, _ goesOn: String) async throws {
+        let shown = try await open()
+        shown.reader.stopAsking()
+        shown.countAsTap("Other.html")
+        try await shown.run("other.click(); \(stops)")
+        try await shown.loadAgain(by: goesOn)
+        try await shown.expectSilence("what the page loads itself")
+    }
+
+    /// iOS keeps the file behind a tapped link out of reach, and the owner cancels the alert that asks for its folder
+    /// or chooses another. However the page shown, at a heading, loads again after that, it stays silent.
+    @Test(arguments: ["reload", "form", "another folder", "the file itself"])
+    func aFileOutOfReachEndsNoSilence(_ next: String) async throws {
+        let grants = FolderGrants(defaultsKey: nil)
+        let shown = try await open(grants: grants)
+        var asked: Reader.LinkOutOfReach?
+        shown.reader.askForFolder = { asked = $0 }
+        shown.reader.stopAsking()
+        try await shown.run("location.hash = 'end'")
+        shown.countAsTap("Locked.html")
+        try await shown.run("locked.click()")
+        try await shown.wait("the app asks for the folder of the tapped link's file") { asked != nil }
+        switch next {
+        case "reload": try await shown.loadAgain()
+        case "form":
+            try await shown.run("out.insertAdjacentHTML('afterend', `<form id=post method=post action='#end'></form>`)")
+            try await shown.loadAgain(by: "post.submit()")
+        case "another folder":
+            let photos = folder.appending(path: "Photos", directoryHint: .isDirectory)
+            try FileManager.default.createDirectory(at: photos, withIntermediateDirectories: true)
+            try grants.grant(photos)
+            try await shown.reader.reload(for: asked)
+        default:
+            try FileManager.default.setAttributes(
+                [.posixPermissions: 0o644], ofItemAtPath: folder.appending(path: "Locked.html").path)
+            try await shown.loadAgain(by: "location = 'Locked.html'")
+        }
+        try await shown.expectSilence("the page after its link led nowhere: \(next)")
+    }
+
+    /// WebKit's news of the page end with each load that fails.
+    @Test func aPageTheOwnerAsksForAfterLoadsThatFailedAsksAgain() async throws {
+        let shown = try await open()
+        var failed = 0
+        shown.reader.askForFolder = { _ in failed += 1 }
+        for load in 1...3 {
+            shown.countAsTap("Locked.html")
+            try await shown.run("locked.click()")
+            try await shown.wait("the file is out of reach") { failed == load }
+        }
+        shown.reader.stopAsking()
+        shown.countAsTap("Other.html")
+        try await shown.run("other.click()")
+        try await shown.wait("the link leads to Other.html") { shown.reader.shownName == "Other" }
+        try await shown.expectQuestion("the page the owner asked for")
     }
 
     @Test func aLinksFileAsksOnceItsFolderIsGranted() async throws {
@@ -175,14 +244,13 @@ import WebKit
 
     /// The page the owner tapped a link to can try as soon as it starts, before it has loaded.
     @Test func aPageTheOwnerAskedForAsksFromItsFirstMoment() async throws {
-        let eager = folder.appending(path: "Eager.html")
         try Data(
             #"<!doctype html><a id="out" href="https://margin.invalid/click"></a><script>out.click()</script>"#.utf8
-        ).write(to: eager)
+        ).write(to: folder.appending(path: "Eager.html"))
         for _ in 1...5 {
             let shown = try await open()
             shown.reader.stopAsking()
-            shown.tapped(eager)
+            shown.countAsTap("Eager.html")
             try await shown.run("other.href = 'Eager.html'; other.click()")
             try await shown.wait("the page asks") { !shown.asked.isEmpty }
         }
@@ -194,23 +262,37 @@ import WebKit
     func aPageCantPassForTheOneTheOwnerAskedFor(_ way: String) async throws {
         let shown = try await open()
         shown.reader.stopAsking()
-        shown.tapped(folder.appending(path: "Other.html"))
-        try await shown.run("history.\(way)(null, '', 'Other.html')")
+        shown.countAsTap("Other.html")
+        try await shown.run("other.click(); history.\(way)(null, '', 'Other.html'); out.click()")
         try await shown.expectSilence("the page under another's address")
         try await shown.run("location = 'Page.html'")
         try await shown.wait("it goes to another page") { shown.reader.shownName == "Page" }
         try await shown.expectSilence("the page it went to")
     }
 
+    /// The page the owner leaves tries just before the next one comes, as when a finger lifts off its link, under that
+    /// one's address and once it has kept it from coming before.
+    @Test func aTryOfThePageTheOwnerLeavesDoesNotOutlastIt() async throws {
+        let shown = try await open()
+        shown.reader.stopAsking()
+        shown.countAsTap("Other.html")
+        try await shown.run("other.click(); window.stop(); history.replaceState(null, '', 'Other.html')")
+        shown.countAsTap("Other.html")
+        try await shown.loadAgain(by: "out.click(); setTimeout(() => other.click(), 10)")
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(shown.asked.isEmpty, "the page shown now didn't try")
+        try await shown.expectQuestion("the page the owner asked for")
+    }
+
     @Test func eachOfTheOwnersTapsEndsTheSilenceOnce() async throws {
         let shown = try await open()
         shown.reader.stopAsking()
-        shown.tapped(folder.appending(path: "Other.html"))
+        shown.countAsTap("Other.html")
         try await shown.run("other.click()")
         try await shown.wait("the link leads to Other.html") { shown.reader.shownName == "Other" }
         try await shown.expectQuestion("the page the owner asked for")
         shown.reader.stopAsking()
-        try await shown.loadItselfAgain()
+        try await shown.loadAgain()
         try await shown.expectSilence("the page once it has loaded itself again")
     }
 
@@ -240,19 +322,21 @@ import WebKit
             _ = try await reader.page.callJavaScript("\(script); return true")
         }
 
-        /// Has the page's script load the page anew.
-        func loadItselfAgain() async throws {
-            try await run("window.isOld = true; location.reload()")
+        /// Has the page's `script` load the page anew, or another page, and waits for it.
+        func loadAgain(by script: String = "location.reload()") async throws {
+            try await run("window.isOld = true; \(script)")
             for _ in 0..<100 {
                 try await Task.sleep(for: .milliseconds(100))
                 if (try? await reader.page.callJavaScript("return window.isOld !== true")) as? Bool == true { return }
             }
-            Issue.record("the page loads itself again")
+            Issue.record("the page loads again by \(script)")
         }
 
-        /// Notes what the reader does of a tapped link to `file`, before the test's script clicks the link.
-        func tapped(_ file: URL) {
-            reader.navigation.askedFor = ReaderScheme.pageURL(for: file)
+        /// Has the next click on a link to `file`, beside the document, count as the owner's tap, as the app's own load
+        /// of a tapped link that asks for a new window does.
+        func countAsTap(_ file: String) {
+            let file = reader.documentURL.deletingLastPathComponent().appending(path: file)
+            reader.navigation.tappedForNewWindow = ReaderScheme.pageURL(for: file)
         }
 
         /// Waits up to 10 s for `condition`.
