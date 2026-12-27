@@ -193,7 +193,7 @@ public final class Reader {
     }
 
     /// `address` as the question about it shows it: without the user name and password it can carry between
-    /// its `//` and the site, which could look like the site, and at most 300 characters long (LINKS-19.1).
+    /// its `//` and the site, which could look like the site, and cut after 300 characters (LINKS-19.1).
     public nonisolated static func shownAddress(_ address: URL) -> String {
         let shown = address.absoluteString.replacing(/^([^:\/?#]+:\/\/)[^\/?#]*@/) { $0.1 }
         return shown.count > 300 ? shown.prefix(300) + "…" : shown
