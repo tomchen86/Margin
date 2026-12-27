@@ -124,26 +124,33 @@ import WebKit
         try await reader.load()
         try await tap("Second.html", in: reader)
         for _ in 0..<50 where reader.shownName != "Second" { try await Task.sleep(for: .milliseconds(100)) }
+        var asked = 0
         var isAnswered = false
         var isClosed = false
         reader.showFolder = { _ in
-            try? await Task.sleep(for: .milliseconds(500))
+            asked += 1
+            try? await Task.sleep(for: .milliseconds(800))
             isAnswered = true
             return canShow
         }
         reader.closeDocument = { isClosed = true }
         try await tap("Photos", in: reader)
+        for _ in 0..<50 where asked == 0 { try await Task.sleep(for: .milliseconds(100)) }
+        // Only the click counts as a tap, not the app's own load of the folder's page.
+        reader.navigation.tappedForNewWindow = nil
         switch owner {
         case "link": try await tap("Third.html", in: reader)
         case "Go Back": reader.goBack()
         default: break
         }
         for _ in 0..<50 where !isAnswered { try await Task.sleep(for: .milliseconds(100)) }
-        #expect(isAnswered, "the tapped link leads to a folder")
-        try await Task.sleep(for: .milliseconds(300))
-        #expect(isClosed == (owner == "stay" && canShow))
+        #expect(asked == 1 && isAnswered, "the tapped link leads to a folder")
+        // Time to close the document, or to load another page, for one that shouldn't.
+        try await Task.sleep(for: .milliseconds(500))
         let shown = ["stay": canShow ? "Second" : "Photos", "link": "Third", "Go Back": "Page"]
+        for _ in 0..<50 where reader.shownName != shown[owner] { try await Task.sleep(for: .milliseconds(100)) }
         #expect(reader.shownName == shown[owner])
+        #expect(isClosed == (owner == "stay" && canShow))
     }
 
     // MARK: Helpers
@@ -158,7 +165,8 @@ import WebKit
             arguments: ["address": address.absoluteString])
     }
 
-    /// What a page's script reads in the frame `script` adds for `address`, and in the frames in that.
+    /// What a page's script reads in the frame `script` adds for `address`, and in the frames in that, once they
+    /// say something, or after 2 s.
     private func framed(by script: String, _ address: String, in reader: Reader) async throws -> String {
         let text = try await reader.page.callJavaScript(
             """
@@ -170,14 +178,17 @@ import WebKit
               return element;
             };
             \(script);
-            await new Promise((done) => setTimeout(done, 500));
             const read = (frame) => {
               let text = "";
               try { text = frame.document.body.innerText } catch (error) { text = error.name }
               for (let index = 0; index < frame.length; index++) text += "|" + read(frame[index]);
               return text;
             };
-            const text = read(window[0]);
+            let text = "";
+            for (let tries = 0; tries < 20 && !text.includes(" "); tries++) {
+              await new Promise((done) => setTimeout(done, 100));
+              if (window[0]) text = read(window[0]);
+            }
             for (const element of added) element.remove();
             return text;
             """, arguments: ["address": address])
