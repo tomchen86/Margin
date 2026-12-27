@@ -296,6 +296,35 @@ import WebKit
         try await shown.expectQuestion("the page the owner asked for")
     }
 
+    /// A try for a new window doesn't stop the load of the page the owner asked for, which takes a while here, so some
+    /// of these come just before that page does.
+    @Test func aTryForANewWindowDoesNotOutlastItsPage() async throws {
+        try Data(String(repeating: "Kiwi grove\n", count: 300_000).utf8).write(to: folder.appending(path: "Long.txt"))
+        let shown = try await open()
+        shown.reader.stopAsking()
+        shown.countAsTap("Long.txt")
+        try await shown.run(
+            """
+            other.href = "Long.txt"; other.click();
+            for (let ms = 0; ms < 1000; ms += 5) setTimeout(() => blank.click(), ms)
+            """)
+        try await shown.wait("the link leads to Long.txt") { shown.reader.shownName == "Long" }
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(!shown.reader.navigation.isSilent, "the page the owner asked for is here")
+        #expect(shown.asked.isEmpty, "that page didn't try")
+    }
+
+    /// The page's try stops the load of the page the owner asked for before it starts, and a blank page comes instead.
+    @Test func aBlankPageDoesNotPassForTheOneTheOwnerAskedFor() async throws {
+        let shown = try await open()
+        shown.reader.stopAsking()
+        shown.countAsTap("Other.html")
+        try await shown.run("other.click(); out.click(); setTimeout(() => { location = 'about:blank' }, 1)")
+        try await shown.wait("the blank page comes") { shown.reader.page.url?.scheme == "about" }
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(shown.reader.navigation.isSilent && shown.asked.isEmpty)
+    }
+
     @Test func eachOfTheOwnersTapsEndsTheSilenceOnce() async throws {
         let shown = try await open()
         shown.reader.stopAsking()
