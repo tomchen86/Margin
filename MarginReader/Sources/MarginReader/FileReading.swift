@@ -118,7 +118,9 @@ enum FileReading {
         guard let type = fileType(at: file, document: document, grants: grants) else {
             return file.hasDirectoryPath || FolderGrants.folder(file, holds: document.deletingLastPathComponent())
         }
-        return type == S_IFDIR && (try? file.resourceValues(forKeys: [.isPackageKey]))?.isPackage != true
+        // iOS calls no symbolic link a package, so it is asked about the place the link leads to.
+        let place = RealPlace(file)?.url ?? file
+        return type == S_IFDIR && (try? place.resourceValues(forKeys: [.isPackageKey]))?.isPackage != true
     }
 
     /// The type of what is at `file` (`S_IFMT`), 0 if nothing is, or nil where iOS keeps the app from looking.

@@ -22,15 +22,18 @@ import WebKit
         for name in ["Page.html", "Second.html", "Third.html"] {
             try Data("<p>Kiwi grove</p>".utf8).write(to: document.deletingLastPathComponent().appending(path: name))
         }
-        try FileManager.default.createSymbolicLink(
-            atPath: outer.path + "/Trips/Notes/Album", withDestinationPath: "../Days")
+        for (link, place) in [("Album", "../Days"), ("Link.pages", "Report.pages"), ("Report", "Report.pages")] {
+            try FileManager.default.createSymbolicLink(
+                atPath: outer.path + "/Trips/Notes/" + link, withDestinationPath: place)
+        }
     }
 
     @Test(arguments: [
         ("Notes/Photos", true), ("Notes/Photos/", true), ("Notes/", true), ("Notes/.", true), ("Days", true),
         ("Notes/../Days/", true), ("Notes/Trip 1.5", true), ("Notes/Album", true), ("Notes/Page.html", false),
         ("Notes/missing", false), ("Notes/missing/", false), ("Notes/Page.html/", false),
-        ("Notes/Report.pages", false), ("Notes/Report.pages/", false),
+        ("Notes/Report.pages", false), ("Notes/Report.pages/", false), ("Notes/Link.pages", false),
+        ("Notes/Report", false),
     ])
     func goesByWhatTheAppSees(_ path: String, _ isFolder: Bool) {
         #expect(leadsToAFolder(outer.path + "/Trips/" + path) == isFolder)
