@@ -146,7 +146,7 @@ final class LinksUITests: XCTestCase {
 
     // MARK: Other files
 
-    func test_LINKS_5_1_showsTextImagesAndOtherFiles() throws {
+    func test_LINKS_5_2_showsTextImagesAndOtherFiles() throws {
         let browser = try DocumentBrowser.files([
             "Notes.md": Data(
                 ("# Notes\n\nLychee orchard: [the text](notes.txt), [the data](data.json), [the photo](photo.png), "
@@ -176,7 +176,7 @@ final class LinksUITests: XCTestCase {
         XCTAssertTrue(goBack(in: browser).waitForExistence(timeout: 10), "with Go Back")
     }
 
-    func test_LINKS_5_1_showsALinkedSVGAsAnImage() throws {
+    func test_LINKS_5_2_showsALinkedSVGAsAnImage() throws {
         let browser = try openNotes([
             "Notes.md": "# Notes\n\nLychee orchard: [the drawing](diagram.svg)\n",
             "diagram.svg": #"<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100" role="img" "#

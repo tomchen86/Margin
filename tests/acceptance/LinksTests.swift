@@ -68,7 +68,7 @@ struct LinksTests {
     // MARK: Files WebKit shows
 
     @Test(
-        "[LINKS-5.1] shows a linked PDF, audio, or video file as WebKit shows it, with Go Back",
+        "[LINKS-5.2] shows a linked PDF, audio, or video file as WebKit shows it, with Go Back",
         arguments: ["Leaflet.pdf", "Birdsong.wav", "Clip.mp4"])
     func showsMediaAsWebKitDoes(name: String) async throws {
         let shown = try await Self.show(
@@ -95,6 +95,86 @@ struct LinksTests {
             }
             #expect(players == 1, "WebKit's player shows \(name)")
         }
+    }
+
+    /// iOS names no type for these, so WebKit has to be told one it knows.
+    @Test(
+        "[LINKS-5.2] [LINKS-14.1] shows audio that iOS names no type for in WebKit's player, which plays it once started",
+        arguments: ["Birdsong.caf", "Birdsong.aifc", "Birdsong.m4b"])
+    func playsAudioOfOtherKinds(name: String) async throws {
+        let shown = try await Self.show(
+            "# Notes\n\nLychee orchard: [the file](\(name))\n", named: "Notes.md", opened: Opened())
+        defer { shown.close() }
+        let folder = shown.reader.documentURL.deletingLastPathComponent()
+        try await Self.contents(of: name).write(to: folder.appending(path: name))
+        _ = try await shown.evaluate("document.querySelector('a').click(); return true")
+        for _ in 0..<50 where shown.reader.shownFile?.lastPathComponent != name {
+            try await Task.sleep(for: .milliseconds(200))
+        }
+        #expect(shown.reader.shownFile?.lastPathComponent == name, "the reader shows \(name), not a message")
+        #expect(shown.reader.canGoBack, "with Go Back")
+        let players = try await shown.evaluate("return document.querySelectorAll('video, audio').length") as? Int
+        let text = try await shown.visibleText()
+        try #require(players == 1, "WebKit's player shows it, not its bytes as text: \(text.prefix(40))")
+        try await Task.sleep(for: .seconds(1))
+        #expect(
+            try await shown.evaluate("return document.querySelector('video, audio').paused") as? Bool == true,
+            "it doesn't play by itself")
+
+        // What a tap on its Play does.
+        _ = try await shown.evaluate("document.querySelector('video, audio').play().catch(() => {}); return true")
+        var time = 0.0
+        for _ in 0..<50 where time == 0 {
+            try await Task.sleep(for: .milliseconds(200))
+            time = try await shown.evaluate("return document.querySelector('video, audio').currentTime") as? Double ?? 0
+        }
+        #expect(time > 0, "the player plays it")
+    }
+
+    /// By their names, iOS takes the first four for audio, video, and an image. WebKit shows none of these kinds on
+    /// iOS. It does show MP4, but there is no film in the last one.
+    @Test(
+        "[LINKS-5.2] says it can't show an image, audio, or video file that WebKit can't, and shows none as its bytes",
+        arguments: ["Birdsong.mp2", "Clip.mpg", "index.ts", "Poster.psd", "Broken.mp4"])
+    func saysItCantShowWhatWebKitCant(name: String) async throws {
+        let shown = try await Self.show(
+            "# Notes\n\nLychee orchard: [the file](\(name))\n", named: "Notes.md", opened: Opened())
+        defer { shown.close() }
+        let folder = shown.reader.documentURL.deletingLastPathComponent()
+        try await Self.contents(of: name).write(to: folder.appending(path: name))
+        _ = try await shown.evaluate("document.querySelector('a').click(); return true")
+        let message = "Margin can’t show “\(name)”."
+        let lines = await shown.lines(once: message)
+        #expect(lines == [message], "the reader says so, and shows no text and no player: \(lines)")
+        #expect(shown.reader.shownFile == nil, "with no file to share")
+        try #require(shown.reader.canGoBack, "with Go Back")
+        shown.reader.goBack()
+        for _ in 0..<50 where shown.reader.shownName != "Notes" { try await Task.sleep(for: .milliseconds(200)) }
+        #expect(shown.reader.shownName == "Notes" && !shown.reader.canGoBack, "which returns to the document at once")
+    }
+
+    /// The message is for a link that leads to such a file, not for a page that holds one.
+    @Test("[HTML-1.1] keeps a page that holds a film with nothing in it and a file WebKit can't show")
+    func keepsAPageThatHoldsWhatWebKitCantShow() async throws {
+        let shown = try await Self.show(
+            "<!doctype html><title>Page</title><p>Kumquat orchard</p>\n", named: "Page.html", opened: Opened())
+        defer { shown.close() }
+        let folder = shown.reader.documentURL.deletingLastPathComponent()
+        for name in ["Broken.mp4", "Poster.psd"] {
+            try await Self.contents(of: name).write(to: folder.appending(path: name))
+        }
+        _ = try await shown.evaluate(
+            """
+            for (const [tag, src] of [["video", "Broken.mp4"], ["iframe", "Poster.psd"]]) {
+              document.body.append(Object.assign(document.createElement(tag), { src }));
+            }
+            return true
+            """)
+        // Not in the page, as `settle` waits: that never ends if a message takes the page's place.
+        try await Task.sleep(for: .seconds(3))
+        let lines = await shown.lines(once: "Kumquat orchard")
+        #expect(lines == ["Kumquat orchard"], "the reader still shows the page: \(lines)")
+        #expect(shown.reader.shownFile?.lastPathComponent == "Page.html" && !shown.reader.canGoBack, "and no other")
     }
 
     @Test(
@@ -179,7 +259,8 @@ struct LinksTests {
     }
 
     /// A small file of the kind `name`'s extension says: a one-page PDF, a tenth of a second of WAV
-    /// audio, or a second of MP4 video.
+    /// audio, two seconds of silence of another kind, or a second of MP4 video. For any other name, and for
+    /// `Broken.mp4`, a line of TypeScript.
     private static func contents(of name: String) async throws -> Data {
         switch (name as NSString).pathExtension {
         case "pdf":
@@ -207,9 +288,43 @@ struct LinksTests {
             append(UInt32(samples))
             data.append(contentsOf: [UInt8](repeating: 128, count: samples))
             return data
-        default:
+        case "caf", "aifc", "m4b":
+            return try silence(named: name)
+        case "mp2":
+            // MPEG audio, layer II, mono at 48 kHz and 32 kbit/s: frames of 96 bytes and 24 ms, all of them silent.
+            let frame: [UInt8] = [0xFF, 0xFD, 0x14, 0xC0] + [UInt8](repeating: 0, count: 92)
+            return Data(repeatElement(frame, count: 84).joined())
+        case "mp4" where name != "Broken.mp4":
             return try await video()
+        default:
+            return Data("export const fruit = \"Guava\"\n".utf8)
         }
+    }
+
+    /// Two seconds of silence in a file of the kind `name`'s extension says, written by AVFoundation: AAC for `.m4b`,
+    /// which is what an audiobook holds, and otherwise the plain samples.
+    private static func silence(named name: String) throws -> Data {
+        let isBook = name.hasSuffix(".m4b")
+        let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        // AVFoundation writes an audiobook under the name of its twin, `.m4a`.
+        let url = folder.appending(path: isBook ? "Birdsong.m4a" : name)
+        let samples = try #require(
+            AVAudioFormat(commonFormat: .pcmFormatInt16, sampleRate: 44100, channels: 1, interleaved: true))
+        let settings: [String: Any] =
+            isBook
+            ? [AVFormatIDKey: kAudioFormatMPEG4AAC, AVSampleRateKey: 44100, AVNumberOfChannelsKey: 1]
+            : samples.settings
+        let silence = try #require(AVAudioPCMBuffer(pcmFormat: samples, frameCapacity: 88200))
+        silence.frameLength = silence.frameCapacity
+        do {
+            // The file is whole once this is gone.
+            let file = try AVAudioFile(
+                forWriting: url, settings: settings, commonFormat: .pcmFormatInt16, interleaved: true)
+            try file.write(from: silence)
+        }
+        return try Data(contentsOf: url)
     }
 
     /// A second of 64 × 64 grey video, H.264 in MP4, written by AVFoundation, which gets up to 5 s for

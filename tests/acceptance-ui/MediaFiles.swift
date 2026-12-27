@@ -3,7 +3,7 @@ import UniformTypeIdentifiers
 import XCTest
 
 /// Small audio and video files, made as a test runs, which WebKit shows in a player of its own
-/// (LINKS-5.1). By default they are the files the hosted `LinksTests` makes: the two test targets
+/// (LINKS-5.2). By default they are the files the hosted `LinksTests` makes: the two test targets
 /// share no source folder.
 extension DocumentBrowser {
     /// `seconds` of silence, by default a tenth of a second: WAV audio, 8-bit mono at 8 kHz.

@@ -79,9 +79,9 @@ WHEN the owner taps a link to a heading's id, on the same page (`#later`) or in 
 - **WHEN** the owner taps `<a href="#later">` near the top of a long HTML document whose `<h2 id="later">` is far down
 - **THEN** `Later` sits just below the toolbar
 
-### Requirement: LINKS-5.1 Links to other files
+### Requirement: LINKS-5.2 Links to other files
 
-WHEN the owner taps a link to a file that is neither Markdown nor HTML, the reader SHALL show a file DOCUMENTS-1.2 shows as text (plain text, JSON, YAML, or XML, and the formats built on them), other than an SVG file, as its text, as DOCUMENTS-6.3 and DOCUMENTS-7.3 show it and decoded as DOCUMENTS-8.1–11.1 describe; an image, PDF, audio, or video file as WebKit shows it, an SVG file included, which is shown as an image although DOCUMENTS-1.2 opens it from the document browser as XML text; and any other file as a page reading `Margin can’t show “<name>”.`; each with `Go Back`.
+WHEN the owner taps a link to a file that is neither Markdown nor HTML, the reader SHALL show a file DOCUMENTS-1.2 shows as text (plain text, JSON, YAML, or XML, and the formats built on them), other than an SVG file, as its text, as DOCUMENTS-6.3 and DOCUMENTS-7.3 show it and decoded as DOCUMENTS-8.1–11.1 describe; an image, PDF, audio, or video file as WebKit shows it, an SVG file included, which is shown as an image although DOCUMENTS-1.2 opens it from the document browser as XML text, and audio included that WebKit plays once it is told a type it knows, as iOS names none for it, such as `.caf`, `.aifc`, and `.m4b`; and any other file, an image that WebKit can't show and audio or video that it can't play included, as a page reading `Margin can’t show “<name>”.`; each with `Go Back`, and none as its bytes read as text.
 
 #### Scenario: text files, an image, and an archive
 
@@ -97,6 +97,21 @@ WHEN the owner taps a link to a file that is neither Markdown nor HTML, the read
 
 - **WHEN** the owner taps a link to `Leaflet.pdf`, `Birdsong.wav`, or `Clip.mp4`
 - **THEN** the reader shows the file as WebKit does, the audio and the video in WebKit's player, not a message, with `Go Back`
+
+#### Scenario: audio that iOS names no type for
+
+- **WHEN** the owner taps a link to `Birdsong.caf`, `Birdsong.aifc`, or `Birdsong.m4b`
+- **THEN** WebKit's player shows the file, and plays it once the owner starts it (LINKS-14.1)
+
+#### Scenario: kinds of audio, video, and image that WebKit can't show
+
+- **WHEN** the owner taps a link to `Birdsong.mp2`, `Clip.mpg`, or `Poster.psd`, which WebKit doesn't show on iOS, or to `index.ts`, TypeScript, which iOS takes for a video by its name
+- **THEN** the reader shows `Margin can’t show “Birdsong.mp2”.`, or the name of the file tapped, neither its bytes as text nor a player with nothing to play
+
+#### Scenario: a file that holds no film
+
+- **WHEN** the owner taps a link to `Broken.mp4`, which holds a line of text, then taps `Go Back`
+- **THEN** the reader shows `Margin can’t show “Broken.mp4”.` in place of WebKit's player, then the document again, with no `Go Back`
 
 ### Requirement: LINKS-6.1 Missing files
 
@@ -124,7 +139,7 @@ WHEN the owner taps a link to a regular file in the document's location that iOS
 #### Scenario: a kind of file the reader doesn't show
 
 - **WHEN** `Trip.md` links to `../Days/archive.zip`, iOS keeps it out of reach, and the owner taps the link, then `Choose Folder`, and chooses `Trips`
-- **THEN** the alert asks `Allow access to “archive.zip”?` as for any other file, and once `Trips` is chosen, the reader shows `Margin can’t show “archive.zip”.` (LINKS-5.1)
+- **THEN** the alert asks `Allow access to “archive.zip”?` as for any other file, and once `Trips` is chosen, the reader shows `Margin can’t show “archive.zip”.` (LINKS-5.2)
 
 ### Requirement: LINKS-8.2 Commands act on the page shown
 
@@ -217,7 +232,7 @@ IF a page holds a frame its kind of document does not let load, such as an `http
 
 ### Requirement: LINKS-14.1 Audio and video in the page
 
-WHILE the reader shows an audio or video file (LINKS-5.1), the reader SHALL show WebKit's player in the page, not in full screen, and SHALL not play the file until the owner starts it; the navigation bar, `Go Back` included, stays in reach, and the owner can still choose full screen from the player's controls; a document's own `<video>` and `<audio>`, in an HTML document (HTML-1.1) or in a Markdown document's HTML, keep their attributes and play as WebKit plays them.
+WHILE the reader shows an audio or video file (LINKS-5.2), the reader SHALL show WebKit's player in the page, not in full screen, and SHALL not play the file until the owner starts it; the navigation bar, `Go Back` included, stays in reach, and the owner can still choose full screen from the player's controls; a document's own `<video>` and `<audio>`, in an HTML document (HTML-1.1) or in a Markdown document's HTML, keep their attributes and play as WebKit plays them.
 
 #### Scenario: audio and video on a phone
 
@@ -408,7 +423,7 @@ WHEN a page's script opens a new window (`window.open`) or, other than in answer
 
 ### Requirement: LINKS-23.1 Links to folders
 
-WHEN the owner taps a link to a folder, the app SHALL close the document and show the folder in the document browser, in the folder that holds it, where a tap opens it, and SHALL ask for no folder access; here and in LINKS-24.1, a link leads to a folder if the app can see one at its address or, where iOS keeps the app from looking, if the address ends in `/` or is that of a folder the document lies in; any other folder out of reach can't be told from a file, so the app SHALL ask for access to it as to a file (LINKS-7.3) and, once the owner has chosen a folder that holds it, show it in the document browser in the same way; and a package, a folder iOS shows as one file, such as `Report.pages`, counts as a file (LINKS-5.1).
+WHEN the owner taps a link to a folder, the app SHALL close the document and show the folder in the document browser, in the folder that holds it, where a tap opens it, and SHALL ask for no folder access; here and in LINKS-24.1, a link leads to a folder if the app can see one at its address or, where iOS keeps the app from looking, if the address ends in `/` or is that of a folder the document lies in; any other folder out of reach can't be told from a file, so the app SHALL ask for access to it as to a file (LINKS-7.3) and, once the owner has chosen a folder that holds it, show it in the document browser in the same way; and a package, a folder iOS shows as one file, such as `Report.pages`, counts as a file (LINKS-5.2).
 
 #### Scenario: a folder beside the document's own
 
@@ -438,7 +453,7 @@ WHEN the owner taps a link to a folder, the app SHALL close the document and sho
 #### Scenario: a package
 
 - **WHEN** the owner taps a link to `Report.pages`, a folder on disk that iOS shows as one file
-- **THEN** the document stays open, and the reader shows `Margin can’t show “Report.pages”.` (LINKS-5.1)
+- **THEN** the document stays open, and the reader shows `Margin can’t show “Report.pages”.` (LINKS-5.2)
 
 ### Requirement: LINKS-24.1 Folders the document browser doesn't show
 
