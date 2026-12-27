@@ -819,8 +819,7 @@ final class LinksUITests: XCTestCase {
         tapLink("the clip", in: browser)
         let video = try assertVideoWaits("Clip.mp4", in: browser)
         // The owner starts it, and it plays in the page to its end, with Go Back still in reach.
-        browser.app.coordinate(withNormalizedOffset: .zero)
-            .withOffset(CGVector(dx: video.midX, dy: video.midY)).tap()
+        tap(CGPoint(x: video.midX, y: video.midY), in: browser)
         let played = NSPredicate { _, _ in (self.shade(of: video, in: browser) ?? 0) > 0.3 }
         XCTAssertEqual(
             XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: played, object: nil)], timeout: 10), .completed,
@@ -836,7 +835,44 @@ final class LinksUITests: XCTestCase {
         XCTAssertTrue(browser.readerShows("Lychee orchard"), "Go Back returns to Notes.md")
     }
 
+    func test_LINKS_14_1_letsTheOwnerChooseFullScreen() throws {
+        // About as wide as a phone: WebKit's player leaves out the buttons it has no room for.
+        let side = 320
+        let browser = try DocumentBrowser.files([
+            "Notes.md": Data("# Notes\n\nLychee orchard: [the clip](Clip.mp4)\n".utf8),
+            "Clip.mp4": try DocumentBrowser.video(shades: [0, 255, 0, 255, 0, 255], side: side),
+        ])
+        browser.launchOpening("Notes.md")
+        XCTAssertTrue(browser.readerShows("Lychee orchard"), "the reader shows Notes.md")
+        tapLink("the clip", in: browser)
+        let video = try assertVideoWaits("Clip.mp4", atLeast: CGFloat(side), in: browser)
+        // The player's own buttons are nothing XCUITest can find. Once a tap has started the clip they show, the one
+        // for full screen at the top left.
+        tap(CGPoint(x: video.midX, y: video.midY), in: browser)
+        Thread.sleep(forTimeInterval: 1)
+        tap(CGPoint(x: video.minX + 24, y: video.minY + 24), in: browser)
+        let more = browser.app.buttons["More"].firstMatch
+        let covered = NSPredicate { _, _ in !more.isHittable }
+        XCTAssertEqual(
+            XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: covered, object: nil)], timeout: 10), .completed,
+            "the clip fills the screen, over the navigation bar")
+        // The full-screen player is iOS's, and a tap brings up its buttons, or takes them away.
+        for _ in 1...3 where !browser.app.system(.fullScreenClose).exists {
+            browser.app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7)).tap()
+            _ = browser.app.system(.fullScreenClose).waitForExistence(timeout: 2)
+        }
+        browser.app.assertSystem(.fullScreenClose, "the clip in full screen can be closed", timeout: 5).tap()
+        let back = NSPredicate { _, _ in more.isHittable }
+        XCTAssertEqual(
+            XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: back, object: nil)], timeout: 10), .completed,
+            "and closed, leaves the navigation bar in reach again")
+    }
+
     // MARK: Helpers
+
+    private func tap(_ point: CGPoint, in browser: DocumentBrowser) {
+        browser.app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: point.x, dy: point.y)).tap()
+    }
 
     /// Quits the app `bundleIdentifier` when the test ends, pass or fail, so that neither the next
     /// test nor a retry of this one starts with it in front (#128).
@@ -943,17 +979,18 @@ final class LinksUITests: XCTestCase {
         browser.app.buttons["Go Back"].firstMatch
     }
 
-    /// Waits for the page's `<video>` after a link to `name`, a clip ``DocumentBrowser/video(shades:fileType:)``
-    /// made black, then white; then checks, 3 s later, that the video isn't in full screen and
-    /// hasn't played: Go Back can be tapped, the video is below the navigation bar, and its picture
+    /// Waits for the page's `<video>` after a link to `name`, a clip ``DocumentBrowser/video(shades:side:fileType:)``
+    /// made black, then white, at least `side` points across; then checks, 3 s later, that the video isn't in
+    /// full screen and hasn't played: Go Back can be tapped, the video is below the navigation bar, and its picture
     /// is still the clip's black first frame. Returns where the video is.
     @discardableResult
     private func assertVideoWaits(
-        _ name: String, in browser: DocumentBrowser, file: StaticString = #filePath, line: UInt = #line
+        _ name: String, atLeast side: CGFloat = 64, in browser: DocumentBrowser, file: StaticString = #filePath,
+        line: UInt = #line
     ) throws -> CGRect {
         var found: CGRect?
         let shown = NSPredicate { _, _ in
-            found = browser.pageSquare(atLeast: 64)
+            found = browser.pageSquare(atLeast: side)
             return found != nil
         }
         XCTAssertEqual(
