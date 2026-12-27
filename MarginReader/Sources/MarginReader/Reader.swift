@@ -22,9 +22,12 @@ public final class Reader {
     /// its page.
     public var askToOpen: ((URL) -> Void)?
 
-    /// Shows the folder a link the owner taps leads to in the document browser, in place of the document,
-    /// or answers false, and the reader says that it can't (LINKS-23.1, LINKS-24.1).
+    /// Shows the folder a link the owner taps leads to in the document browser behind the document, or
+    /// answers false, and the reader says that it can't (LINKS-23.1, LINKS-24.1).
     public var showFolder: ((URL) async -> Bool)?
+
+    /// Closes the document, once the document browser behind it shows that folder.
+    public var closeDocument: (() -> Void)?
 
     /// Called with each link the owner taps whose file iOS keeps out of the app's reach, to ask for a
     /// folder that holds the file (LINKS-7.3). The reader stays on its page.
@@ -220,10 +223,15 @@ public final class Reader {
         return shown.count > 300 ? shown.prefix(300) + "…" : shown
     }
 
-    /// Shows the folder at `url`, a page's, in the document browser, or else the page that says it can't.
+    /// Shows the folder at `url`, a page's, in the document browser in place of the document, or else the page
+    /// that says it can't, unless the owner has asked for another page, and so begun another wait, before iOS
+    /// answers.
     private func openFolder(at url: URL) {
+        let arrival = arrival
         Task {
-            if await showFolder?(ReaderScheme.file(for: url)) != true { page.load(URLRequest(url: url)) }
+            let isShown = await showFolder?(ReaderScheme.file(for: url)) == true
+            guard arrival == self.arrival else { return }
+            if isShown { closeDocument?() } else { page.load(URLRequest(url: url)) }
         }
     }
 

@@ -19,7 +19,7 @@ import WebKit
             try FileManager.default.createDirectory(
                 at: outer.appending(path: path), withIntermediateDirectories: true)
         }
-        for name in ["Page.html", "Second.html"] {
+        for name in ["Page.html", "Second.html", "Third.html"] {
             try Data("<p>Kiwi grove</p>".utf8).write(to: document.deletingLastPathComponent().appending(path: name))
         }
         try FileManager.default.createSymbolicLink(
@@ -112,6 +112,35 @@ import WebKit
         #expect(folders == ["Days"])
         #expect(reader.shownName == (canShow ? "Page" : "Days") && reader.canGoBack != canShow)
         #expect((reader.shownFile == nil) != canShow, "a message, if the browser can't show it")
+    }
+
+    /// iOS can take its time to show a folder. A page the owner has gone to by then stays.
+    @Test(arguments: ["stay", "link", "Go Back"], [true, false])
+    func leavesThePageTheOwnerWentToMeanwhile(_ owner: String, _ canShow: Bool) async throws {
+        let reader = Reader(documentURL: document, grants: grants)
+        try await reader.load()
+        try await tap("Second.html", in: reader)
+        for _ in 0..<50 where reader.shownName != "Second" { try await Task.sleep(for: .milliseconds(100)) }
+        var isAnswered = false
+        var isClosed = false
+        reader.showFolder = { _ in
+            try? await Task.sleep(for: .milliseconds(500))
+            isAnswered = true
+            return canShow
+        }
+        reader.closeDocument = { isClosed = true }
+        try await tap("Photos", in: reader)
+        switch owner {
+        case "link": try await tap("Third.html", in: reader)
+        case "Go Back": reader.goBack()
+        default: break
+        }
+        for _ in 0..<50 where !isAnswered { try await Task.sleep(for: .milliseconds(100)) }
+        #expect(isAnswered, "the tapped link leads to a folder")
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(isClosed == (owner == "stay" && canShow))
+        let shown = ["stay": canShow ? "Second" : "Photos", "link": "Third", "Go Back": "Page"]
+        #expect(reader.shownName == shown[owner])
     }
 
     // MARK: Helpers

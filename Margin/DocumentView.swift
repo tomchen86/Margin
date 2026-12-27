@@ -146,7 +146,8 @@ struct DocumentView: View {
             reader.openExternally = { openURL($0) }
             reader.askToOpen = { ask(toOpen: $0) }
             reader.askForFolder = { ask(FolderRequest(folder: $0.folder, link: $0)) }
-            reader.showFolder = { await show($0) }
+            reader.showFolder = { await place.reveal($0) }
+            reader.closeDocument = { dismiss() }
             self.reader = reader
             try? await reader.load()
         }
@@ -204,14 +205,6 @@ struct DocumentView: View {
     private func closeQuestion() {
         place.hideAlert()
         isAskingToOpen = false
-    }
-
-    /// Shows `folder` in the document browser and closes the document, or answers false if iOS can't show it
-    /// (LINKS-23.1).
-    private func show(_ folder: URL) async -> Bool {
-        guard await place.reveal(folder) else { return false }
-        dismiss()
-        return true
     }
 
     /// Shows the source of the page shown, or its rendered page, from the top. The find bar closes,
@@ -326,8 +319,9 @@ private final class DocumentPlace {
         alertWindow = nil
     }
 
-    /// Shows `folder`, in the folder that holds it, in the document browser behind the document. SwiftUI shows
-    /// a `DocumentGroup`'s document in UIKit's document view controller, which knows its browser.
+    /// Shows `folder`, in the folder that holds it, in the document browser behind the document, or answers false if
+    /// iOS can't (LINKS-23.1). SwiftUI shows a `DocumentGroup`'s document in UIKit's document view controller, which
+    /// knows its browser.
     func reveal(_ folder: URL) async -> Bool {
         var parent = controller
         while let controller = parent, !(controller is UIDocumentViewController) { parent = controller.parent }
