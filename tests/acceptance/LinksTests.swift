@@ -212,9 +212,11 @@ struct LinksTests {
         }
     }
 
-    /// A second of 64 × 64 grey video, H.264 in MP4, written by AVFoundation.
+    /// A second of 64 × 64 grey video, H.264 in MP4, written by AVFoundation, which gets up to 5 s for
+    /// each frame and 10 s to finish: a writer that can't write fails the test rather than holding it up.
     nonisolated private static func video() async throws -> Data {
         let url = FileManager.default.temporaryDirectory.appending(path: "\(UUID().uuidString).mp4")
+        defer { try? FileManager.default.removeItem(at: url) }
         nonisolated(unsafe) let writer = try AVAssetWriter(outputURL: url, fileType: .mp4)
         let input = AVAssetWriterInput(
             mediaType: .video,
@@ -229,8 +231,6 @@ struct LinksTests {
         guard writer.startWriting() else { throw writer.error ?? CocoaError(.fileWriteUnknown) }
         writer.startSession(atSourceTime: .zero)
         for frame in 0..<10 {
-            // Up to 5 s for each frame, and none once the writer has failed, so a writer that can't
-            // write fails the test rather than holding it up.
             for _ in 0..<500 where !input.isReadyForMoreMediaData && writer.status == .writing {
                 try await Task.sleep(for: .milliseconds(10))
             }
@@ -243,11 +243,13 @@ struct LinksTests {
             CVPixelBufferLockBaseAddress(buffer, [])
             memset(CVPixelBufferGetBaseAddress(buffer), 128, CVPixelBufferGetDataSize(buffer))
             CVPixelBufferUnlockBaseAddress(buffer, [])
-            adaptor.append(buffer, withPresentationTime: CMTime(value: CMTimeValue(frame), timescale: 10))
+            guard adaptor.append(buffer, withPresentationTime: CMTime(value: CMTimeValue(frame), timescale: 10)) else {
+                throw writer.error ?? CocoaError(.fileWriteUnknown)
+            }
         }
         input.markAsFinished()
-        await withCheckedContinuation { continuation in writer.finishWriting { continuation.resume() } }
-        defer { try? FileManager.default.removeItem(at: url) }
+        writer.finishWriting {}
+        for _ in 0..<1000 where writer.status == .writing { try await Task.sleep(for: .milliseconds(10)) }
         guard writer.status == .completed else { throw writer.error ?? CocoaError(.fileWriteUnknown) }
         return try Data(contentsOf: url)
     }
