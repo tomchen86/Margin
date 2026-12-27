@@ -117,8 +117,8 @@ final class SourceUITests: XCTestCase {
             browser.app.buttons[offered].firstMatch.waitForExistence(timeout: 5), "the More menu offers \(offered)",
             file: file, line: line)
         XCTAssertFalse(browser.app.buttons[missing].exists, "and not \(missing)", file: file, line: line)
-        // A tap outside the menu closes it.
-        browser.app.webViews.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8)).tap()
+        // A tap outside the menu closes it, above the keyboard iOS may show with an open menu.
+        browser.app.webViews.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         XCTAssertTrue(
             browser.app.buttons[offered].firstMatch.waitForNonExistence(timeout: 5), "the menu closes", file: file,
             line: line)

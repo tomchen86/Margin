@@ -381,8 +381,8 @@ final class ViewInMarginUITests: XCTestCase {
             "the sheet has no title")
         untitled.openMore()
         XCTAssertFalse(browser.app.buttons["View Source"].exists, "the More menu offers no View Source")
-        // A tap beside the menu closes it.
-        browser.app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.9)).tap()
+        // A tap beside the menu closes it, below Try Again and above a keyboard iOS may show with the menu.
+        browser.app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         XCTAssertTrue(browser.app.buttons["Find"].firstMatch.waitForNonExistence(timeout: 5), "the menu closes")
 
         browser.tryAgain.tap()
