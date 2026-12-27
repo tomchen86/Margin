@@ -48,13 +48,13 @@ import Testing
         #expect(String(decoding: page.data, as: UTF8.self).contains("Margin can’t find “Notes.md”."))
     }
 
-    @Test func theAppsReaderStillFailsForADocumentGone() {
+    @Test func theAppsReaderShowsTheSameMessageForADocumentGone() throws {
         let document = folder.appending(path: "Notes.md")
-        #expect(throws: (any Error).self) {
-            try ReaderSchemeHandler.contents(
-                of: ReaderScheme.pageURL(for: document), documentURL: document,
-                grants: FolderGrants(defaultsKey: "SharedFileReaderTests.grants"))
-        }
+        let page = try ReaderSchemeHandler.contents(
+            of: ReaderScheme.pageURL(for: document), documentURL: document,
+            grants: FolderGrants(defaultsKey: "SharedFileReaderTests.grants"))
+        #expect(page.isMessage)
+        #expect(String(decoding: page.data, as: UTF8.self).contains("Margin can’t find “Notes.md”."))
     }
 
     @Test func keepsNoGrant() throws {

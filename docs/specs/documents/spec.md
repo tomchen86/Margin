@@ -184,3 +184,78 @@ IF a document has no byte-order mark or HTML charset declaration (HTML-6.2, HTML
 
 - **WHEN** a file holds `Café au lait` in Windows-1252
 - **THEN** the reader shows `Caf� au lait`
+
+### Requirement: DOCUMENTS-12.1 Documents that can't be read
+
+IF the reader can't read the document the owner opened, although it exists, when it opens or later, THEN the reader SHALL show in its place, under the document's title, a page with the line `Margin can’t open “<name>”.`, a line with the reason (DOCUMENTS-13.1, DOCUMENTS-14.1), and a `Try Again` button (DOCUMENTS-15.1), never a blank page, and the app SHALL not ask for folder access, which would not help.
+
+#### Scenario: no permission
+
+- **WHEN** the reader opens `Locked.md`, `Locked.html`, or `Locked.txt`, which the app has no permission to read
+- **THEN** the page, titled `Locked`, reads `Margin can’t open “Locked.md”.`, or the name of the file opened, with the reason below it, and offers `Try Again` and no `Allow Access`
+
+#### Scenario: permission lost while the document is open
+
+- **WHEN** the owner reads the source of `Locked.md`, the app loses its permission to read the file, and the owner chooses View Rendered
+- **THEN** the reader shows the same page
+
+### Requirement: DOCUMENTS-13.1 The reason
+
+WHEN the reader shows a page reading `Margin can’t open “<name>”.`, the reason on it SHALL be `Margin doesn’t have permission to read it. Open it again from the Files app.` if iOS refuses the app the file, and otherwise, except for a failed download (DOCUMENTS-14.1), iOS's own description of the error.
+
+#### Scenario: no permission
+
+- **WHEN** the app has no permission to read `Locked.md`
+- **THEN** the reason is `Margin doesn’t have permission to read it. Open it again from the Files app.`
+
+#### Scenario: another error
+
+- **WHEN** the reader opens `Loop.md`, a symbolic link to itself, which iOS can't read
+- **THEN** the reason is iOS's own: `The file “Loop.md” couldn’t be opened.`
+
+### Requirement: DOCUMENTS-14.1 (manual) A failed download
+
+IF a file's contents are not on the device, as iCloud Drive and other providers leave them until they are needed, and can't be downloaded, THEN the reason on the page reading `Margin can’t open “<name>”.` SHALL be `It couldn’t be downloaded. Check your internet connection and try again.`
+
+#### Scenario: iCloud Drive in airplane mode
+
+- **WHEN** `Notes.md` is in iCloud Drive and not downloaded, the phone is in airplane mode, and the owner opens it
+- **THEN** the page gives that reason, and once the phone is back online, `Try Again` shows the document
+
+#### Scenario: a linked file in airplane mode
+
+- **WHEN** `Notes.md` links to `Day 1.md`, which is in a granted folder in iCloud Drive and not downloaded, the phone is in airplane mode, and the owner taps the link
+- **THEN** the page reads `Margin can’t open “Day 1.md”.`, not `Margin can’t find “Day 1.md”.`, with that reason, and once the phone is back online, `Try Again` shows `Day 1.md`
+
+### Requirement: DOCUMENTS-15.1 Try Again
+
+WHEN the owner taps `Try Again`, the reader SHALL read the file again and show, in place of the message and without adding a page for `Go Back` to return to, what the owner had asked for, the file or its source, as if it had just been opened, or, if the file still can't be read or is gone, the page that says so.
+
+#### Scenario: still not readable
+
+- **WHEN** the owner chose View Rendered, the page reads `Margin can’t open “Locked.md”.`, nothing has changed since, and the owner taps `Try Again`
+- **THEN** the page still reads `Margin can’t open “Locked.md”.`, with the reason and `Try Again`
+
+#### Scenario: readable again
+
+- **WHEN** the app may read `Locked.md` again, and the owner taps `Try Again`
+- **THEN** the reader shows the rendered document, with `Contents` for its headings, View Source, and Share, and no `Go Back`
+
+#### Scenario: the source
+
+- **WHEN** the same happens after the owner chose View Source
+- **THEN** `Try Again` shows the source of `Locked.md`
+
+#### Scenario: gone by then
+
+- **WHEN** `Locked.md` has been deleted, and the owner taps `Try Again`
+- **THEN** the page reads `Margin can’t find “Locked.md”.` (DOCUMENTS-16.1)
+
+### Requirement: DOCUMENTS-16.1 Documents that are gone
+
+IF the document no longer exists when the reader reads it, THEN the reader SHALL show a page reading `Margin can’t find “<name>”.`, as it does for a link to a missing file (LINKS-6.1), with no reason and no `Try Again`.
+
+#### Scenario: deleted while it is open
+
+- **WHEN** `Notes.md` is deleted while the reader shows it, and the owner chooses View Source
+- **THEN** the page reads `Margin can’t find “Notes.md”.` and offers no `Try Again`

@@ -22,6 +22,8 @@ enum SystemID: String, CaseIterable {
     case findField = "find.searchField"
     /// The system find bar's count of matches, such as `1 of 3`.
     case findResult = "find.resultLabel"
+    /// The button that closes the system find bar.
+    case findDone = "find.doneButton"
     /// The button that goes up a level in the system document browser.
     case browserBackButton = "BackButton"
 
@@ -36,6 +38,7 @@ enum SystemID: String, CaseIterable {
         case .filesMoreMenu: "the Files app's More menu"
         case .findField: "the system find bar's search field"
         case .findResult: "the system find bar's count of matches"
+        case .findDone: "the system find bar's button that closes it"
         case .browserBackButton: "the document browser's button up a level"
         }
     }
@@ -45,7 +48,7 @@ enum SystemID: String, CaseIterable {
         switch self {
         case .shareSheet, .popoverDismissRegion: .other
         case .shareSheetTitle, .shareSheetDetail: .any
-        case .filesMoreMenu, .browserBackButton: .button
+        case .filesMoreMenu, .browserBackButton, .findDone: .button
         case .shareSheetAction: .cell
         case .findField: .searchField
         case .findResult: .staticText

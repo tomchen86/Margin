@@ -16,15 +16,26 @@ import Testing
 
     @Test func offersTheDeepestFolderHoldingTheDocumentAndEveryBlockedFile() {
         let document = URL(filePath: "/a/Trips/Notes/Trip.md")
-        #expect(Reader.folder(holding: document, and: []) == nil)
+        #expect(Reader.folder(holding: document, and: [], inLocationOf: document) == nil)
         #expect(
-            Reader.folder(holding: document, and: [URL(filePath: "/a/Trips/Notes/images/photo.png")])?.path
-                == "/a/Trips/Notes")
+            Reader.folder(
+                holding: document, and: [URL(filePath: "/a/Trips/Notes/images/photo.png")], inLocationOf: document
+            )?.path == "/a/Trips/Notes")
         #expect(
             Reader.folder(
                 holding: document,
-                and: [URL(filePath: "/a/Trips/Notes/images/photo.png"), URL(filePath: "/a/Trips/Shared/photo.png")]
+                and: [URL(filePath: "/a/Trips/Notes/images/photo.png"), URL(filePath: "/a/Trips/Shared/photo.png")],
+                inLocationOf: document
             )?.path == "/a/Trips")
+    }
+
+    /// A page in a granted folder of another location links back to a file beside the document.
+    @Test func offersNoFolderAboveTheLocation() {
+        #expect(
+            Reader.folder(
+                holding: URL(filePath: "/b/Elsewhere/Page.md"), and: [URL(filePath: "/a/Notes/images/photo.png")],
+                inLocationOf: URL(filePath: "/a/Notes/Trip.md")
+            )?.path == "/a/Notes/images", "not /, which holds both and which the owner can't choose")
     }
 
     @Test func readsOnlyFilesReallyInTheDocumentsFolderGrantsOrMarginsOwnFolder() throws {
@@ -163,6 +174,88 @@ import Testing
         let elsewhere = URL(filePath: "/a/Notes/Trip.md")
         #expect(FileReading.isInLocation(URL(filePath: "/a/Notes/images/photo.png"), of: elsewhere))
         #expect(!FileReading.isInLocation(URL(filePath: "/a/Shared/photo.png"), of: elsewhere))
+    }
+
+    /// What the app can read of a link counts, whether or not it may look where the link leads.
+    @Test func followsEveryLinkOnTheWayAsFarAsTheAppCanSee() throws {
+        let outer = FileManager.default.temporaryDirectory.appending(
+            path: UUID().uuidString, directoryHint: .isDirectory)
+        defer { try? FileManager.default.removeItem(at: outer) }
+        let hidden = outer.appending(path: "Hidden", directoryHint: .isDirectory)
+        for folder in ["Notes", "Hidden/album"] {
+            try FileManager.default.createDirectory(
+                at: outer.appending(path: folder), withIntermediateDirectories: true)
+        }
+        for (link, target) in [
+            ("Notes/photo.png", "../Hidden/photo.png"), ("Notes/album", "../Hidden/album/"),
+            ("Notes/absolute.png", hidden.path + "/./photo.png"), ("Notes/twice.png", "album/../photo.png"),
+            ("Alias", "Notes"), ("Hidden/unseen.png", "../Notes/photo.png"),
+        ] {
+            try FileManager.default.createSymbolicLink(
+                atPath: outer.appending(path: link).path, withDestinationPath: target)
+        }
+        try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: hidden.path)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: hidden.path) }
+
+        let top = try #require(FolderGrants.canonicalComponents(outer))
+        for (path, place) in [
+            ("Notes/photo.png", "Hidden/photo.png"), ("Notes/album/a.png", "Hidden/album/a.png"),
+            ("Notes/album/../a.png", "Hidden/a.png"), ("Notes/absolute.png", "Hidden/photo.png"),
+            ("Notes/twice.png", "Hidden/photo.png"), ("Alias/nothing.png", "Notes/nothing.png"),
+            ("Hidden/unseen.png", "Hidden/unseen.png"),
+        ] {
+            let found = FolderGrants.canonicalComponents(URL(filePath: outer.path + "/" + path))
+            #expect(found == top + place.split(separator: "/").map(String.init), "\(path)")
+        }
+
+        let page = outer.appending(path: "Alias/Page.md")
+        #expect(FileReading.isInLocation(outer.appending(path: "Notes/a.png"), of: page))
+        #expect(!FileReading.isInLocation(outer.appending(path: "Alias/photo.png"), of: page))
+        #expect(
+            Reader.folder(holding: page, and: [outer.appending(path: "Alias/photo.png")], inLocationOf: page)?
+                .lastPathComponent == outer.lastPathComponent)
+        // A page's own files are beside its address, also when that is a link.
+        let linked = outer.appending(path: "Notes/photo.png")
+        #expect(
+            Reader.folder(holding: linked, and: [outer.appending(path: "Notes/images/a.png")], inLocationOf: page)?
+                .lastPathComponent == "Notes")
+        let grants = FolderGrants(defaultsKey: nil)
+        try grants.grant(outer.appending(path: "Notes", directoryHint: .isDirectory))
+        #expect(grants.covers(outer.appending(path: "Alias/a.png")))
+        #expect(!grants.covers(outer.appending(path: "Notes/album/a.png")), "it holds the link, not the file")
+    }
+
+    /// A chain of links ends where the system's own does, and a circle ends at all.
+    @Test func followsNoMoreLinksThanTheSystem() throws {
+        let folder = FileManager.default.temporaryDirectory.appending(
+            path: UUID().uuidString, directoryHint: .isDirectory)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        // From the folder's real path, which has no links of its own to count.
+        let real = try #require(RealPlace(folder)).url
+        try Data("end".utf8).write(to: real.appending(path: "0"))
+        var links = (1...33).map { ("\($0)", "\($0 - 1)") }
+        links += [("self", "self"), ("a", "b"), ("b", "a"), ("deeper", "deeper/deeper")]
+        for (link, target) in links {
+            try FileManager.default.createSymbolicLink(
+                atPath: real.appending(path: link).path, withDestinationPath: target)
+        }
+        for link in links.map(\.0) {
+            let file = real.appending(path: link)
+            let found = FolderGrants.canonicalComponents(file)
+            #expect((found != nil) == FileManager.default.isReadableFile(atPath: file.path), "\(link)")
+            #expect(found == nil || found?.last == "0", "\(link)")
+        }
+        let circle = real.appending(path: "a")
+        #expect(!FileReading.isInLocation(circle, of: real.appending(path: "Page.md")), "it leads nowhere")
+        #expect(!FolderGrants.folder(real, holds: circle) && !FolderGrants.folder(circle, holds: real))
+    }
+
+    @Test(arguments: ["var", "tmp", "etc"])
+    func aPlaceHasOneSpellingWithOrWithoutPrivate(_ name: String) {
+        let place = ["/", name, "margin-nothing", "a.png"]
+        #expect(FolderGrants.canonicalComponents(URL(filePath: "/\(name)/margin-nothing/a.png")) == place)
+        #expect(FolderGrants.canonicalComponents(URL(filePath: "/private/\(name)/margin-nothing/a.png")) == place)
     }
 
     @Test func onlyPermissionErrorsMeanOutOfReach() {

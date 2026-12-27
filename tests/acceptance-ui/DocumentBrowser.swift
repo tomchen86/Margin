@@ -132,6 +132,16 @@ struct DocumentBrowser {
         back.tap()
     }
 
+    /// Chooses `item` in the toolbar's `More` menu.
+    func choose(_ item: String, file: StaticString = #filePath, line: UInt = #line) {
+        let more = app.buttons["More"].firstMatch
+        XCTAssertTrue(more.waitForExistence(timeout: 10), "the toolbar has a More menu", file: file, line: line)
+        more.tap()
+        let button = app.buttons[item].firstMatch
+        XCTAssertTrue(button.waitForExistence(timeout: 5), "the More menu offers \(item)", file: file, line: line)
+        button.tap()
+    }
+
     /// Every file and folder in the test's folder, with its contents and modification date.
     func snapshot() throws -> [String: Entry] {
         var entries: [String: Entry] = [:]

@@ -40,19 +40,39 @@ WHEN a page shows an image that the app can read and that, where it really is, i
 - **WHEN** a Markdown document shows `images/photo.png?raw=true`
 - **THEN** the reader shows `images/photo.png`
 
-### Requirement: LOCALFILES-2.2 Offer access to the folder
+### Requirement: LOCALFILES-2.3 Offer access to the folder
 
-WHEN a page tries to load a regular file that iOS keeps out of the app's reach and that lies in the document's location, the top folder the system folder picker shows for the place the document is in, such as On My iPhone, iCloud Drive, or a provider's folder, the app SHALL show a button at the bottom of the page, not an alert, `Allow Access to “<folder>”`, naming the folder that holds the document and every such file, and tapping it SHALL open the system folder picker in that folder.
+WHEN a page tries to load, other than through a link the owner taps (LINKS-7.3), a regular file that iOS keeps out of the app's reach and that lies in the document's location, the top folder the system folder picker shows for the place the document is in, such as On My iPhone, iCloud Drive, or a provider's folder, a symbolic link, be it the file or a folder on the way to it, counting as the place it leads to, as far as iOS lets the app follow it, and otherwise as its own place, the app SHALL show a button at the bottom of the page that reads `Allow Access` and names no folder, and SHALL show no alert until the owner taps it.
 
 #### Scenario: an image beside the document
 
 - **WHEN** `Notes/Trip.md` shows `images/photo.png`, and iOS keeps `images/photo.png` out of reach
-- **THEN** the button reads `Allow Access to “Notes”`, and tapping it opens the folder picker in `Notes`
+- **THEN** the page shows without the image, with the button `Allow Access` at the bottom and no alert
 
-#### Scenario: an image in a sibling folder
+#### Scenario: a script that clicks a link
 
-- **WHEN** `Trips/Notes/Trip.md` shows `../Shared/photo.png`, and iOS keeps it out of reach
-- **THEN** the button names `Trips`, which holds both the document and the image
+- **WHEN** a script in `Trips/Notes/Page.html` clicks the page's link to `../Days/Day 1.md`, which iOS keeps out of reach, with no tap by the owner
+- **THEN** the reader still shows `Page.html`, with the button `Allow Access` and no alert, and the button's alert (LOCALFILES-10.1) names `Trips`
+
+#### Scenario: a form's button
+
+- **WHEN** the owner taps the button of a form in `Trips/Notes/Page.html` that leads to `../Days/Day 1.md`, which iOS keeps out of reach
+- **THEN** the reader still shows `Page.html`, with the button `Allow Access` and no alert, and the button's alert (LOCALFILES-10.1) names `Trips`
+
+#### Scenario: a symbolic link to a file in the location
+
+- **WHEN** `Notes/Page.md` shows `photo.png`, a symbolic link beside it to `images/photo.png`, which iOS keeps out of reach
+- **THEN** the page shows the button `Allow Access`, and its alert (LOCALFILES-10.1) names `Notes`, also when the owner opened the page through a symbolic link to `Notes`
+
+#### Scenario: a symbolic link to another folder in the location
+
+- **WHEN** `Trips/Notes/Page.md` shows `photo.png`, a symbolic link beside it to `../Shared/photo.png`, in the same location, and iOS keeps that file out of reach, whether or not it lets the app see that it exists
+- **THEN** the button's alert (LOCALFILES-10.1) names `Trips`, which holds both the document and the place the link leads to, and names `Trips` again if the owner chooses `Notes` instead
+
+#### Scenario: a symbolic link the app can't follow yet
+
+- **WHEN** `Notes/Page.md` shows `private/photo.png`, a symbolic link to a file outside the document's location, and iOS keeps the app from seeing where the link leads
+- **THEN** the button's alert names `Notes`, for the link's own place; once the owner has chosen `Notes` and the app can follow the link, the image is missing and the button is gone
 
 ### Requirement: LOCALFILES-3.1 Granted folders
 
@@ -60,7 +80,7 @@ WHEN the owner chooses a folder in the folder picker, the reader SHALL reload th
 
 #### Scenario: grant, reload, relaunch
 
-- **WHEN** the owner taps `Allow Access to “Notes”` and chooses `Notes`
+- **WHEN** the owner taps `Allow Access`, then `Choose Folder`, and chooses `Notes`
 - **THEN** the page shows the image and no longer offers access; after Margin is closed and opened again, `Trip.md` shows the image without an offer
 
 #### Scenario: a missing image in the granted folder
@@ -141,7 +161,7 @@ WHEN the owner grants a folder that is already granted, the app SHALL keep the o
 
 ### Requirement: LOCALFILES-8.1 No offer the owner couldn't take
 
-IF a page tries to load something that is not a regular file, such as `/dev/null` or a pipe, whether or not the app can open it, or a regular file that iOS keeps out of the app's reach and that lies outside the document's location (LOCALFILES-2.2), such as a system file, THEN the app SHALL offer no folder access for it, and the reader SHALL answer as if it did not exist.
+IF a page tries to load something that is not a regular file, such as `/dev/null` or a pipe, whether or not the app can open it, or a regular file that iOS keeps out of the app's reach and that lies outside the document's location (LOCALFILES-2.3), such as a system file, THEN the app SHALL offer no folder access for it, and the reader SHALL answer as if it did not exist.
 
 #### Scenario: a device and a pipe
 
@@ -153,10 +173,15 @@ IF a page tries to load something that is not a regular file, such as `/dev/null
 - **WHEN** `Notes/Page.md` shows `loop.png`, a symbolic link to itself, and links to `loop.md`, a symbolic link to `there.md`, which links back to `loop.md`
 - **THEN** the image shows nothing, the link leads to a page reading `Margin can’t find “loop.md”.` (LINKS-6.1), as a link that leads nowhere does, and the app offers no folder access
 
+#### Scenario: a symbolic link that leads outside the location
+
+- **WHEN** `Notes/Page.md` shows `photo.png`, a symbolic link beside it to a file outside the document's location, such as in `/private/etc`, and `album/photo.png`, where `album` is a symbolic link to a folder outside it, and links to `x.md`, another link like `photo.png`, and iOS keeps all these files out of reach, whether or not it lets the app see that they exist
+- **THEN** neither image shows, the link leads to a page reading `Margin can’t find “x.md”.` (LINKS-6.1), and the app offers no folder access, so no alert names a folder the owner can't choose, such as `/`
+
 #### Scenario: beside a file it can offer
 
 - **WHEN** `Notes/Trip.md` shows `images/photo.png`, which iOS keeps out of reach, and also `/dev/null` and `/System/Library/CoreServices/SystemVersion.plist`
-- **THEN** the button reads `Allow Access to “Notes”`, the folder that holds the document and the photo, not a folder that also holds `/dev` or `/System`, and still does once the page has settled
+- **THEN** the button's alert (LOCALFILES-10.1) names `Notes`, the folder that holds the document and the photo, not a folder that also holds `/dev` or `/System`, also once the page has settled
 
 ### Requirement: LOCALFILES-9.1 Bookmarks saved twice before
 
@@ -166,3 +191,68 @@ WHEN Margin opens with more than one bookmark saved for a folder, as a version b
 
 - **WHEN** Margin opens with bookmarks saved for `Notes`, `Notes` again, a symbolic link to `Notes`, and `Other`
 - **THEN** the app keeps the first bookmark for `Notes` and the one for `Other`, both folders are still granted, and they stay two once Margin opens again
+
+### Requirement: LOCALFILES-10.1 An alert before the folder picker
+
+WHEN the owner taps `Allow Access`, the app SHALL show an alert titled `Allow access to “<folder>”?`, with the message `Next, choose the “<folder>” folder, so this page can load its files. A folder that contains it works as well.`, naming the deepest folder that holds the page shown, be it the document or one a link led to, and every file the button is for, or, if that page lies outside the document's location (LOCALFILES-2.3), the deepest that holds those files, and with two buttons: `Cancel`, which leaves the page and the `Allow Access` button as they were, and `Choose Folder`, which opens the system folder picker and asks it to start in that folder, though iOS may start it in another.
+
+#### Scenario: the document's own folder
+
+- **WHEN** `Notes/Trip.md` shows `images/photo.png`, which iOS keeps out of reach, and the owner taps `Allow Access`
+- **THEN** the alert asks `Allow access to “Notes”?` and says `Next, choose the “Notes” folder, so this page can load its files. A folder that contains it works as well.`
+
+#### Scenario: a sibling folder
+
+- **WHEN** `Trips/Notes/Trip.md` shows `../Shared/photo.png`, which iOS keeps out of reach, and the owner taps `Allow Access`
+- **THEN** the alert names `Trips`, which holds both the document and the image
+
+#### Scenario: Cancel, then Choose Folder
+
+- **WHEN** the owner taps `Cancel` in that alert, then `Allow Access` again, then `Choose Folder`
+- **THEN** after `Cancel` the page and the button are as they were, and no folder picker opens; the second time the folder picker opens, in `Trips` where iOS starts it in the folder the app asks for
+
+#### Scenario: a page in another location
+
+- **WHEN** `Trips/Notes/Page.html`, in On My iPhone, links to `Plan.html`, in a folder in iCloud Drive that the owner granted before, and `Plan.html` shows `photos/photo.png` and `maps/map.png` from `Trips/Shared`, which iOS keeps out of reach, and the owner taps the link, then `Allow Access`
+- **THEN** the alert names `Shared`, the deepest folder that holds both images, and once the owner has chosen it, `Plan.html` shows them, and the button is gone
+
+### Requirement: LOCALFILES-11.1 Another folder than the one named
+
+WHEN the owner, asked for a folder by the button's alert (LOCALFILES-10.1), chooses another one, the app SHALL keep the grant (LOCALFILES-3.1), the page SHALL load every file the chosen folder holds, and the `Allow Access` button SHALL be gone if that is all of them, as in a folder that contains the one named, and otherwise stay, and ask again when tapped, except for a file that a script or a form's button led to, for which the button comes back only once the page tries to load it again.
+
+#### Scenario: a folder with some of the files, then one that contains them all
+
+- **WHEN** `Trips/Notes/Trip.md` shows `images/photo.png` and `../Shared/map.png`, both out of reach, the alert names `Trips`, and the owner chooses `Notes`; then taps `Allow Access` again, and chooses the folder that contains `Trips`
+- **THEN** after `Notes` the page shows the photo but not the map, the button is still there, and its alert names `Trips` again; after the second folder the page shows both, and the button is gone
+
+#### Scenario: a script's link, and a folder without its file
+
+- **WHEN** a script in `Trips/Notes/Page.html` clicks the page's link to `../Days/Day 1.md`, which iOS keeps out of reach, the button's alert names `Trips`, and the owner chooses `Notes`; then the script clicks the link again
+- **THEN** after `Notes` the reader still shows `Page.html`, without the button; after the second click the button is back, and its alert names `Trips` again
+
+### Requirement: LOCALFILES-12.1 No button while finding
+
+WHILE the system find bar is shown (READING-5.1), the app SHALL hide the `Allow Access` button, and SHALL show it again once the find bar closes, if a file is still out of reach.
+
+#### Scenario: Find, then done
+
+- **WHEN** a page shows `Allow Access`, and the owner chooses Find, types a word, and closes the find bar
+- **THEN** the button is gone from when the find bar shows until it closes, and is back after that
+
+### Requirement: LOCALFILES-13.1 (manual) The button in Liquid Glass
+
+The app SHALL draw the `Allow Access` button in Liquid Glass, the system's style from iOS 26 on, as iOS draws the toolbar's buttons.
+
+#### Scenario: over a long page
+
+- **WHEN** the owner scrolls a long document that shows `Allow Access`, in light mode and in dark mode
+- **THEN** the page's text shows through the button's glass as it passes under it, and `Allow Access` stays readable
+
+### Requirement: LOCALFILES-14.1 The page's last line clears the button
+
+WHILE a page shows the `Allow Access` button, the app SHALL let the owner scroll the page far enough that its last line stands clear of the button, above it.
+
+#### Scenario: the end of a long page
+
+- **WHEN** a page longer than the screen shows `Allow Access`, and the owner scrolls to its end
+- **THEN** the page comes to rest with its last line above the button, also after the owner has opened and closed the find bar

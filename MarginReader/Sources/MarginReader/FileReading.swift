@@ -1,3 +1,4 @@
+import FileProvider
 import Foundation
 
 /// The one way the reader reads a file from disk: the document, or a file its page loads.
@@ -10,9 +11,10 @@ enum FileReading {
     /// (LOCALFILES-8.1). A folder there throws an error that is neither missing nor out of reach,
     /// so a link to it shows that the reader can't show it.
     ///
-    /// A regular file iOS keeps out of reach in the document's location still throws iOS's own
-    /// error, so its folder is offered (LOCALFILES-2.2); anything else, including a file the app
-    /// can read anywhere else, is answered as missing.
+    /// A regular file iOS keeps out of reach in the document's location throws iOS's own error, so
+    /// its folder is offered (LOCALFILES-2.3). The document, or a file in one of those places, that is
+    /// there and can't be read for any other reason throws ``UnreadableFile``. Anything else,
+    /// including a file the app can read anywhere else, is answered as missing.
     static func data(of file: URL, document: URL, grants: FolderGrants) throws -> Data {
         try data(of: file, document: document, grants: grants, betweenCheckAndRead: {})
     }
@@ -28,52 +30,91 @@ enum FileReading {
     ) throws -> Data {
         #if DEBUG
             if SandboxSimulation.isOn, !SandboxSimulation.allows(file, document: document, grants: grants) {
-                throw outOfReachOrMissing(file, document: document)
+                throw refused(file, document: document, grants: grants)
             }
         #endif
         if file.standardizedFileURL == document.standardizedFileURL {
             let scoped = document.startAccessingSecurityScopedResource()
             defer { if scoped { document.stopAccessingSecurityScopedResource() } }
-            return try Data(contentsOf: document)
+            do {
+                return try Data(contentsOf: document)
+            } catch let error where !isMissing(error) {
+                throw UnreadableFile(document, because: error)
+            }
         }
         // Non-blocking, so opening a pipe doesn't wait for a writer.
         let descriptor = open(file.path, O_RDONLY | O_NONBLOCK | O_CLOEXEC)
         guard descriptor >= 0 else {
-            let code = errno
-            if code == EPERM || code == EACCES { throw outOfReachOrMissing(file, document: document) }
-            throw missing(file)
+            throw notOpened(file, errno, document: document, grants: grants)
         }
         defer { close(descriptor) }
         var info = stat()
         var path = [CChar](repeating: 0, count: Int(MAXPATHLEN))
         guard fstat(descriptor, &info) == 0, fcntl(descriptor, F_GETPATH, &path) != -1 else { throw missing(file) }
         let place = RealPlace(resolvedPath: String(cString: path))
-        guard
-            place.isIn(document.deletingLastPathComponent()) || place.isIn(marginsOwnFolder)
-                || grants.reallyHold(place)
-        else { throw missing(file) }
+        guard mayRead(place, document: document, grants: grants) else { throw missing(file) }
         switch info.st_mode & S_IFMT {
         case S_IFREG: break
         case S_IFDIR: throw POSIXError(.EISDIR, userInfo: [NSURLErrorKey: file, NSFilePathErrorKey: file.path])
         default: throw missing(file)
         }
         try betweenCheckAndRead()
-        return try FileHandle(fileDescriptor: descriptor, closeOnDealloc: false).readToEnd() ?? Data()
+        do {
+            return try FileHandle(fileDescriptor: descriptor, closeOnDealloc: false).readToEnd() ?? Data()
+        } catch {
+            throw UnreadableFile(file, because: self.error(.fileReadUnknown, file, underlying: error))
+        }
     }
 
-    /// iOS's error for a file it keeps out of reach, when that file is one whose folder the owner
-    /// could grant: a regular file in the document's location (LOCALFILES-2.2). Anything else is
-    /// missing (LOCALFILES-8.1).
-    private static func outOfReachOrMissing(_ file: URL, document: URL) -> CocoaError {
+    /// Whether a page of `document` may read what really is at `place` (LOCALFILES-5.1).
+    private static func mayRead(_ place: RealPlace, document: URL, grants: FolderGrants) -> Bool {
+        place.isIn(document.deletingLastPathComponent()) || place.isIn(marginsOwnFolder) || grants.reallyHold(place)
+    }
+
+    /// The error for a file that `open` fails for with `code`.
+    static func notOpened(_ file: URL, _ code: Int32, document: URL, grants: FolderGrants) -> any Error {
+        switch code {
+        case EPERM, EACCES: return refused(file, document: document, grants: grants)
+        // Nothing is there, or a symbolic link leads nowhere or in a circle (LINKS-15.1).
+        case ENOENT, ENOTDIR, ELOOP, ENAMETOOLONG: return missing(file)
+        default:
+            // The file is there, as when its download fails (DOCUMENTS-14.1), which the reader says
+            // only of a file a page may read.
+            guard isRegular(file), let place = RealPlace(file), mayRead(place, document: document, grants: grants)
+            else { return missing(file) }
+            let error = NSError(domain: NSPOSIXErrorDomain, code: Int(code))
+            return UnreadableFile(file, because: self.error(.fileReadUnknown, file, underlying: error))
+        }
+    }
+
+    /// The error for a file iOS refuses the app. A regular file in a granted folder or in Margin's own
+    /// can't be read, as no folder is left to ask for (LINKS-15.1). Another one in the document's
+    /// location is out of reach, and gets iOS's own error, as the owner could grant its folder
+    /// (LOCALFILES-2.3). Anything else is missing (LOCALFILES-8.1). A symbolic link counts as the place it
+    /// leads to, as far as the app can follow it (``FolderGrants/canonicalComponents(_:)``).
+    private static func refused(_ file: URL, document: URL, grants: FolderGrants) -> any Error {
+        guard isRegular(file) else { return missing(file) }
+        let error = error(.fileReadNoPermission, file)
+        if grants.covers(file) || FolderGrants.folder(marginsOwnFolder, holds: file) {
+            return UnreadableFile(file, because: error)
+        }
+        return isInLocation(file, of: document) ? error : missing(file)
+    }
+
+    /// Whether `file` is a regular file, as far as the app can tell: a file iOS keeps out of reach
+    /// usually can't be looked at either, and counts as one.
+    private static func isRegular(_ file: URL) -> Bool {
         var info = stat()
-        // A file iOS keeps out of reach usually can't be looked at either: it counts as regular.
-        let isRegular = stat(file.path, &info) != 0 || info.st_mode & S_IFMT == S_IFREG
-        guard isRegular, isInLocation(file, of: document) else { return missing(file) }
-        return CocoaError(.fileReadNoPermission, userInfo: [NSURLErrorKey: file, NSFilePathErrorKey: file.path])
+        return stat(file.path, &info) != 0 || info.st_mode & S_IFMT == S_IFREG
     }
 
-    private static func missing(_ file: URL) -> CocoaError {
-        CocoaError(.fileReadNoSuchFile, userInfo: [NSURLErrorKey: file, NSFilePathErrorKey: file.path])
+    private static func missing(_ file: URL) -> CocoaError { error(.fileReadNoSuchFile, file) }
+
+    /// iOS's own error for `file`, whose description names it.
+    private static func error(_ code: CocoaError.Code, _ file: URL, underlying: (any Error)? = nil) -> CocoaError {
+        var userInfo: [String: Any] = [NSURLErrorKey: file, NSFilePathErrorKey: file.path]
+        userInfo[NSUnderlyingErrorKey] = underlying
+        return CocoaError(code, userInfo: userInfo)
     }
 
     /// The folders that start a location: a file provider's folder, which holds On My iPhone or a
@@ -82,13 +123,15 @@ enum FileReading {
     static let locationFolderNames: Set<String> = ["File Provider Storage", "Mobile Documents"]
 
     /// Whether `file` lies in the document's location: the top folder the system folder picker
-    /// shows for the place the document is in (LOCALFILES-2.2). Found from the path: the nearest
+    /// shows for the place the document is in (LOCALFILES-2.3). Found from the path: the nearest
     /// folder above the document named in ``locationFolderNames``, or else the document's own
     /// folder. The system's own answer, from the file provider, is left to a device check.
     static func isInLocation(_ file: URL, of document: URL) -> Bool {
-        let folder = document.deletingLastPathComponent().standardizedFileURL.pathComponents
+        guard let folder = FolderGrants.canonicalComponents(document.deletingLastPathComponent()),
+            let file = FolderGrants.canonicalComponents(file)
+        else { return false }
         let top = folder.lastIndex(where: locationFolderNames.contains).map { Array(folder[...$0]) } ?? folder
-        return file.standardizedFileURL.pathComponents.starts(with: top)
+        return file.starts(with: top)
     }
 
     /// Margin's own folder, the app's Documents folder, which Files shows as On My iPhone › Margin.
@@ -98,27 +141,71 @@ enum FileReading {
 
     /// Whether `error` means the file does not exist.
     static func isMissing(_ error: any Error) -> Bool {
-        let error = error as NSError
-        if error.domain == NSCocoaErrorDomain, error.code == CocoaError.fileReadNoSuchFile.rawValue {
-            return true
+        chain(error).contains {
+            $0.domain == NSCocoaErrorDomain && $0.code == CocoaError.fileReadNoSuchFile.rawValue
+                || $0.domain == NSPOSIXErrorDomain && $0.code == Int(ENOENT)
         }
-        if error.domain == NSPOSIXErrorDomain, error.code == Int(ENOENT) {
-            return true
-        }
-        return (error.userInfo[NSUnderlyingErrorKey] as? NSError).map(isMissing) ?? false
     }
 
     /// Whether `error` means iOS keeps the file out of the app's reach, as opposed to the file not
     /// existing or not being readable for another reason.
     static func isOutOfReach(_ error: any Error) -> Bool {
-        let error = error as NSError
-        if error.domain == NSCocoaErrorDomain, error.code == CocoaError.fileReadNoPermission.rawValue {
-            return true
+        chain(error).contains {
+            $0.domain == NSCocoaErrorDomain && $0.code == CocoaError.fileReadNoPermission.rawValue
+                || $0.domain == NSPOSIXErrorDomain && [Int(EPERM), Int(EACCES)].contains($0.code)
         }
-        if error.domain == NSPOSIXErrorDomain, error.code == Int(EPERM) || error.code == Int(EACCES) {
-            return true
+    }
+
+    /// Whether `error` means a file's contents couldn't be downloaded (DOCUMENTS-14.1): the network or
+    /// the file's provider can't be reached, or the system gave up waiting for the contents, which a
+    /// read of such a file reports as a time-out or a deadlock.
+    static func isFailedDownload(_ error: any Error) -> Bool {
+        chain(error).contains {
+            switch $0.domain {
+            case NSURLErrorDomain: networkErrors.contains(URLError.Code(rawValue: $0.code))
+            case NSFileProviderErrorDomain: $0.code == NSFileProviderError.serverUnreachable.rawValue
+            case NSCocoaErrorDomain:
+                [CocoaError.ubiquitousFileUnavailable, .ubiquitousFileUbiquityServerNotAvailable]
+                    .contains(CocoaError.Code(rawValue: $0.code))
+            case NSPOSIXErrorDomain: [Int(ETIMEDOUT), Int(EDEADLK)].contains($0.code)
+            default: false
+            }
         }
-        return (error.userInfo[NSUnderlyingErrorKey] as? NSError).map(isOutOfReach) ?? false
+    }
+
+    private static let networkErrors: Set<URLError.Code> = [
+        .notConnectedToInternet, .networkConnectionLost, .timedOut, .cannotFindHost, .cannotConnectToHost,
+        .dnsLookupFailed, .dataNotAllowed, .internationalRoamingOff,
+    ]
+
+    /// `error`, then the errors under it, which say what caused it.
+    static func chain(_ error: any Error) -> [NSError] {
+        [error as NSError] + (error as NSError).underlyingErrors.flatMap(chain)
+    }
+}
+
+/// A file that is there and that the reader can't read, although no folder the owner could grant would
+/// help: the document itself, or a file a page of it may read (LOCALFILES-5.1). It is neither missing
+/// nor out of reach, so the reader says why and offers no folder (DOCUMENTS-12.1, LINKS-15.1).
+struct UnreadableFile: Error {
+    /// Why, as the page says it (DOCUMENTS-13.1, DOCUMENTS-14.1).
+    let reason: String
+
+    init(_ file: URL, because error: any Error) {
+        if FileReading.isOutOfReach(error) {
+            reason = MessagePage.noPermission
+        } else if FileReading.isFailedDownload(error) || Self.isNotOnTheDevice(file) {
+            reason = MessagePage.notDownloaded
+        } else {
+            reason = error.localizedDescription
+        }
+    }
+
+    /// Whether only the name and size of `file` are on the device, and its contents still with iCloud
+    /// Drive or another provider.
+    private static func isNotOnTheDevice(_ file: URL) -> Bool {
+        var info = stat()
+        return stat(file.path, &info) == 0 && info.st_flags & UInt32(SF_DATALESS) != 0
     }
 }
 

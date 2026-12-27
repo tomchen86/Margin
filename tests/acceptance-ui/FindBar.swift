@@ -44,6 +44,13 @@ extension DocumentBrowser {
         find.tap()
     }
 
+    /// Closes the system find bar with its own button, and returns once it has closed.
+    func closeFindBar(file: StaticString = #filePath, line: UInt = #line) {
+        app.assertSystem(.findDone, "the find bar can be closed", timeout: 10, file: file, line: line).tap()
+        XCTAssertTrue(
+            app.system(.findField).waitForNonExistence(timeout: 10), "the find bar closes", file: file, line: line)
+    }
+
     /// Checks that the system find bar is open, types `text`, and waits for it to report `count`.
     func assertFinds(_ text: String, count: String, file: StaticString = #filePath, line: UInt = #line) {
         let field = app.assertSystem(.findField, "the system find bar opens", timeout: 10, file: file, line: line)
