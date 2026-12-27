@@ -256,3 +256,36 @@ WHILE a page shows the `Allow Access` button, the app SHALL let the owner scroll
 
 - **WHEN** a page longer than the screen shows `Allow Access`, and the owner scrolls to its end
 - **THEN** the page comes to rest with its last line above the button, also after the owner has opened and closed the find bar
+
+### Requirement: LOCALFILES-15.1 A document in another app's folder
+
+WHILE the document is in another app's folder, one of those that Files and the folder picker list in On My iPhone under an app's name, the document's location (LOCALFILES-2.3) SHALL be that folder, wherever iOS keeps it: the app offers access for a file anywhere in it, as in iCloud Drive, and for no file outside it, be it in the rest of what that app keeps, in another app's folder, or in a folder that holds both, each of which the reader answers as if it did not exist (LOCALFILES-8.1).
+
+#### Scenario: a sibling folder
+
+- **WHEN** `Trips/Notes/Trip.md` in another app's folder, which iOS keeps as `Documents` beside that app's `Library`, shows `../Shared/photo.png` and links to `../Days/Day 1.md`, iOS keeps both out of reach, and the owner taps `Allow Access`, then `Cancel`, then the link
+- **THEN** the button's alert (LOCALFILES-10.1) names `Trips`, and the link's asks `Allow access to “Day 1.md”?` (LINKS-7.3), naming `Trips` too
+
+#### Scenario: what the app keeps for itself, and another app's folder
+
+- **WHEN** `Notes/Page.html` in another app's folder shows `../../Library/photo.png`, from that app's own storage, as such, spelled `..%2F..%2FLibrary%2Fphoto.png`, and through symbolic links in `Notes`, an image from another app's folder, and one from the folder that holds both apps' storage, and links to `../../Library/Note.md`
+- **THEN** no image shows, the page has no `Allow Access` button, and the link leads to a page reading `Margin can’t find “Note.md”.` (LINKS-6.1)
+
+#### Scenario: beside a file it can offer
+
+- **WHEN** `Trips/Notes/Trip.md` in another app's folder shows `../Shared/photo.png` and also `../../../Library/private.png`, from that app's own storage
+- **THEN** the button's alert names `Trips`, not a folder that also holds `Library`
+
+#### Scenario: a folder the owner named Documents
+
+- **WHEN** `Trips/Documents/Page.md`, in On My iPhone or in iCloud Drive, not in another app's folder, shows `../Shared/photo.png`, which iOS keeps out of reach
+- **THEN** the button's alert names `Trips`: a folder is not another app's for being called `Documents`
+
+### Requirement: LOCALFILES-16.1 (manual) Offers on a device, wherever the document is
+
+WHEN the owner, on a device, opens a document that shows an image from a folder beside its own, be it in On My iPhone, in another app's folder there, in iCloud Drive, or in another provider's folder, the app SHALL offer access to the folder that holds both and, once the owner has chosen it, SHALL show the image, also after Margin is closed and opened again.
+
+#### Scenario: a sibling folder in each place
+
+- **WHEN** `Trips/Notes/Trip.md`, showing `../Shared/photo.png`, is opened from each of On My iPhone, another app's folder there, iCloud Drive, and a provider such as Google Drive, and the owner taps `Allow Access`, `Choose Folder`, and chooses `Trips`
+- **THEN** each time the alert names `Trips`, the folder picker lets the owner choose it, and the image shows; opened again after Margin was closed, `Trip.md` shows it with no `Allow Access`

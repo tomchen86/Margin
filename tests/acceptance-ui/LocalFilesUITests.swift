@@ -252,6 +252,27 @@ final class LocalFilesUITests: XCTestCase {
         assertClearsTheButtonAtTheEnd(last, swipes: 2, in: browser)
     }
 
+    func test_LOCALFILES_15_1_asksForAFolderInAnotherAppsFolder() throws {
+        let browser = try DocumentBrowser.filesInAnotherAppsFolder(
+            [
+                "Trips/Notes/Trip.md": Data(
+                    "# Trip\n\nGuava orchard: [day one](<../Days/Day 1.md>)\n\n![photo](../Shared/photo.png)\n".utf8),
+                "Trips/Shared/photo.png": DocumentBrowser.photo(),
+                "Trips/Days/Day 1.md": Data("# Day 1\n\nMango orchard\n".utf8),
+            ],
+            arguments: DocumentBrowser.deviceSandbox)
+        browser.launchOpening("Trips/Notes/Trip.md")
+        XCTAssertTrue(browser.readerShows("Guava orchard"), "the reader shows Trip.md")
+        assertOffersAccessAtTheBottom(in: browser)
+        browser.accessOffer.tap()
+        browser.assertAsksForAccess(to: "Trips", saying: DocumentBrowser.pageMessage(naming: "Trips"))
+        browser.tapInAlert("Cancel")
+        let link = browser.app.webViews.links["day one"].firstMatch
+        XCTAssertTrue(link.waitForExistence(timeout: 10), "the page links to Day 1.md")
+        link.tap()
+        browser.assertAsksForAccess(to: "Day 1.md", saying: DocumentBrowser.linkMessage(naming: "Trips"))
+    }
+
     /// Swipes the page up `swipes` times, which has to reach its end, and checks that `last`, its last
     /// line, rests in sight and above the `Allow Access` button.
     private func assertClearsTheButtonAtTheEnd(

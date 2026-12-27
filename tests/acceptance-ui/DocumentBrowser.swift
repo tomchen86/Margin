@@ -32,10 +32,23 @@ struct DocumentBrowser {
     /// ``launch(with:arguments:file:line:)`` does, without launching the app: ``launchOpening(_:)``
     /// launches it, in English with `arguments` added, with one of the files open.
     static func files(_ files: [String: Data], arguments: [String] = []) throws -> DocumentBrowser {
+        try Self.files(files, in: try onMyIPhone(), arguments: arguments)
+    }
+
+    static func files(_ files: [String: String], arguments: [String] = []) throws -> DocumentBrowser {
+        try Self.files(files.mapValues { Data($0.utf8) }, arguments: arguments)
+    }
+
+    /// Puts `files` into a new folder in the test runner's own Documents folder, as ``files(_:arguments:)`` puts them
+    /// into one in On My iPhone. The runner is an app of its own, so to Margin this is another app's folder.
+    static func filesInAnotherAppsFolder(_ files: [String: Data], arguments: [String] = []) throws -> DocumentBrowser {
+        try Self.files(files, in: .documentsDirectory, arguments: arguments)
+    }
+
+    private static func files(_ files: [String: Data], in storage: URL, arguments: [String]) throws -> DocumentBrowser {
         _ = keyboardIsDetached
         let app = XCUIApplication()
         app.launchArguments += ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"] + arguments
-        let storage = try onMyIPhone()
         // Earlier runs leave their folders behind on a reused simulator.
         for old in try FileManager.default.contentsOfDirectory(at: storage, includingPropertiesForKeys: nil)
         where old.lastPathComponent.hasPrefix(folderPrefix) {
@@ -49,10 +62,6 @@ struct DocumentBrowser {
             try contents.write(to: url)
         }
         return DocumentBrowser(app: app, folder: folder)
-    }
-
-    static func files(_ files: [String: String], arguments: [String] = []) throws -> DocumentBrowser {
-        try Self.files(files.mapValues { Data($0.utf8) }, arguments: arguments)
     }
 
     /// Asked for the first time in a run, before the app launches, presses Escape on the Home Screen, where it does
