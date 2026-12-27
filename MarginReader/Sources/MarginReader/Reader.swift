@@ -540,8 +540,13 @@ struct LinkDecider: WebPage.NavigationDeciding {
         for action: WebPage.NavigationAction, preferences: inout WebPage.NavigationPreferences
     ) async -> WKNavigationActionPolicy {
         guard let url = action.request.url else { return .cancel }
-        // A frame loads what its page's policy lets it load, in the page.
-        if let target = action.target, !target.isMainFrame { return .allow }
+        // A frame loads what its page's policy lets it load, in the page. One at the page's own address is answered as
+        // the page is (``ReaderSchemeHandler``), so a script that gives its page a folder's address could read there
+        // whether the folder exists (LOCALFILES-8.1). A page that frames itself is a file the reader has shown.
+        if let target = action.target, !target.isMainFrame {
+            let isThePages = action.request.mainDocumentURL.map { ReaderScheme.sameResource($0, url) } ?? false
+            return isThePages && !navigation.messages.hasShown(ReaderScheme.file(for: url)) ? .cancel : .allow
+        }
         guard url.scheme == ReaderScheme.name else {
             if url.scheme == "about" { return .allow }
             await leave(for: url, by: action)

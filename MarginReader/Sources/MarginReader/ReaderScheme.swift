@@ -270,19 +270,23 @@ struct ReaderSchemeHandler: URLSchemeHandler {
     }
 }
 
-/// The files whose page, the last time a link led to them, was a message in place of the file.
+/// Whether the page of each file, the last time a link led to it, was a message in place of the file.
 final class MessagePages: Sendable {
-    private let files = Mutex<Set<URL>>([])
+    private let files = Mutex<[URL: Bool]>([:])
 
     func record(_ file: URL, isMessage: Bool) {
         let file = file.standardizedFileURL
-        files.withLock { files in
-            if isMessage { files.insert(file) } else { files.remove(file) }
-        }
+        files.withLock { $0[file] = isMessage }
     }
 
     func contains(_ file: URL) -> Bool {
         let file = file.standardizedFileURL
-        return files.withLock { $0.contains(file) }
+        return files.withLock { $0[file] == true }
+    }
+
+    /// Whether the page of `file` was the file, and not a message or no page at all.
+    func hasShown(_ file: URL) -> Bool {
+        let file = file.standardizedFileURL
+        return files.withLock { $0[file] == false }
     }
 }
