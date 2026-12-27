@@ -51,6 +51,15 @@ enum ReaderScheme {
     static func appURL(_ name: String) -> URL {
         URL(string: "\(Self.name)://\(appHost)/\(name)")!
     }
+
+    /// Where the `Try Again` button of a ``MessagePage`` goes. Nothing is there: the page's navigation
+    /// decider reads the file again instead (DOCUMENTS-15.1, VIEW-18.1).
+    static let tryAgain = appURL("try-again")
+
+    /// Whether `url` is ``tryAgain``, to which the button's form adds an empty query.
+    static func isTryAgain(_ url: URL) -> Bool {
+        url.scheme == name && url.host() == appHost && url.path() == tryAgain.path()
+    }
 }
 
 /// Answers the page's `margin://` requests in the process that shows it, which holds the access to
@@ -62,9 +71,10 @@ struct ReaderSchemeHandler: URLSchemeHandler {
     let onlyTheDocument: Bool
     /// The pages served in place of a linked file, which show a message rather than a file.
     let messages: MessagePages
-    /// Called with each file a page tried to load that iOS keeps out of the app's reach, and the
-    /// ``ReaderScheme/resourceKey(_:)`` of that page.
-    let outOfReach: @Sendable (URL, String) -> Void
+    /// Called with each file a page tried to load that iOS keeps out of the app's reach, the
+    /// ``ReaderScheme/resourceKey(_:)`` of that page, and whether the file was to be the page itself, as
+    /// for a link, so that the page before it still shows.
+    let outOfReach: @Sendable (_ file: URL, _ page: String, _ asPage: Bool) -> Void
 
     func reply(for request: URLRequest) -> AsyncThrowingStream<URLSchemeTaskResult, any Error> {
         let documentURL = documentURL
@@ -86,7 +96,8 @@ struct ReaderSchemeHandler: URLSchemeHandler {
                             asPage: asPage)
                     } catch let error where url.host() == ReaderScheme.fileHost && FileReading.isOutOfReach(error) {
                         outOfReach(
-                            ReaderScheme.file(for: url), ReaderScheme.resourceKey(request.mainDocumentURL ?? url))
+                            ReaderScheme.file(for: url), ReaderScheme.resourceKey(request.mainDocumentURL ?? url),
+                            asPage)
                         throw error
                     }
                     if asPage, url.host() == ReaderScheme.fileHost {
@@ -118,7 +129,8 @@ struct ReaderSchemeHandler: URLSchemeHandler {
 
     /// What the handler answers for `url`. With `asPage`, a `margin://file/` URL for a file other
     /// than the document is a link the page follows, answered with a page for that file. With
-    /// `onlyTheDocument`, no file but the document is read, and a document gone gets a message.
+    /// `onlyTheDocument`, no file but the document is read. A document that is gone or can't be read
+    /// gets a message.
     static func contents(
         of url: URL, documentURL: URL, grants: FolderGrants, onlyTheDocument: Bool = false, asPage: Bool = false
     ) throws -> Resource {
@@ -126,17 +138,17 @@ struct ReaderSchemeHandler: URLSchemeHandler {
         case ReaderScheme.appHost:
             return try bundledFile(url.path(percentEncoded: false))
         case ReaderScheme.fileHost where ReaderScheme.isPage(url, of: documentURL):
+            let name = documentURL.lastPathComponent
             let document: Data
             do {
                 document = try FileReading.data(of: documentURL, document: documentURL, grants: grants)
-            } catch let error where onlyTheDocument && FileReading.isMissing(error) {
-                // A shared file deleted before the sheet opened (VIEW-13.1). The app opens only
-                // files the document browser lists.
-                return message(
-                    MessagePage.cannotFind(documentURL.lastPathComponent), title: documentURL.lastPathComponent)
+            } catch let error as UnreadableFile {
+                return message(MessagePage.cannotOpen(name), reason: error.reason, title: name)
+            } catch let error where FileReading.isMissing(error) {
+                return message(MessagePage.cannotFind(name), title: name)
             }
             return page(
-                for: document, kind: DocumentKind(documentURL: documentURL), title: documentURL.lastPathComponent,
+                for: document, kind: DocumentKind(documentURL: documentURL), title: name,
                 showingSource: url.query() == ReaderScheme.sourceQuery)
         case ReaderScheme.fileHost where onlyTheDocument:
             // Reported as missing, not out of reach, so no folder is offered.
@@ -175,8 +187,8 @@ struct ReaderSchemeHandler: URLSchemeHandler {
     }
 
     /// The page for a file a link leads to: a document as the document browser would show it, an
-    /// image or other media as it is, or a message for a file the reader can't show or can't find.
-    /// A file out of reach throws, so the page stays and the reader offers its folder (LINKS-7.2).
+    /// image or other media as it is, or a message for a file the reader can't show, find, or open.
+    /// A file out of reach throws, so the page stays and the app asks for its folder (LINKS-7.3).
     private static func linkedPage(_ file: URL, documentURL: URL, grants: FolderGrants, query: String?) throws
         -> Resource
     {
@@ -188,8 +200,10 @@ struct ReaderSchemeHandler: URLSchemeHandler {
             throw error
         } catch let error where FileReading.isMissing(error) {
             return message(MessagePage.cannotFind(name), title: name)
+        } catch let error as UnreadableFile where LinkedFile(file) != .unshowable {
+            return message(MessagePage.cannotOpen(name), reason: error.reason, title: name)
         } catch {
-            // A folder, or a file that can't be read for another reason.
+            // A folder, or a file of a kind the reader doesn't show, which reading it wouldn't change.
             return message(MessagePage.cannotShow(name), title: name)
         }
         switch LinkedFile(file) {
@@ -202,8 +216,8 @@ struct ReaderSchemeHandler: URLSchemeHandler {
         }
     }
 
-    private static func message(_ text: String, title: String) -> Resource {
-        let page = MessagePage.html(text, title: title)
+    private static func message(_ text: String, reason: String? = nil, title: String) -> Resource {
+        let page = MessagePage.html(text, reason: reason, title: title)
         return Resource(data: Data(page.utf8), mimeType: "text/html", textEncoding: "utf-8", isMessage: true)
     }
 

@@ -6,7 +6,9 @@ import Testing
 /// How an HTML document is served: which charset declarations the prescan finds, and where the
 /// viewport tag goes when a document has none.
 @Suite struct HTMLPageTests {
-    @Test(arguments: [
+    /// Heads that declare a charset, and the encoding the prescan finds. Typed, as the compiler gives
+    /// up on a list this long that it has to find the type of.
+    static let declaring: [(String, String)] = [
         (#"<!doctype html><meta charset="windows-1252">"#, "windows-1252"),
         (#"<META CHARSET=shift_jis>"#, "shift_jis"),
         (#"<meta http-equiv="Content-Type" content="text/html; charset=iso-8859-1">"#, "windows-1252"),
@@ -55,12 +57,15 @@ import Testing
         // A <meta> wins over it, and an unknown <meta> label leaves it standing.
         (#"<?xml version="1.0" encoding="koi8-r"?><meta charset="windows-1252">"#, "windows-1252"),
         (#"<?xml version="1.0" encoding="koi8-r"?><meta charset="bogus">"#, "koi8-r"),
-    ])
+    ]
+
+    @Test(arguments: declaring)
     func findsADeclaredCharset(_ head: String, _ encoding: String) {
         #expect(HTMLPage.declaredEncoding(Data(head.utf8)) == encoding)
     }
 
-    @Test(arguments: [
+    /// Heads in which the prescan finds no charset it knows.
+    static let declaringNothing: [String] = [
         "<!doctype html><p>No declaration</p>",
         #"<meta name="description" content="Notes">"#,
         #"<meta http-equiv="refresh" content="5">"#,
@@ -94,7 +99,9 @@ import Testing
         #"<?xml version="1.0" encoding="bogus"?>"#,
         #"<?xml version="1.0" encoding="koi8-r?>"#,
         #"<?xml version="1.0"?><p encoding="koi8-r">"#,
-    ])
+    ]
+
+    @Test(arguments: declaringNothing)
     func findsNoDeclaration(_ head: String) {
         #expect(HTMLPage.declaredEncoding(Data(head.utf8)) == nil)
     }

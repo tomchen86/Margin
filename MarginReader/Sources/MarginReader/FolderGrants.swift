@@ -65,7 +65,8 @@ public final class FolderGrants: Sendable {
         folders.withLock { $0.append(folder) }
     }
 
-    /// Whether a granted folder holds `file`, directly or in a subfolder.
+    /// Whether a granted folder holds `file`, directly or in a subfolder, by the place a symbolic link
+    /// leads to (``canonicalComponents(_:)``).
     public func covers(_ file: URL) -> Bool {
         folders.withLock { $0.contains { Self.folder($0, holds: file) } }
     }
@@ -77,19 +78,53 @@ public final class FolderGrants: Sendable {
 
     /// Whether `file` is `folder` itself or lies anywhere below it.
     static func folder(_ folder: URL, holds file: URL) -> Bool {
-        let folder = canonicalComponents(folder)
-        return canonicalComponents(file).starts(with: folder)
+        guard let folder = canonicalComponents(folder), let file = canonicalComponents(file) else { return false }
+        return file.starts(with: folder)
     }
 
     /// Where `folder` really is (``RealPlace``), or its ``canonicalComponents(_:)`` if the system
     /// can't resolve it, so that two spellings of one folder are one grant.
     static func place(of folder: URL) -> [String] {
-        RealPlace(folder)?.components ?? canonicalComponents(folder)
+        RealPlace(folder)?.components ?? canonicalComponents(folder) ?? folder.pathComponents
     }
 
     /// The path's components, with `.`, `..`, symbolic links, and a leading `/private` resolved,
     /// so two spellings of one place compare equal.
-    static func canonicalComponents(_ url: URL) -> [String] {
-        url.standardizedFileURL.resolvingSymlinksInPath().pathComponents
+    ///
+    /// Each link the app can read, be it the file or a folder on the way, is followed by hand to the path
+    /// it holds, since `realpath` and Foundation give up when iOS keeps the app from looking there. A part
+    /// of the path the app can't look at counts as it is written (LOCALFILES-2.3). Nil past as many links
+    /// as the system follows, as for links in a circle, which lead nowhere.
+    ///
+    /// This decides which folder to ask for. What a page may read goes by ``RealPlace`` (LOCALFILES-5.1).
+    static func canonicalComponents(_ url: URL) -> [String]? {
+        /// The parts of `path`, the last one first; "/" stands for the root.
+        func parts(_ path: String) -> [String] {
+            path.split(separator: "/").reversed().map(String.init) + (path.hasPrefix("/") ? ["/"] : [])
+        }
+        var ahead = parts(url.path)
+        var place: [String] = []
+        var links = 0
+        var target = [UInt8](repeating: 0, count: Int(MAXPATHLEN))
+        while let part = ahead.popLast() {
+            switch part {
+            case "/": place = []
+            case ".": break
+            case "..": _ = place.popLast()
+            default:
+                place.append(part)
+                let length = target.withUnsafeMutableBytes {
+                    readlink("/" + place.joined(separator: "/"), $0.baseAddress, $0.count)
+                }
+                guard length > 0 else { continue }
+                links += 1
+                guard links <= MAXSYMLINKS else { return nil }
+                place.removeLast()
+                ahead += parts(String(decoding: target[..<length], as: UTF8.self))
+            }
+        }
+        // The system's own links, such as `/var`, which the app may be unable to read.
+        if place.first == "private", place.count > 1, ["etc", "tmp", "var"].contains(place[1]) { place.removeFirst() }
+        return ["/"] + place
     }
 }

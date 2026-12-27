@@ -17,16 +17,14 @@ nonisolated struct KeptCopies: Sendable {
     /// This run's own folder, made when it keeps its first copy.
     let run = Self.folder.appending(path: UUID().uuidString, directoryHint: .isDirectory)
 
-    /// A copy of `file`, under its own name, in this run's folder; nil if it can't be made.
-    func keep(_ file: URL) -> URL? {
+    /// A copy of `file`, under its own name, in this run's folder.
+    func keep(_ file: URL) throws -> URL {
         let copy = run.appending(path: file.lastPathComponent)
-        do {
-            try FileManager.default.createDirectory(at: run, withIntermediateDirectories: true)
-            try FileManager.default.copyItem(at: file, to: copy)
-            return copy
-        } catch {
-            return nil
-        }
+        try FileManager.default.createDirectory(at: run, withIntermediateDirectories: true)
+        // What an earlier try could copy of it, as before the disk was full, would be in the way.
+        try? FileManager.default.removeItem(at: copy)
+        try FileManager.default.copyItem(at: file, to: copy)
+        return copy
     }
 
     /// Removes this run's copies.
