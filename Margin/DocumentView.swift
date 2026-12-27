@@ -301,8 +301,8 @@ private final class DocumentPlace {
     private var alertWindow: UIWindow?
 
     /// Shows `alert` over the document, in a window of its own, and answers whether it could. A page can bring it up
-    /// at any moment, also just before the share sheet shows, and of two that meet in one window SwiftUI drops the
-    /// second, an alert or `ShareLink`'s sheet, and never shows it again.
+    /// at any moment, also just as the share sheet comes. Should the two meet in one window, SwiftUI would drop the
+    /// second, an alert of its own or `ShareLink`'s sheet, and never show it again.
     func show(_ alert: UIAlertController) -> Bool {
         guard let scene = controller?.view.window?.windowScene else { return false }
         let window = UIWindow(windowScene: scene)
