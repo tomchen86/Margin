@@ -76,13 +76,13 @@ struct ReaderSchemeHandler: URLSchemeHandler {
     /// for a link, so that the page before it still shows.
     let outOfReach: @Sendable (_ file: URL, _ page: String, _ asPage: Bool) -> Void
 
-    func reply(for request: URLRequest) -> AsyncThrowingStream<URLSchemeTaskResult, any Error> {
+    func reply(for request: URLRequest) -> Replies {
         let documentURL = documentURL
         let grants = grants
         let onlyTheDocument = onlyTheDocument
         let messages = messages
         let outOfReach = outOfReach
-        return AsyncThrowingStream { continuation in
+        let results = AsyncThrowingStream<URLSchemeTaskResult, any Error> { continuation in
             let task = Task.detached {
                 do {
                     guard let url = request.url else { throw URLError(.badURL) }
@@ -114,6 +114,30 @@ struct ReaderSchemeHandler: URLSchemeHandler {
                 }
             }
             continuation.onTermination = { _ in task.cancel() }
+        }
+        return Replies(results: results)
+    }
+
+    /// What WebKit reads of `results`: all of it, but no error once it has stopped the request, as when the
+    /// page goes elsewhere in that moment. WebKit would hand the error to the stopped request, which raises an
+    /// exception and ends the app.
+    struct Replies: AsyncSequence {
+        let results: AsyncThrowingStream<URLSchemeTaskResult, any Error>
+
+        func makeAsyncIterator() -> Iterator { Iterator(results: results.makeAsyncIterator()) }
+
+        struct Iterator: AsyncIteratorProtocol {
+            var results: AsyncThrowingStream<URLSchemeTaskResult, any Error>.Iterator
+
+            mutating func next(isolation actor: isolated (any Actor)?) async throws -> URLSchemeTaskResult? {
+                do {
+                    return try await results.next(isolation: actor)
+                } catch {
+                    // Checked where WebKit stops the request, on its actor, so nothing comes in between.
+                    if Task.isCancelled { return nil }
+                    throw error
+                }
+            }
         }
     }
 

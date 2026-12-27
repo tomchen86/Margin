@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import WebKit
 
 @testable import MarginReader
 
@@ -55,6 +56,25 @@ import Testing
         #expect(resource.data == (try Data(contentsOf: image)))
         #expect(resource.mimeType == "image/svg+xml")
         #expect(resource.textEncoding == nil, "WebKit finds a file's encoding itself")
+    }
+
+    /// WebKit stops a request when the page goes elsewhere, and ends the app if that request is then told of a
+    /// failure, which can be on its way already.
+    @Test(arguments: [false, true])
+    func tellsAStoppedRequestOfNoFailure(_ isStopped: Bool) async {
+        let (results, continuation) = AsyncThrowingStream<URLSchemeTaskResult, any Error>.makeStream()
+        continuation.finish(throwing: CocoaError(.fileReadNoPermission))
+        let request = Task { @MainActor in
+            while isStopped, !Task.isCancelled { await Task.yield() }
+            do {
+                for try await _ in ReaderSchemeHandler.Replies(results: results) {}
+                return "ended"
+            } catch {
+                return "failed"
+            }
+        }
+        if isStopped { request.cancel() }
+        #expect(await request.value == (isStopped ? "ended" : "failed"))
     }
 
     @Test func servesTheSourceOfADocumentThatHasOne() throws {
