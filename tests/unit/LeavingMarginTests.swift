@@ -167,6 +167,18 @@ import WebKit
         try await shown.expectSilence("the page once it has loaded itself again")
     }
 
+    /// A load of the page's own can overtake the one of `Go Back` before WebKit asks about that, which then gives the
+    /// news of the one for those of the other.
+    @Test func aPageThatOvertakesGoBackStaysSilent() async throws {
+        let shown = try await open()
+        try await shown.loadAgain(by: "other.click()")
+        shown.reader.stopAsking()
+        shown.reader.goBack()
+        try await shown.loadAgain(by: "other.href = 'Other.html?again'; other.click()")
+        #expect(shown.reader.page.url?.query() == "again", "the page's own load came first")
+        try await shown.expectSilence("a page that came in place of the one the owner went back to")
+    }
+
     /// The page shown can stop the load of a page the owner tapped a link to, before it starts. Whatever comes then
     /// is the script's doing, be it that very page.
     @Test(arguments: [

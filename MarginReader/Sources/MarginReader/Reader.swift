@@ -59,7 +59,7 @@ public final class Reader {
     private let grants: FolderGrants
     private let outOfReach: OutOfReachFiles
     let navigation: Navigation
-    /// Waits for the page the owner asked for last (``endSilence(onArrivalOf:tappedLoad:)``).
+    /// Waits for the page the owner asked for last (``endSilence(onArrivalOf:if:)``).
     @ObservationIgnored private var arrival: Task<Void, any Error>?
 
     public convenience init(documentURL: URL) {
@@ -121,7 +121,8 @@ public final class Reader {
         navigation.address = { [weak self] in self?.page.url }
         navigation.onTappedLoad = { [weak self] in
             guard let self else { return }
-            endSilence(onArrivalOf: page.navigations, tappedLoad: navigation.loads)
+            let load = navigation.lastLoad
+            endSilence(onArrivalOf: page.navigations) { $0 == load }
         }
         watchThePage()
     }
@@ -188,7 +189,7 @@ public final class Reader {
     /// Goes back to the page before the one shown (LINKS-3.1).
     public func goBack() {
         guard let item = page.backForwardList.backList.last else { return }
-        endSilence(onArrivalOf: page.load(item))
+        endSilence(onArrivalOf: page.load(item)) { $0.url == item.url }
     }
 
     /// Lets no page ask to open an address, now that the owner has said no to one, until a page the owner
@@ -197,20 +198,21 @@ public final class Reader {
         navigation.isSilent = true
     }
 
-    /// Lets pages ask again once `news`, WebKit's of a load the owner asked for, say that its page has taken the place
-    /// of the one shown (LINKS-20.1). The page's address doesn't say so: a script can give its page any other's.
+    /// Waits for a load the owner asked for, and lets pages ask again once its page has taken the place of the one shown
+    /// (LINKS-20.1). The page's address doesn't show that: a script can give its page any other's.
     ///
-    /// The wait is for this one load and ends with it, so a page that comes instead never ends the silence. A load the
-    /// app begins has news of its own, and going back to another place on the page shown has none. WebKit begins the
-    /// load of a tapped link, the `tappedLoad`th of all, and its news are the page's: they are of this load for as long
-    /// as no other has begun, which would stop it.
+    /// `news` are WebKit's: the load's own for one the app begins, and none come if that goes back to another place on
+    /// the page shown; for a tapped link, whose load WebKit begins, the page's from the tap on. Both can turn into the
+    /// news of a load that overtakes this one, so `isAskedFor` says whether this is still the last to have begun. The
+    /// wait ends with the load, so no page that comes instead ends the silence.
     private func endSilence(
-        onArrivalOf news: some AsyncSequence<WebPage.NavigationEvent, any Error>, tappedLoad: Int? = nil
+        onArrivalOf news: some AsyncSequence<WebPage.NavigationEvent, any Error>,
+        if isAskedFor: @escaping (Navigation.Load) -> Bool
     ) {
         arrival?.cancel()
         arrival = Task { [navigation] in
             for try await event in news where event == .committed {
-                if tappedLoad == nil || tappedLoad == navigation.loads { navigation.isSilent = false }
+                if isAskedFor(navigation.lastLoad) { navigation.isSilent = false }
                 return
             }
         }
@@ -246,7 +248,7 @@ public final class Reader {
                 return
             }
             for try await event in page.load(URLRequest(url: link.page)) {
-                if event == .committed { navigation.isSilent = false }
+                if event == .committed, navigation.lastLoad.url == link.page { navigation.isSilent = false }
                 if event == .finished { break }
             }
         } else {
@@ -489,10 +491,10 @@ final class Navigation {
 
     /// Whether no page may ask to open an address (``Reader/stopAsking()``).
     var isSilent = false
-    /// How many loads the page has begun, by whomever, going to a heading of its own included. Each stops the one
-    /// before it, if that is still on its way.
-    var loads = 0
-    /// Called as the owner's tap on a link has begun the last of them.
+    /// The last load the page has begun, by whomever, be it to go to a heading of its own. It stops the one before it,
+    /// if that is still on its way.
+    var lastLoad = Load()
+    /// Called as the owner's tap on a link has begun it.
     var onTappedLoad: (() -> Void)?
 
     init(documentURL: URL, grants: FolderGrants, messages: MessagePages, onlyTheDocument: Bool = false) {
@@ -507,9 +509,9 @@ final class Navigation {
         if isSilent {
             // The page the owner asked for can try before the news that it is here has come. Once another load has
             // begun, this try is over: the page it came from is gone, or as good as gone.
-            let load = loads
+            let load = lastLoad
             try? await Task.sleep(for: .milliseconds(100))
-            guard load == loads else { return }
+            guard load == lastLoad else { return }
         }
         if !isSilent { askToOpen?(url) }
     }
@@ -522,6 +524,13 @@ final class Navigation {
     func isOwnersTap(_ action: WebPage.NavigationAction) -> Bool {
         action.navigationType == .linkActivated && !action.buttonNumber.isEmpty
             || action.request.url.map { $0 == tappedForNewWindow } ?? false
+    }
+
+    /// A load the page has begun.
+    struct Load: Equatable {
+        /// Its place among them all, which tells two of one address apart.
+        var number = 0
+        var url: URL?
     }
 
     /// A page on its way.
@@ -584,7 +593,7 @@ struct LinkDecider: WebPage.NavigationDeciding {
             return .cancel
         }
         navigation.tappedForNewWindow = nil
-        navigation.loads += 1
+        navigation.lastLoad = Navigation.Load(number: navigation.lastLoad.number + 1, url: url)
         if url.host() == ReaderScheme.fileHost {
             let file = ReaderScheme.file(for: url)
             let isDocument = file.standardizedFileURL == navigation.documentURL.standardizedFileURL
