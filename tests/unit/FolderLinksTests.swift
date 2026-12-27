@@ -168,9 +168,9 @@ import WebKit
     /// What a page's script reads in the frame `script` adds for `address`, and in the frames in that, once they
     /// say something, or after 2 s.
     private func framed(by script: String, _ address: String, in reader: Reader) async throws -> String {
-        let text = try await reader.page.callJavaScript(
+        _ = try await reader.page.callJavaScript(
             """
-            const added = [];
+            window.added = [];
             const add = (tag, attributes) => {
               const element = Object.assign(document.createElement(tag), attributes);
               document.body.append(element);
@@ -178,21 +178,25 @@ import WebKit
               return element;
             };
             \(script);
-            const read = (frame) => {
-              let text = "";
-              try { text = frame.document.body.innerText } catch (error) { text = error.name }
-              for (let index = 0; index < frame.length; index++) text += "|" + read(frame[index]);
-              return text;
-            };
-            let text = "";
-            for (let tries = 0; tries < 20 && !text.includes(" "); tries++) {
-              await new Promise((done) => setTimeout(done, 100));
-              if (window[0]) text = read(window[0]);
-            }
-            for (const element of added) element.remove();
-            return text;
+            return true;
             """, arguments: ["address": address])
-        return try #require(text as? String)
+        var text = ""
+        for _ in 0..<20 where !text.contains(" ") {
+            try await Task.sleep(for: .milliseconds(100))
+            let read = try await reader.page.callJavaScript(
+                """
+                const read = (frame) => {
+                  let text = "";
+                  try { text = frame.document.body.innerText } catch (error) { text = error.name }
+                  for (let index = 0; index < frame.length; index++) text += "|" + read(frame[index]);
+                  return text;
+                };
+                return window[0] ? read(window[0]) : "";
+                """)
+            text = try #require(read as? String)
+        }
+        _ = try await reader.page.callJavaScript("for (const element of added) element.remove(); return true")
+        return text
     }
 
     /// As a page's address gives `path`, with its final `/`.
