@@ -304,10 +304,17 @@ import WebKit
         let navigation = shown.reader.navigation
         shown.reader.stopAsking()
         shown.countAsTap("Long.txt")
-        try await shown.run("other.href = 'Long.txt'; other.click()")
-        for _ in 0..<1000 where navigation.lastLoad.url?.lastPathComponent != "Long.txt" {
-            try await Task.sleep(for: .milliseconds(5))
+        var hasStarted = false
+        let news = Task {
+            for try await event in shown.reader.page.navigations where event == .startedProvisionalNavigation {
+                hasStarted = true
+                return
+            }
         }
+        defer { news.cancel() }
+        try await shown.run("other.href = 'Long.txt'; other.click()")
+        for _ in 0..<1000 where !hasStarted { try await Task.sleep(for: .milliseconds(5)) }
+        try #require(hasStarted, "the load of Long.txt starts")
         for _ in 0..<1000 where shown.reader.shownName != "Long" {
             // Not waited for: WebKit may never answer a call whose page goes away in that moment.
             Task { try? await shown.run("blank.click()") }
