@@ -8,9 +8,9 @@ import WebKit
 /// opens, for the button or for a tapped link to such a file. A `More` menu in the toolbar finds in the
 /// page, shares the file shown, and switches a Markdown or HTML page between its rendered page and its
 /// source; for a Markdown page with headings, `Contents` lists them and goes to the one tapped. Links to
-/// the web and other apps go to the system; a link to a folder closes the document and shows it in the
-/// document browser; after a link to a file, the title names the page shown and `Go Back` returns to the
-/// page before.
+/// the web and other apps go to the system, and another alert asks first when a page goes there by itself;
+/// a link to a folder closes the document and shows it in the document browser; after a link to a file, the
+/// title names the page shown and `Go Back` returns to the page before.
 struct DocumentView: View {
     let fileURL: URL?
 
@@ -21,6 +21,8 @@ struct DocumentView: View {
     @State private var folderRequest: FolderRequest?
     @State private var isAskingForFolder = false
     @State private var isPickingFolder = false
+    /// Whether the owner is asked about an address a page wants to open.
+    @State private var isAskingToOpen = false
     @State private var place = DocumentPlace()
     /// How much of the page's end the `Allow Access` button covers.
     @State private var offerHeight: CGFloat = 0
@@ -113,7 +115,7 @@ struct DocumentView: View {
             }
         }
         .alert(
-            "Allow access to “\(folderRequest?.name ?? "")”?", isPresented: $isAskingForFolder,
+            "Allow access to “\(folderRequest?.name ?? "")”?", isPresented: showsFolderAlert,
             presenting: folderRequest
         ) { _ in
             Button("Cancel", role: .cancel) {}
@@ -137,10 +139,12 @@ struct DocumentView: View {
             Task { try? await reader.reload(for: link) }
         }
         .fileDialogDefaultDirectory(folderRequest?.folder)
+        .onDisappear { closeQuestion() }
         .task {
             guard reader == nil, let fileURL else { return }
             let reader = Reader(documentURL: fileURL)
             reader.openExternally = { openURL($0) }
+            reader.askToOpen = { ask(toOpen: $0) }
             reader.askForFolder = { ask(FolderRequest(folder: $0.folder, link: $0)) }
             reader.showFolder = { await show($0) }
             self.reader = reader
@@ -165,6 +169,41 @@ struct DocumentView: View {
     private func ask(_ request: FolderRequest) {
         folderRequest = request
         isAskingForFolder = true
+    }
+
+    /// Whether the alert for a folder shows. One asked for just as a page's question comes up waits for the
+    /// answer to that, so that one alert shows at a time.
+    private var showsFolderAlert: Binding<Bool> {
+        Binding(get: { isAskingForFolder && !isAskingToOpen }, set: { isAskingForFolder = $0 })
+    }
+
+    /// Asks the owner in an alert whether a page may open `address` (LINKS-19.1), unless another question, the
+    /// folder picker, the table of contents, or the share sheet shows, which drops it (LINKS-20.1).
+    private func ask(toOpen address: URL) {
+        guard !isAskingToOpen, !isAskingForFolder, !isPickingFolder, !isShowingContents, !place.isSharing else {
+            return
+        }
+        let alert = UIAlertController(
+            title: String(localized: "Open in another app?"),
+            message: String(localized: "This page wants to open “\(Reader.shownAddress(address))”."),
+            preferredStyle: .alert)
+        alert.addAction(
+            UIAlertAction(title: String(localized: "Cancel"), style: .cancel) { _ in
+                closeQuestion()
+                reader?.stopAsking()
+            })
+        alert.addAction(
+            UIAlertAction(title: String(localized: "Open"), style: .default) { _ in
+                closeQuestion()
+                openURL(address)
+            })
+        isAskingToOpen = place.show(alert)
+    }
+
+    /// Takes the question about an address away, once it is answered or the document closes.
+    private func closeQuestion() {
+        place.hideAlert()
+        isAskingToOpen = false
     }
 
     /// Shows `folder` in the document browser and closes the document, or answers false if iOS can't show it
@@ -261,6 +300,31 @@ private struct NavigationItemTitle: UIViewControllerRepresentable {
 private final class DocumentPlace {
     /// One of the view controllers the document shows in.
     weak var controller: UIViewController?
+
+    /// Whether the share sheet shows, or comes or goes, which `ShareLink` doesn't say.
+    var isSharing: Bool { controller?.presentedViewController is UIActivityViewController }
+
+    /// The window ``show(_:)`` shows an alert in.
+    private var alertWindow: UIWindow?
+
+    /// Shows `alert` over the document, in a window of its own, and answers whether it could. A page can bring it up
+    /// at any moment, also just before the share sheet shows, and of two that meet in one window SwiftUI drops the
+    /// second, an alert or `ShareLink`'s sheet, and never shows it again.
+    func show(_ alert: UIAlertController) -> Bool {
+        guard let scene = controller?.view.window?.windowScene else { return false }
+        let window = UIWindow(windowScene: scene)
+        window.windowLevel = .alert
+        window.rootViewController = UIViewController()
+        window.makeKeyAndVisible()
+        window.rootViewController?.present(alert, animated: true)
+        alertWindow = window
+        return true
+    }
+
+    func hideAlert() {
+        alertWindow?.isHidden = true
+        alertWindow = nil
+    }
 
     /// Shows `folder`, in the folder that holds it, in the document browser behind the document. SwiftUI shows
     /// a `DocumentGroup`'s document in UIKit's document view controller, which knows its browser.

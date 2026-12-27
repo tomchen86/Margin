@@ -13,9 +13,14 @@ public final class Reader {
     /// The page that shows the document, or the file a link led to.
     public let page: WebPage
 
-    /// Called with each web address, or other app's address, of a link the owner taps or a page's
-    /// script clicks, to hand it to the system (LINKS-1.1). The reader stays on its page.
+    /// Called with the web address, or other app's address, of each link the owner taps, to hand it to
+    /// the system (LINKS-1.1). The reader stays on its page.
     public var openExternally: ((URL) -> Void)?
+
+    /// Called with each such address a page goes to without the owner tapping a link to it, to ask the
+    /// owner before the system gets it (LINKS-19.1), but not after ``stopAsking()``. The reader stays on
+    /// its page.
+    public var askToOpen: ((URL) -> Void)?
 
     /// Shows the folder a link the owner taps leads to in the document browser, in place of the document,
     /// or answers false, and the reader says that it can't (LINKS-23.1, LINKS-24.1).
@@ -50,7 +55,9 @@ public final class Reader {
 
     private let grants: FolderGrants
     private let outOfReach: OutOfReachFiles
-    private let navigation: Navigation
+    let navigation: Navigation
+    /// Runs ``watchArrivals()``. Nothing but the reader ends its wait for the page's news.
+    @ObservationIgnored private var arrivals: Task<Void, Never>?
 
     public convenience init(documentURL: URL) {
         self.init(documentURL: documentURL, grants: .shared)
@@ -105,11 +112,15 @@ public final class Reader {
         }
         navigation.tryAgain = { [weak self] in self?.tryAgain() }
         navigation.openExternally = { [weak self] url in self?.openExternally?(url) }
+        navigation.askToOpen = { [weak self] url in self?.askToOpen?(url) }
         navigation.openFolder = { [weak self] url in self?.openFolder(at: url) }
         navigation.loadInPlace = { [weak self] url in self?.page.load(URLRequest(url: url)) }
         navigation.address = { [weak self] in self?.page.url }
         watchThePage()
+        watchArrivals()
     }
+
+    deinit { arrivals?.cancel() }
 
     /// Makes the player on an audio or video file's own page play in the page and wait for the
     /// owner (LINKS-14.1). It does nothing on any other page.
@@ -170,7 +181,22 @@ public final class Reader {
     /// Goes back to the page before the one shown (LINKS-3.1).
     public func goBack() {
         guard let item = page.backForwardList.backList.last else { return }
+        // Going back to another place on the same page loads nothing.
+        if !ReaderScheme.sameResource(item.url, page.url ?? shown.page) { navigation.askedFor = item.url }
         page.load(item)
+    }
+
+    /// Lets no page ask to open an address, now that the owner has said no to one, until a page the owner
+    /// asked for takes the place of the one shown (LINKS-20.1).
+    public func stopAsking() {
+        navigation.isSilent = true
+    }
+
+    /// `address` as the question about it shows it: without the user name and password it can carry between
+    /// its `//` and the site, which could look like the site, and at most 300 characters long (LINKS-19.1).
+    public nonisolated static func shownAddress(_ address: URL) -> String {
+        let shown = address.absoluteString.replacing(/^([^:\/?#]+:\/\/)[^\/?#]*@/) { $0.1 }
+        return shown.count > 300 ? shown.prefix(300) + "…" : shown
     }
 
     /// Shows the folder at `url`, a page's, in the document browser, or else the page that says it can't.
@@ -190,6 +216,7 @@ public final class Reader {
                 openFolder(at: link.page)
                 return
             }
+            navigation.askedFor = link.page
             for try await event in page.load(URLRequest(url: link.page)) where event == .finished {
                 break
             }
@@ -312,6 +339,20 @@ public final class Reader {
         }
     }
 
+    /// Tells the navigation as each page takes the place of the one before. Only WebKit's own news shows that for
+    /// certain: a page's script can give the page any other page's address.
+    private func watchArrivals() {
+        arrivals = Task { [weak self] in
+            // The news ends with each load that fails, and goes on anew.
+            while let news = self?.page.navigations {
+                do {
+                    for try await event in news where event == .committed { self?.navigation.pageArrived() }
+                    return
+                } catch {}
+            }
+        }
+    }
+
     private func update() {
         guard !page.isLoading, let url = page.url, url.scheme == ReaderScheme.name,
             url.host() == ReaderScheme.fileHost
@@ -424,17 +465,39 @@ final class Navigation {
     /// Called when the page starts loading a page other than the one shown, with that page's key.
     var onPageStart: ((String) -> Void)?
     var openExternally: ((URL) -> Void)?
+    var askToOpen: ((URL) -> Void)?
     /// Called with the page of each folder a link the owner tapped leads to.
     var openFolder: ((URL) -> Void)?
     var loadInPlace: ((URL) -> Void)?
     /// The address of the page.
     var address: (() -> URL?)?
 
+    /// Whether no page may ask to open an address (``Reader/stopAsking()``).
+    var isSilent = false
+    /// The page the owner asked for, by a tap on a link or with `Go Back`, while it is on its way. Each tap
+    /// ends the silence once at most, so no page can hold the owner in alerts (LINKS-20.1).
+    var askedFor: URL?
+
     init(documentURL: URL, grants: FolderGrants, messages: MessagePages, onlyTheDocument: Bool = false) {
         self.documentURL = documentURL
         self.grants = grants
         self.messages = messages
         self.onlyTheDocument = onlyTheDocument
+    }
+
+    /// Ends the silence if the page that has just taken the place of the one before is ``askedFor``.
+    func pageArrived() {
+        if askedFor != nil { isSilent = false }
+        askedFor = nil
+    }
+
+    /// Asks the owner about `url`, which `page` goes to by itself, unless pages are to be silent.
+    func ask(toOpen url: URL, for page: URL?) async {
+        // The page the owner asked for can try before the news that it is here has come.
+        if isSilent, let askedFor, let page, ReaderScheme.sameResource(askedFor, page) {
+            try? await Task.sleep(for: .milliseconds(100))
+        }
+        if !isSilent { askToOpen?(url) }
     }
 
     /// Whether the owner tapped a link to start `action`, rather than a script clicking one or going
@@ -459,10 +522,11 @@ final class Navigation {
 }
 
 /// Decides where each navigation of the page goes: a link to the web or another app's address
-/// leaves Margin through the system (LINKS-1.1); a frame stays in the page (LINKS-2.1); a tapped link
-/// to a folder goes to the document browser (LINKS-23.1); a link to a file loads in the page, with
-/// scripts as its kind of page runs them (LINKS-3.1, LINKS-5.1), unless the reader shows only its
-/// document, which a link to a file or a folder then leaves in place (VIEW-12.1).
+/// leaves Margin through the system (LINKS-1.1), once the owner agrees if they didn't tap it
+/// (LINKS-19.1); a frame stays in the page (LINKS-2.1); a tapped link to a folder goes to the document
+/// browser (LINKS-23.1); a link to a file loads in the page, with scripts as its kind of page runs them
+/// (LINKS-3.1, LINKS-5.1), unless the reader shows only its document, which a link to a file or a folder
+/// then leaves in place (VIEW-12.1).
 struct LinkDecider: WebPage.NavigationDeciding {
     let navigation: Navigation
 
@@ -474,11 +538,7 @@ struct LinkDecider: WebPage.NavigationDeciding {
         if let target = action.target, !target.isMainFrame { return .allow }
         guard url.scheme == ReaderScheme.name else {
             if url.scheme == "about" { return .allow }
-            // A link that is activated leaves Margin: the owner's tap, or a script's click() on a link,
-            // which WebKit reports the same way, so an HTML document's script can hand a web or app
-            // address to the system with no tap. A redirect, a script setting the location, and a
-            // form don't.
-            if action.navigationType == .linkActivated { navigation.openExternally?(url) }
+            await leave(for: url, by: action)
             return .cancel
         }
         if ReaderScheme.isTryAgain(url) {
@@ -520,8 +580,29 @@ struct LinkDecider: WebPage.NavigationDeciding {
                     page: url, source: current.map(ReaderScheme.resourceKey), isTap: isTap)
                 navigation.onPageStart?(ReaderScheme.resourceKey(url))
             }
+            // A link to a heading of the page itself loads nothing.
+            if isNewPage || url.fragment() == nil {
+                if isTap {
+                    navigation.askedFor = url
+                } else if url != navigation.askedFor {
+                    navigation.askedFor = nil
+                }
+            }
         }
         return .allow
+    }
+
+    /// Hands `url`, an address outside Margin, to the system if the owner tapped a link to it (LINKS-1.1), and
+    /// has the owner asked about any other (LINKS-19.1). Nothing comes of a form's address, or of one only the
+    /// page itself can use, which no app takes (LINKS-22.1).
+    @MainActor
+    private func leave(for url: URL, by action: WebPage.NavigationAction) async {
+        if ["blob", "data", "file"].contains(url.scheme) { return }
+        if navigation.isOwnersTap(action) {
+            navigation.openExternally?(url)
+        } else if ![.formSubmitted, .formResubmitted].contains(action.navigationType) {
+            await navigation.ask(toOpen: url, for: (action.target ?? action.source).request.url)
+        }
     }
 }
 
