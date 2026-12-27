@@ -32,6 +32,7 @@ struct DocumentBrowser {
     /// ``launch(with:arguments:file:line:)`` does, without launching the app: ``launchOpening(_:)``
     /// launches it, in English with `arguments` added, with one of the files open.
     static func files(_ files: [String: Data], arguments: [String] = []) throws -> DocumentBrowser {
+        _ = keyboardIsDetached
         let app = XCUIApplication()
         app.launchArguments += ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"] + arguments
         let storage = try onMyIPhone()
@@ -53,6 +54,17 @@ struct DocumentBrowser {
     static func files(_ files: [String: String], arguments: [String] = []) throws -> DocumentBrowser {
         try Self.files(files.mapValues { Data($0.utf8) }, arguments: arguments)
     }
+
+    /// Asked for the first time in a run, before the app launches, presses Escape on the Home Screen, where it does
+    /// nothing. A new simulator tells iOS that a hardware keyboard is attached, until XCUITest presses a key: it
+    /// attaches a keyboard of its own for that and detaches it afterwards. While one is attached, iOS brings up its
+    /// on-screen keyboard with an open menu, such as `More`, over the lower part of the page. So what a test saw
+    /// depended on whether a test before it had pressed a key, and so on how CI deals the tests out.
+    private static let keyboardIsDetached: Bool = {
+        XCUIApplication(bundleIdentifier: "com.apple.springboard").typeKey(
+            XCUIKeyboardKey.escape.rawValue, modifierFlags: [])
+        return true
+    }()
 
     /// Launch arguments that run the app in dark mode, whatever mode the simulator is in: every
     /// window of the app takes the dark interface style, from the first one on. A running simulator
