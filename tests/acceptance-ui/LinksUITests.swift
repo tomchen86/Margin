@@ -651,10 +651,10 @@ final class LinksUITests: XCTestCase {
             browser.launchOpening("Trips/Notes/Trip.md")
             XCTAssertTrue(browser.readerShows("Lychee orchard"), "the reader shows Trip.md again")
             tapLink(link, in: browser)
-            // What the document browser shows for it is up to iOS.
+            // What the document browser shows for it is up to iOS. The web view goes when the document closes.
             let page = browser.app.webViews.firstMatch
             let message = page.staticTexts["Margin can’t show “File Provider Storage”."].firstMatch
-            let answered = NSPredicate { _, _ in message.exists || !(page.exists && page.isHittable) }
+            let answered = NSPredicate { _, _ in message.exists || !page.exists }
             XCTAssertEqual(
                 XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: answered, object: nil)], timeout: 30),
                 .completed, "the document closes, or the reader says it can't show the folder")
@@ -708,9 +708,11 @@ final class LinksUITests: XCTestCase {
         line: UInt = #line
     ) {
         // The browser slides up over the document as it closes, so its cells exist before they can be tapped.
+        // The web view goes when the document closes. Whether it is hittable is no question for a wait: asked
+        // as the web view goes, it fails the test.
         let cell = browser.cell(folder)
         let page = browser.app.webViews.firstMatch
-        let shown = NSPredicate { _, _ in cell.exists && cell.isHittable && !(page.exists && page.isHittable) }
+        let shown = NSPredicate { _, _ in !page.exists && cell.exists && cell.isHittable }
         XCTAssertEqual(
             XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: shown, object: nil)], timeout: 30), .completed,
             "the document browser shows \(folder), in front of the document", file: file, line: line)
