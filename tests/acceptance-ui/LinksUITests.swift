@@ -496,6 +496,36 @@ final class LinksUITests: XCTestCase {
         assertMoreOffersOnlyFind(in: browser)
     }
 
+    /// The same file is two pages here: the document, and the message a link back to it shows later. The first keeps
+    /// what it had, as WebKit brings it back as it was.
+    func test_LINKS_11_2_offersThemAgainOnTheDocumentBehindAMessage() throws {
+        let browser = try openNotes([
+            "Notes.md": "# Notes\n\nLychee orchard: [the other one](Other.md)\n",
+            "Other.md": "# Other\n\nMango orchard: [back to the notes](Notes.md)\n",
+        ])
+        tapLink("the other one", in: browser)
+        XCTAssertTrue(browser.readerShows("Mango orchard"), "the reader shows Other.md")
+        try browser.lock("Notes.md")
+        tapLink("back to the notes", in: browser)
+        browser.assertCantOpen("Notes.md", because: DocumentBrowser.noPermission)
+        assertMoreOffersOnlyFind(in: browser)
+        // A tap below the menu closes it.
+        browser.app.webViews.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        XCTAssertTrue(browser.app.buttons["Find"].waitForNonExistence(timeout: 5), "the menu closes")
+
+        goBack(in: browser).tap()
+        XCTAssertTrue(browser.readerShows("Mango orchard"), "Go Back returns to Other.md")
+        goBack(in: browser).tap()
+        XCTAssertTrue(browser.readerShows("Lychee orchard"), "and then to Notes.md, as it was read before")
+        assertNoGoBack(in: browser)
+        XCTAssertTrue(
+            browser.app.buttons["Contents"].firstMatch.waitForExistence(timeout: 10), "with Contents for its heading")
+        browser.app.buttons["More"].firstMatch.tap()
+        let share = browser.app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Share'")).firstMatch
+        XCTAssertTrue(share.waitForExistence(timeout: 5), "with Share")
+        XCTAssertTrue(browser.app.buttons["View Source"].exists, "and View Source")
+    }
+
     /// Opens the `More` menu and checks that it offers Find, and no Share, View Source, or View Rendered.
     private func assertMoreOffersOnlyFind(
         in browser: DocumentBrowser, file: StaticString = #filePath, line: UInt = #line

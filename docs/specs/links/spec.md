@@ -192,6 +192,11 @@ WHILE the reader shows a page reading `Margin can’t show “<name>”.`, `Marg
 - **WHEN** the owner chooses View Source, the reader shows the page reading `Margin can’t open “Notes.md”.`, and the owner opens the `More` menu
 - **THEN** it offers Find, and no Share, View Source, or View Rendered
 
+#### Scenario: a document whose file is a message by now
+
+- **WHEN** `Notes.md`, which has a heading, links to `Other.md`, which links back to `Notes.md`, the app loses its permission to read `Notes.md` once the owner has followed the first link, and the owner follows the second, then taps `Go Back` twice
+- **THEN** the page reading `Margin can’t open “Notes.md”.` offers Find alone, and the first page, which still shows the text of `Notes.md`, offers Share, View Source, and `Contents` (READING-9.2) as before
+
 ### Requirement: LINKS-12.1 One name in the navigation bar
 
 WHILE the reader shows a page, the navigation bar SHALL name only that page, to VoiceOver as on screen: after a link, nothing in it names the page the owner came from, and after `Go Back`, nothing names the page the owner left.
