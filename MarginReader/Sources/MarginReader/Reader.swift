@@ -633,7 +633,7 @@ struct LinkDecider: WebPage.NavigationDeciding {
         if navigation.isOwnersTap(action) {
             navigation.openExternally?(url)
         } else if action.target == nil, navigation.isSilent {
-            // A try for a new window, unlike any other, doesn't stop a load that has started, so it could outlast its
+            // A try for a new window, unlike any other, seldom stops a load that has started, so it could outlast its
             // page (``Navigation/ask(toOpen:)``). The page the owner asked for makes none before the news that it is
             // here: on iOS such a try only comes of a tap (LINKS-22.1).
             return
