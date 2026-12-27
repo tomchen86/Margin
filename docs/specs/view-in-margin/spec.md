@@ -261,3 +261,12 @@ IF the share sheet hands over a file that exists and can't be read, THEN the she
 
 - **WHEN** the owner shares `Notes.md`, which the extension has no permission to read, chooses `View in Margin`, and, once it may be read, taps `Try Again`
 - **THEN** the sheet, titled `Notes`, reads `Margin can’t open “Notes.md”.` and `Margin doesn’t have permission to read it. Open it again from the Files app.`, then shows the document
+
+### Requirement: VIEW-20.1 A closed sheet stops
+
+WHEN the sheet closes, as after `Done` or, on an iPad, after a tap beside it, the extension SHALL end the page it showed at once, as the app ends that of a closed document (DOCUMENTS-17.1): no script of the page runs on, no sound of it plays on, and it loads nothing more.
+
+#### Scenario: a page that would go on
+
+- **WHEN** the owner views `Page.html`, whose script tells a server four times a second that it runs, and never comes to an end once the page is told that it goes, taps the page's `Play`, which plays a sound over and over, and then `Done`, or, on an iPad, beside the sheet
+- **THEN** from 2 seconds after the sheet has closed, the server hears nothing more from the page

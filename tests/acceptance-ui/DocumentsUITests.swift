@@ -184,6 +184,52 @@ final class DocumentsUITests: XCTestCase {
         XCTAssertFalse(browser.tryAgain.exists, "with nothing left to try")
     }
 
+    // MARK: A closed document
+
+    func test_DOCUMENTS_17_1_endsThePageAtOnce() throws {
+        let server = try PageServer()
+        defer { server.stop() }
+        let browser = try DocumentBrowser.files([
+            "Page.html": DocumentBrowser.busyPage(telling: server), "note.txt": "before",
+        ])
+        browser.launchOpening("Page.html")
+        XCTAssertTrue(browser.readerShows("Kumquat orchard"), "the reader shows Page.html")
+        XCTAssertTrue(server.hears("/before/silent", within: 10), "its script reads note.txt and tells the server")
+        browser.app.webViews.buttons["Play"].firstMatch.tap()
+        XCTAssertTrue(server.hears("/before/playing", within: 10), "its sound plays")
+        browser.close()
+        XCTAssertTrue(browser.app.webViews.firstMatch.waitForNonExistence(timeout: 10), "the document closes")
+        // The page read this file while it was open. What it says from now on is not the page's to know.
+        try Data("after".utf8).write(to: browser.folder.appending(path: "note.txt"))
+        continueAfterFailure = true
+        DocumentBrowser.assertPageEnded(server)
+        XCTAssertFalse(
+            server.paths().contains { $0.hasPrefix("/after") }, "the server never hears what note.txt says now")
+    }
+
+    func test_DOCUMENTS_17_1_keepsThePageWhileTheOwnerIsOnTheHomeScreen() throws {
+        let server = try PageServer()
+        defer { server.stop() }
+        let browser = try DocumentBrowser.files([
+            "Page.html": DocumentBrowser.busyPage(telling: server), "note.txt": "before",
+        ])
+        browser.launchOpening("Page.html")
+        let loaded = browser.app.webViews.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Loaded '"))
+            .firstMatch
+        XCTAssertTrue(loaded.waitForExistence(timeout: 30), "the reader shows Page.html")
+        let before = loaded.label
+        XCUIDevice.shared.press(.home)
+        let gone = NSPredicate { _, _ in browser.app.state != .runningForeground }
+        XCTAssertEqual(
+            XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: gone, object: nil)], timeout: 10), .completed,
+            "the Home Screen shows")
+        Thread.sleep(forTimeInterval: 3)
+        browser.app.activate()
+        XCTAssertTrue(loaded.waitForExistence(timeout: 30), "back in Margin, the reader shows the page")
+        XCTAssertEqual(loaded.label, before, "as it was, not loaded anew")
+        XCTAssertTrue(server.hears("/before/silent", within: 10), "and its script goes on")
+    }
+
     /// Shows `files` in the document browser itself, not through `-OpenDocument`, and checks that it
     /// offers every one of them, then taps the one whose name starts with `name` and checks that the
     /// reader shows `text`.

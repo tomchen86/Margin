@@ -382,6 +382,38 @@ final class ViewInMarginUITests: XCTestCase {
         XCTAssertTrue(sheet.toolbar.exists, "still titled Page")
     }
 
+    // MARK: A closed sheet
+
+    func test_VIEW_20_1_endsThePageOnDone() throws {
+        let server = try PageServer()
+        defer { server.stop() }
+        try viewBusyPage(telling: server).done()
+        DocumentBrowser.assertPageEnded(server)
+    }
+
+    func test_VIEW_20_1_endsThePageWhenTheIPadSheetClosesBesideIt() throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "on iPad only, where the sheet is a form sheet")
+        let server = try PageServer()
+        defer { server.stop() }
+        let sheet = try viewBusyPage(telling: server)
+        // Beside it, as test_VIEW_16_2_leavesTheCopyWhenTheIPadSheetClosesBesideIt checks.
+        sheet.app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.5)).tap()
+        XCTAssertTrue(sheet.toolbar.waitForNonExistence(timeout: 10), "a tap beside the sheet closes it")
+        DocumentBrowser.assertPageEnded(server)
+    }
+
+    /// Views a page whose script tells `server` four times a second that it runs, and plays its sound.
+    private func viewBusyPage(telling server: PageServer) throws -> MarginSheet {
+        let browser = try DocumentBrowser.files(["Page.html": DocumentBrowser.busyPage(telling: server)])
+        browser.launchSharingCopy(of: "Page.html")
+        let sheet = browser.chooseViewInMarginForTheCopy(titled: "Page")
+        XCTAssertTrue(sheet.shows("Kumquat orchard"), "the sheet shows Page.html")
+        XCTAssertTrue(server.hears("/nothing/silent", within: 10), "its script tells the server that it runs")
+        browser.app.webViews.buttons["Play"].firstMatch.tap()
+        XCTAssertTrue(server.hears("/nothing/playing", within: 10), "its sound plays")
+        return sheet
+    }
+
     // MARK: A file gone
 
     func test_VIEW_13_2_saysWhenTheFileIsGone() throws {

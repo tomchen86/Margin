@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Which files Margin opens, how they reach the reader, how their bytes become text, and how their text is shown. The app owns the document browser; the reader is the `MarginReader` package, which shows one document in a WebView. A document is a file of any kind DOCUMENTS-1.2 opens.
+Which files Margin opens, how they reach the reader, how their bytes become text, how their text is shown, and what ends when a document closes. The app owns the document browser; the reader is the `MarginReader` package, which shows one document in a WebView. A document is a file of any kind DOCUMENTS-1.2 opens.
 
 ## Requirements
 
@@ -259,3 +259,31 @@ IF the document no longer exists when the reader reads it, THEN the reader SHALL
 
 - **WHEN** `Notes.md` is deleted while the reader shows it, and the owner chooses View Source
 - **THEN** the page reads `Margin can’t find “Notes.md”.` and offers no `Try Again`
+
+### Requirement: DOCUMENTS-17.1 A closed document stops
+
+WHEN a document closes, as when the owner goes back to the document browser or taps a link to a folder (LINKS-23.1), the app SHALL end the page it showed at once, be it the document's or one a link led to, and whatever the page's script does to go on: from then on no script of the page runs, no sound of it plays, and it loads nothing, neither a file it could read while it was open nor anything from the web; going to the Home Screen or to another app closes no document, and neither does what only covers its page, such as the share sheet or a video in full screen.
+
+#### Scenario: a page that would go on
+
+- **WHEN** `Page.html`'s script reads `note.txt` beside it four times a second and sends its text to a server, and never comes to an end once the page is told that it goes (`pagehide`), the owner taps the page's `Play`, which plays a sound over and over, then goes back to the document browser, and `note.txt` changes after that
+- **THEN** from 2 seconds after the document has closed, the server hears nothing more from the page, and it never gets the new text of `note.txt`
+
+#### Scenario: to the Home Screen and back
+
+- **WHEN** the owner goes to the Home Screen while that page is open, and comes back to Margin
+- **THEN** the reader still shows the page, not loaded anew, and its script goes on
+
+### Requirement: DOCUMENTS-18.1 (manual) The sound of a closed document, and closed windows
+
+WHEN a document whose page plays a sound closes, because the owner goes back to the document browser or because iOS closes the window it is in, as when the owner closes one of Margin's windows in the App Switcher of an iPad, the app SHALL end the sound at once, with the page (DOCUMENTS-17.1), and leave Margin's other windows as they are.
+
+#### Scenario: on an iPhone
+
+- **WHEN** the owner opens `Page.html`, taps its `Play`, which plays a sound over and over, and goes back to the document browser
+- **THEN** the sound ends as the document closes
+
+#### Scenario: one of two windows on an iPad
+
+- **WHEN** `Page.html`, playing its sound, is open in one of Margin's windows on an iPad and `Other.md` in another, and the owner closes the first in the App Switcher
+- **THEN** the sound ends at once, and the other window still shows `Other.md`
