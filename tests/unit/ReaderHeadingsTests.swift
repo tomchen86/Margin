@@ -1,6 +1,7 @@
 import Foundation
 import MarginReader
 import Testing
+import WebKit
 
 /// The reader's headings for the table of contents, read from the page it shows.
 @MainActor
@@ -25,6 +26,16 @@ import Testing
         #expect(markdown.headings.isEmpty)
         try await markdown.showSource(false)
         #expect(try await headings(of: markdown).map(\.text) == ["One"])
+    }
+
+    /// The outer `<details>` has no `<summary>`, and the one in it isn't its own, so the heading there is hidden.
+    @Test func opensADetailsWithoutASummary() async throws {
+        let reader = try await shown(
+            "<details><details><summary><h2>Loquats</h2></summary>Text</details></details>\n", named: "Doc.md")
+        await reader.go(to: try await headings(of: reader)[0])
+        let isOpen = try await reader.page.callJavaScript(
+            "return [...document.querySelectorAll('details')].map((details) => details.open)")
+        #expect(isOpen as? [Bool] == [true, false])
     }
 
     private func shown(_ text: String, named name: String) async throws -> Reader {
