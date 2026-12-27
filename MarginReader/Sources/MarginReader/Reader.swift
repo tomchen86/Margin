@@ -119,9 +119,8 @@ public final class Reader {
         navigation.openFolder = { [weak self] url in self?.openFolder(at: url) }
         navigation.loadInPlace = { [weak self] url in self?.page.load(URLRequest(url: url)) }
         navigation.address = { [weak self] in self?.page.url }
-        navigation.onTappedLoad = { [weak self] in
+        navigation.onTappedLoad = { [weak self] load in
             guard let self else { return }
-            let load = navigation.lastLoad
             endSilence(onArrivalOf: page.navigations) { $0 == load }
         }
         watchThePage()
@@ -494,8 +493,8 @@ final class Navigation {
     /// The last load the page has begun, by whomever, be it to go to a heading of its own. It stops the one before it,
     /// if that is still on its way.
     var lastLoad = Load()
-    /// Called as the owner's tap on a link has begun it.
-    var onTappedLoad: (() -> Void)?
+    /// Called with it if the owner's tap on a link has begun it.
+    var onTappedLoad: ((Load) -> Void)?
 
     init(documentURL: URL, grants: FolderGrants, messages: MessagePages, onlyTheDocument: Bool = false) {
         self.documentURL = documentURL
@@ -610,7 +609,7 @@ struct LinkDecider: WebPage.NavigationDeciding {
                 navigation.onPageStart?(ReaderScheme.resourceKey(url))
             }
             // A link to a heading of the page itself loads nothing.
-            if isTap, isNewPage || url.fragment() == nil { navigation.onTappedLoad?() }
+            if isTap, isNewPage || url.fragment() == nil { navigation.onTappedLoad?(navigation.lastLoad) }
         }
         return .allow
     }

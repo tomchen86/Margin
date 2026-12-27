@@ -308,6 +308,20 @@ import WebKit
         try await shown.expectSilence("the page once it has loaded itself again")
     }
 
+    /// Going back within the page brings no page, so the wait for one goes on until the document closes.
+    @Test func aWaitThatNeverEndsGoesWithItsReader() async throws {
+        weak var navigation: Navigation?
+        do {
+            let shown = try await open()
+            try await shown.run("location.hash = 'end'")
+            try await shown.wait("the page adds a place to go back to") { shown.reader.canGoBack }
+            shown.reader.goBack()
+            navigation = shown.reader.navigation
+        }
+        for _ in 0..<50 where navigation != nil { try await Task.sleep(for: .milliseconds(100)) }
+        #expect(navigation == nil)
+    }
+
     // MARK: Helpers
 
     private func open(grants: FolderGrants = FolderGrants(defaultsKey: nil)) async throws -> Shown {
