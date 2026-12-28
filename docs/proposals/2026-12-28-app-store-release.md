@@ -14,7 +14,7 @@ In the app, each an issue of its own:
 - **An icon** (#165) for the Home Screen and Settings, in every look iOS gives it (light, dark, tinted, and clear), and one for `View in Margin` in the share sheet.
 - **Privacy manifests** (#166): the app and the extension each declare what they use of the interfaces on Apple's list, and why, and say that Margin collects nothing and tracks nobody.
 - **The privacy policy and the third-party notices** (#167), in one place that is reachable without a document open.
-- **What scripts in an HTML document may do** (#168), settled after a trial. The answer goes into the HTML spec, its reasons into a decision record (ADR).
+- **What scripts in an HTML document may do** (#168), an open question below. The answer goes into the HTML spec, its reasons into a decision record (ADR).
 
 For the release:
 
@@ -52,7 +52,7 @@ The daily reader's principles still hold. From this phase on, also:
 
 ## Open questions
 
-Answer the first five now; the others come up one at a time, each before the step it names.
+Answer the first five now, and say so now if the app should sell anything inside; the others come up one at a time, each before the step it names.
 
 ### To answer before the phase starts
 
@@ -64,7 +64,7 @@ Answer the first five now; the others come up one at a time, each before the ste
   - As an individual, the store shows the owner's [legal name](https://developer.apple.com/help/account/membership/program-enrollment/) as the seller; Apple accepts no alias. An organization shows its own name, but has to be a legal entity.
   - Suggested: as an individual, if the owner accepts their name on the store.
 - **Age checks**: Apple says that [in some regions](https://developer.apple.com/support/age-assurance/), such as Texas, a developer must check a user's age category inside the app. Whether these laws reach a free document reader is a legal question, which Apple leaves to the developer.
-  - Options: ask for advice, and release without a check if none is owed; build the check for 1.0, a fifth issue; or leave out the countries concerned, which for Texas means the whole US.
+  - Options: ask for advice, and release without a check if none is owed; build the check for 1.0, a fifth issue, though Apple gives the age categories for Texas only on iOS 27.4 or later; or leave out the countries concerned, which for Texas means the whole US.
   - Suggested: ask for advice first.
 - **Who approves specs and merges**: the owner each time (ADR-0001), or the orchestrator again. Its permission (ADR-0005) ends with the daily reader.
   - Suggested: the orchestrator, by a new ADR like that one, with the owner deciding whatever a reader or the store would see.
@@ -76,9 +76,12 @@ Answer the first five now; the others come up one at a time, each before the ste
 
 - **Scripts in HTML documents**, before the specs of #168 and #167: today they run, and a script can read files in every folder granted to Margin and in Margin's own, and send them to any web address, without asking. That was accepted for the owner's own files; a stranger's file could do it on purpose.
   - Options (#168): as now, which breaks the principle that Margin keeps the user's files out of reach; scripts run, but a page can't reach both the web and other files; scripts run once the user allows them for that document; or no scripts.
-  - A trial comes first. The policy and the next question depend on the answer.
+  - A trial on the simulator showed what that means: a page that looked like a recipe took a diary, notes, and photos out of a folder chosen for another document, within three seconds and without a sign. Reading files goes through one place in Margin, but there are dozens of ways to send them out, and no single lock closed them all.
+  - Suggested: the second, by stopping the reading. Scripts run and use the web, and a page still shows the files beside it, but its script can't read another file (parts of a page, such as styles, aside), as in a browser that opens a page from disk. Stopping the sending instead would mean closing every way out, and new ones come.
+  - The one real loss: a page that reads its numbers from a file beside it stays without them. A checklist keeps its ticks after closing only if Margin saves them for it, a small addition.
+  - The policy and the next question depend on the answer.
 - **Taking back access to a folder**, before the spec of #167: Margin offers no way of its own. iOS has a [switch for each app](https://developer.apple.com/documentation/uikit/providing-access-to-directories), in Settings under Privacy & Security › Files & Folders. Whether it ends the access Margin has saved is to be tried on the owner's iPhone.
-  - Options: name that switch in the policy; or list the granted folders in Margin, with a way to remove each. Suggested: the first, if the trial bears it out.
+  - Options: name that switch in the policy; or list the granted folders in Margin, with a way to remove each. Suggested: the first, if the iPhone bears it out.
 - **The icon's design**, before #165: the owner chooses from drafts.
 - **Where the policy and the notices show**, before the spec of #167: behind the document browser, in its bar, or on Margin's page in iOS Settings. Apple wants the policy [within the app](https://developer.apple.com/app-store/review/guidelines/#data-collection-and-storage), and `More` shows only with a document open.
   - Suggested: [behind the browser](https://developer.apple.com/documentation/swiftui/documentgrouplaunchscene), if a trial shows that it is easy to find.
@@ -100,7 +103,7 @@ Answer the first five now; the others come up one at a time, each before the ste
 - **Known faults**, before the submission: which open bugs must be mended first. Suggested: every one a new reader meets in the first minutes, among them that `Choose Folder` often opens in another folder (#161).
 - **The price**, before the submission: free, paid once, or free with a purchase inside. A price needs a further agreement with Apple, and speaks for being a trader in the EU (below). A purchase inside is a feature to build, so wanting one has to be said at the start.
   - Suggested: free.
-- **The age rating's question on [unrestricted web access](https://developer.apple.com/help/app-store-connect/reference/app-information/age-ratings-values-and-definitions)**, before the submission: yes makes the app 16+. Apple means that "users can navigate to any webpage within the app or freely browse the web". A tapped link opens the browser, but a web page in a frame of a document stays in Margin, and so do the links in it. A trial shows how far that leads.
+- **The age rating's question on [unrestricted web access](https://developer.apple.com/help/app-store-connect/reference/app-information/age-ratings-values-and-definitions)**, before the submission: yes makes the app 16+. Apple means that "users can navigate to any webpage within the app or freely browse the web". A tapped link opens the browser, but a web page in a frame of a document stays in Margin, and so do the links in it. How far that leads is still to be tried; the trial for #168 didn't. Of six readers of HTML files it looked up on the store, three are rated 16+ for this.
 - **The [accessibility label](https://developer.apple.com/help/app-store-connect/manage-app-accessibility/overview-of-accessibility-nutrition-labels) on the store's page**, before the submission: optional for now, and it may claim only what holds for every common task.
   - Suggested: claim only VoiceOver and dark mode, if the checks on devices bear them out.
 - **Countries, and the EU's trader question**, before the submission: Apple asks every developer whether they are a [trader](https://developer.apple.com/help/app-store-connect/manage-compliance-information/manage-european-union-digital-services-act-trader-requirements), whose contact details show on the store in the EU. For mainland China, some apps need a [filing number](https://developer.apple.com/help/app-store-connect/reference/app-information/app-and-compliance-information).
