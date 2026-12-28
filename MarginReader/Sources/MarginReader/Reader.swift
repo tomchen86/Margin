@@ -453,9 +453,9 @@ public final class Reader {
         var folders = files.compactMap { FolderGrants.canonicalComponents($0)?.dropLast() }
         guard !folders.isEmpty else { return nil }
         // The page's own files are beside its address, also when that is a link.
-        let pageFolder = page.deletingLastPathComponent()
-        if FileReading.isInLocation(pageFolder, of: document),
-            let folder = FolderGrants.canonicalComponents(pageFolder)
+        if let folder = FolderGrants.canonicalComponents(page.deletingLastPathComponent()),
+            let documentsFolder = FolderGrants.canonicalComponents(document.deletingLastPathComponent()),
+            folder.starts(with: FileReading.location(ofDocumentIn: documentsFolder))
         {
             folders.append(folder[...])
         }

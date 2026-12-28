@@ -105,11 +105,10 @@ enum FileReading {
     /// (LINKS-15.1).
     private static let nothingThere: Set<Int32> = [ENOENT, ENOTDIR, ELOOP, ENAMETOOLONG]
 
-    /// Whether `file` is a regular file, as far as the app can tell: a file iOS keeps out of reach usually can't be
-    /// looked at either, and counts as one, unless `document` lies in it (``isFolder(_:document:grants:)``).
+    /// Whether `file` is a regular file, as far as the app can tell: a file iOS keeps out of reach
+    /// usually can't be looked at either, and counts as one.
     private static func isRegular(_ file: URL, document: URL, grants: FolderGrants) -> Bool {
-        fileType(at: file, document: document, grants: grants).map { $0 == S_IFREG }
-            ?? !FolderGrants.folder(file, holds: document.deletingLastPathComponent())
+        fileType(at: file, document: document, grants: grants).map { $0 == S_IFREG } ?? true
     }
 
     /// Whether a link to `file` leads to a folder (LINKS-23.1): the app sees one there, other than a
@@ -150,16 +149,23 @@ enum FileReading {
     /// iCloud folders.
     static let locationFolderNames: Set<String> = ["File Provider Storage", "Mobile Documents"]
 
-    /// Whether `file` lies in the document's location: the top folder the system folder picker
-    /// shows for the place the document is in (LOCALFILES-2.3). Found from the path: the nearest
-    /// folder above the document named in ``locationFolderNames`` or ``isAppsFolder(_:in:)``, or else
-    /// the document's own folder. The system's own answer, from the file provider, is left to a device check.
+    /// Whether `file` is one in the document's location (``location(ofDocumentIn:)``), and none of the folders the
+    /// document lies in: those are no files, and the folder that holds the location itself can hold all that another app
+    /// keeps (LOCALFILES-15.1).
     static func isInLocation(_ file: URL, of document: URL) -> Bool {
         guard let folder = FolderGrants.canonicalComponents(document.deletingLastPathComponent()),
             let file = FolderGrants.canonicalComponents(file)
         else { return false }
+        return file.starts(with: location(ofDocumentIn: folder)) && !folder.starts(with: file)
+    }
+
+    /// The location of a document in `folder`, both as the parts of a path: the top folder the system folder picker
+    /// shows for the place the document is in (LOCALFILES-2.3). Found from the path: the nearest
+    /// folder above the document named in ``locationFolderNames`` or ``isAppsFolder(_:in:)``, or else
+    /// the document's own folder. The system's own answer, from the file provider, is left to a device check.
+    static func location(ofDocumentIn folder: [String]) -> [String] {
         let top = folder.indices.last { locationFolderNames.contains(folder[$0]) || isAppsFolder($0, in: folder) }
-        return file.starts(with: top.map { Array(folder[...$0]) } ?? folder)
+        return top.map { Array(folder[...$0]) } ?? folder
     }
 
     /// Whether the folder at `index` of a path is an app's own folder, which the picker shows in On My iPhone under

@@ -189,8 +189,9 @@ import Testing
             for path in ["/Documents/photo.png", "/Documents/Trips/Shared/photo.png"] {
                 #expect(isInLocation(app + path, of: document), "\(path)")
             }
+            // The document lies in the first two.
             for path in [
-                "/Library/photo.png", "/photo.png", "/Documents 2/photo.png", "/../photo.png",
+                "/Documents", "", "/Library/photo.png", "/photo.png", "/Documents 2/photo.png", "/../photo.png",
                 "/../0E984725-C51C-4BF4-9960-E1C80E27ABA0/Documents/photo.png", "/Documents/../Library/photo.png",
             ] {
                 #expect(!isInLocation(app + path, of: document), "\(path)")
