@@ -444,7 +444,9 @@ final class LinksUITests: XCTestCase {
         XCTAssertGreaterThan(
             largest, 2.5 * regular, "the message's line grows from \(regular) to over 2.5 times that: \(largest)")
 
-        // The page for a file that can't be read, its reason included, grows as far.
+        // The page for a file that can't be read, its reason included, grows as far. The owner gets to it with the phone
+        // upright: sideways, the More menu is taller than the screen at this size, which cuts View Source in half.
+        XCUIDevice.shared.orientation = .portrait
         let browser = try DocumentBrowser.files(
             ["x.md": Data("# Notes\n\nLychee orchard\n".utf8)], arguments: Self.largestText)
         browser.launchOpening("x.md")
@@ -452,13 +454,21 @@ final class LinksUITests: XCTestCase {
         try browser.lock("x.md")
         choose("View Source", in: browser)
         browser.assertCantOpen("x.md", because: DocumentBrowser.noPermission)
+        XCUIDevice.shared.orientation = .landscapeLeft
+        let page = browser.app.webViews.firstMatch
+        let sideways = NSPredicate { _, _ in page.frame.width > page.frame.height }
+        XCTAssertEqual(
+            XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: sideways, object: nil)], timeout: 10), .completed,
+            "the page turns with the phone")
+        // Its lines break anew once it has turned.
+        Thread.sleep(forTimeInterval: 1)
         let title = browser.app.webViews.staticTexts["Margin can’t open “x.md”."].firstMatch.frame.height
         XCTAssertGreaterThan(title, 2.5 * regular, "the first line is over 2.5 times \(regular) tall too: \(title)")
         // At the largest size the reason takes three lines, each as tall as the first line is.
         let reason = browser.app.webViews.staticTexts[DocumentBrowser.noPermission].firstMatch.frame.height
         XCTAssertGreaterThan(reason, 2.5 * title, "the reason is over 2.5 times \(title) tall: \(reason)")
         // The button may start below the screen, where its frame could be cut off.
-        browser.app.webViews.firstMatch.swipeUp()
+        page.swipeUp()
         // A button keeps a small font of its own unless it is given the page's.
         let button = browser.tryAgain.frame.height
         XCTAssertGreaterThan(button, 2.5 * regular, "Try Again is over 2.5 times \(regular) tall too: \(button)")
