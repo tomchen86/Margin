@@ -5,7 +5,7 @@ import WebKit
 @testable import MarginReader
 
 /// What the reader says of a page it goes back to: that belongs to the page, and not to its file or its place, which
-/// another page can share. A script's click stands for a tap.
+/// another page can share. A script's click stands for a tap, but for the one test that says so.
 @MainActor
 @Suite struct HistoryTests {
     let folder = FileManager.default.temporaryDirectory.appending(
@@ -46,6 +46,18 @@ import WebKit
                 try await expectDocument(name, in: reader)
             }
         }
+    }
+
+    /// The wait for a page the owner went back to never ends where that is another place on the page shown, and to give
+    /// it up stopped the next load once.
+    @Test func aLinkLeadsOnAfterGoingBackWithinThePage() async throws {
+        let reader = try await open()
+        try await follow("#end", in: reader)
+        try await goBack(in: reader)
+        // As a tap, which begins the next wait.
+        reader.navigation.tappedForNewWindow = ReaderScheme.pageURL(for: folder.appending(path: "Other.md"))
+        try await follow("Other.md", in: reader)
+        #expect(reader.shownName == "Other")
     }
 
     // MARK: Helpers

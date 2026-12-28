@@ -59,8 +59,8 @@ public final class Reader {
     private let grants: FolderGrants
     private let outOfReach: OutOfReachFiles
     let navigation: Navigation
-    /// Waits for the page the owner asked for last (``endSilence(onArrivalOf:if:)``).
-    @ObservationIgnored private var arrival: Task<Void, any Error>?
+    /// The waits for the pages the owner asked for, in turn (``endSilence(onArrivalOf:if:)``).
+    @ObservationIgnored private var arrivals: [Task<Void, any Error>] = []
     /// The address of the message at each place in the history, by the number of pages before it.
     @ObservationIgnored private var messagePlaces: [Int: URL] = [:]
 
@@ -129,7 +129,9 @@ public final class Reader {
     }
 
     /// Nothing else ends a wait for a page that never comes.
-    deinit { arrival?.cancel() }
+    deinit {
+        for arrival in arrivals { arrival.cancel() }
+    }
 
     /// Makes the player on an audio or video file's own page play in the page and wait for the
     /// owner (LINKS-14.1), and puts the page that says the reader can't show the file in its place if it can
@@ -206,25 +208,26 @@ public final class Reader {
         navigation.isSilent = true
     }
 
-    /// Waits for a load the owner asked for, and lets pages ask again once its page has taken the place of the one shown
-    /// (LINKS-20.1). The page's address doesn't show that: a script can give its page any other's.
+    /// Waits for a load the owner asked for, and lets pages ask again once its page has taken the place of the one
+    /// shown (LINKS-20.1). The page's address doesn't show that: a script can give its page any other's.
     ///
     /// `news` are WebKit's: the load's own for one the app begins, and none come if that goes back to another place on
     /// the page shown; for a tapped link, whose load WebKit begins, the page's from the tap on. Both can turn into the
     /// news of a load that overtakes this one, so `isAskedFor` says whether this is still the last to have begun. The
     /// wait ends with the load, but WebKit says nothing of one stopped before it starts. That wait goes on to the next
-    /// page, which `isAskedFor` refuses.
+    /// page, which `isAskedFor` refuses. A wait that nothing has ended goes on beside the next one: to cancel it would
+    /// stop the load the owner has just asked for, as `WebPage` takes that for cancelling a load.
     private func endSilence(
         onArrivalOf news: some AsyncSequence<WebPage.NavigationEvent, any Error>,
         if isAskedFor: @escaping (Navigation.Load) -> Bool
     ) {
-        arrival?.cancel()
-        arrival = Task { [navigation] in
-            for try await event in news where event == .committed {
-                if isAskedFor(navigation.lastLoad) { navigation.isSilent = false }
-                return
-            }
-        }
+        arrivals.append(
+            Task { [navigation] in
+                for try await event in news where event == .committed {
+                    if isAskedFor(navigation.lastLoad) { navigation.isSilent = false }
+                    return
+                }
+            })
     }
 
     /// `address` as the question about it shows it: without the user name and password it can carry between
@@ -238,10 +241,10 @@ public final class Reader {
     /// that says it can't, unless the owner has asked for another page, and so begun another wait, before iOS
     /// answers.
     private func openFolder(at url: URL) {
-        let arrival = arrival
+        let arrival = arrivals.last
         Task {
             let isShown = await showFolder?(ReaderScheme.file(for: url)) == true
-            guard arrival == self.arrival else { return }
+            guard arrival == arrivals.last else { return }
             if isShown { closeDocument?() } else { page.load(URLRequest(url: url)) }
         }
     }
