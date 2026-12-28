@@ -2,7 +2,7 @@ import SwiftUI
 
 /// The headings of the page shown, each a button that goes to it, indented a step for each level it
 /// is deeper than the shallowest the page uses (READING-9.2). The app and the `View in Margin`
-/// extension show it from their `Contents` button.
+/// extension show it from their `Contents` button, and a swipe or a tap outside closes it (READING-16.1).
 public struct TableOfContents: View {
     let headings: [Reader.Heading]
     let go: (Reader.Heading) -> Void
@@ -35,6 +35,8 @@ public struct TableOfContents: View {
             .listStyle(.plain)
             .navigationTitle("Contents")
             .navigationBarTitleDisplayMode(.inline)
+            // The system adds a Back button of its own, though there is no list to go back to.
+            .navigationBarBackButtonHidden()
         }
     }
 }

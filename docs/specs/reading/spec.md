@@ -182,9 +182,9 @@ WHEN the reader shows a Markdown document with headings, the app SHALL offer a `
 - **WHEN** the owner taps `Contents` in dark mode, and again at the largest text size
 - **THEN** each entry is light text on a dark row, and at the largest size each entry is more than half as tall again as at the default size
 
-### Requirement: READING-10.1 Going to a heading
+### Requirement: READING-10.2 Going to a heading
 
-WHEN the owner taps a heading in the table of contents, the app SHALL close the table of contents, and the reader SHALL scroll the page so that the heading is at the top, below the toolbar, as a link to it does (LINKS-4.1), or as far as the page scrolls for a heading too near its end, without adding a page for `Go Back` (LINKS-3.1) to return to.
+WHEN the owner taps a heading in the table of contents, the app SHALL close the table of contents, and the reader SHALL open each closed `<details>` that hides the heading, the one it is in and any around that one, leaving them open and every other `<details>` as it was, but for one that HTML itself closes when another of the same `name` opens, and SHALL scroll the page so that the heading is at the top, below the toolbar, as a link to it does (LINKS-4.1), or as far as the page scrolls for a heading too near its end, without adding a page for `Go Back` (LINKS-3.1) to return to.
 
 #### Scenario: far down
 
@@ -205,6 +205,16 @@ WHEN the owner taps a heading in the table of contents, the app SHALL close the 
 
 - **WHEN** the owner follows a link from `Notes.md` to `Other.md`, taps a heading of `Other.md` in the list, then taps `Go Back`
 - **THEN** the reader shows `Notes.md`, with no `Go Back`, and the list shows `Notes.md`'s headings again
+
+#### Scenario: inside a closed `<details>`
+
+- **WHEN** a long document holds, far down, a closed `<details>` summarized `Outer`, in it a closed `<details>` summarized `Inner`, and in that `## Lemons inside`, and beside them a closed `<details>` summarized `Beside`, and the owner taps `Lemons inside`
+- **THEN** `Outer` and `Inner` are open, `Lemons inside` sits just below the toolbar, `Beside` is still closed, and there is no `Go Back`; and `Outer` and `Inner` stay open when the owner then taps another heading, or `Lemons inside` again
+
+#### Scenario: in a `<summary>`
+
+- **WHEN** a closed `<details>` summarized `Outer` holds a closed `<details>` whose `<summary>` is the heading `<h2>Loquats</h2>`, and the owner taps `Loquats`
+- **THEN** `Outer` is open and `Loquats` sits just below the toolbar, while its own `<details>`, which shows it without being open, stays closed
 
 ### Requirement: READING-11.1 No table of contents without headings
 
@@ -280,3 +290,26 @@ WHILE the reader shows a document's source, the `More` menu SHALL offer View Ren
 
 - **WHEN** the owner opens the `More` menu on a Markdown document, chooses View Source, opens it again, chooses View Rendered, and opens it once more
 - **THEN** the menu offers View Source and no View Rendered, then View Rendered and no View Source, then View Source again
+
+### Requirement: READING-16.1 Closing the table of contents
+
+WHILE the table of contents shows, the app SHALL show it under its title, `Contents`, with no button but the headings, neither one of the app's own that closes it nor the system's `Back`, and SHALL close it, with the page where it was, when the owner swipes it down where it is a sheet (READING-12.1), or taps outside it where it is a popover.
+
+#### Scenario: on iPhone
+
+- **WHEN** the owner has scrolled down a long document on an iPhone, taps `Contents`, and swipes the list down by its top
+- **THEN** the list has its title, `Contents`, and no `Back`, `Close`, or `Done`, only the headings; the swipe closes it; and the page is where it was, with no `Go Back`
+
+#### Scenario: on iPad
+
+- **WHEN** the owner has scrolled down a long document on an iPad in full screen, taps `Contents`, and taps the page beside the popover
+- **THEN** the popover has its title, `Contents`, and no `Back`, `Close`, or `Done`, only the headings; the tap closes it; and the page is where it was, with no `Go Back`
+
+### Requirement: READING-17.1 (manual) Closing the table of contents with VoiceOver
+
+WHEN the table of contents shows and the owner, with VoiceOver on, makes the two-finger scrub, a quick Z, the app SHALL close it, as a sheet and as a popover, with the page where it was.
+
+#### Scenario: on iPhone and iPad
+
+- **WHEN** VoiceOver is on, and the owner taps `Contents` and makes the two-finger scrub, on an iPhone and on an iPad in full screen
+- **THEN** on each the list closes, and VoiceOver is back on the page or its toolbar

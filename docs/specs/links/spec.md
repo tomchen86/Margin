@@ -2,7 +2,9 @@
 
 ## Purpose
 
-What tapping a link in a document does: links to the web and to other apps leave Margin through the system, links to documents and files next to them stay in the reader with a way back, and links to headings scroll to them. The page shown is the one the commands in the `More` menu act on.
+What tapping a link in a document does: links to the web and to other apps leave Margin through the system, links to documents and files next to them stay in the reader with a way back, links to folders show the folder in the document browser, and links to headings scroll to them. When a page would open the browser or another app by itself, the app asks first. The page shown is the one the commands in the `More` menu act on.
+
+Here and in the other capabilities, the owner taps a link when they open it themselves, by touch, with a keyboard, with VoiceOver or Voice Control, or with `Open Link` in the menu a long press shows, whatever address the link has by then; an address that a script goes to instead, even in answer to that tap, is the script's.
 
 ## Requirements
 
@@ -124,14 +126,19 @@ WHEN the owner taps a link to a regular file in the document's location that iOS
 - **WHEN** `Trip.md` links to `../Days/archive.zip`, iOS keeps it out of reach, and the owner taps the link, then `Choose Folder`, and chooses `Trips`
 - **THEN** the alert asks `Allow access to “archive.zip”?` as for any other file, and once `Trips` is chosen, the reader shows `Margin can’t show “archive.zip”.` (LINKS-5.1)
 
-### Requirement: LINKS-8.1 Commands act on the page shown
+### Requirement: LINKS-8.2 Commands act on the page shown
 
-WHILE the reader shows a page the owner reached by a link, Share (READING-7.1) and View Source (READING-6.1) in the `More` menu SHALL act on that page's file, as they act on a document opened from the document browser.
+WHILE the reader shows a page the owner reached by a link, the commands in the `More` menu SHALL act on that page, as they act on a document opened from the document browser: Share (READING-7.1) and View Source (READING-6.1) on its file, and Find (READING-5.1) on the text it shows, its source's while the source shows.
 
 #### Scenario: after following a link
 
 - **WHEN** the owner follows a link from `Notes.md` to `Other.md`, then chooses Share, then View Source
 - **THEN** the share sheet names `Other` and its size, and the source is `Other.md`'s
+
+#### Scenario: Find after following a link
+
+- **WHEN** `Notes.md` holds `Mango` three times and `Other.md` holds `Mango **orchard**` once, and the owner follows a link from `Notes.md` to `Other.md`, then chooses Find and types `Mango`, or chooses View Source, then Find, and types `**orchard**`
+- **THEN** the find bar shows `1 of 1` each time
 
 ### Requirement: LINKS-9.1 (manual) Swiping back
 
@@ -273,3 +280,194 @@ WHILE a page shows the `Allow Access` button for files it loads by itself (LOCAL
 
 - **WHEN** the owner taps the link, then `Cancel`, then `Allow Access` and `Choose Folder`, and chooses `Trips`
 - **THEN** the reader still shows `Trip.md`, now with the photo, with no `Go Back` and no `Allow Access` button, and a tap on the link shows `Day 1.md` with no alert
+
+### Requirement: LINKS-18.1 Going back from the source
+
+WHILE the reader shows the source (READING-6.1) of a page the owner reached by a link, `Go Back` (LINKS-3.1) SHALL return to the page before that page, rendered, as it does from the rendered page: switching between the rendered page and its source adds no page to go back to.
+
+#### Scenario: after switching back and forth
+
+- **WHEN** the owner follows a link from `Notes.md` to `Other.md`, chooses View Source, View Rendered, and View Source again, then taps `Go Back` once
+- **THEN** the reader shows `Notes.md` rendered, with no `Go Back`, and neither `Other.md` nor any source
+
+### Requirement: LINKS-19.1 Asking before a page opens another app
+
+IF a page would go to an address that leaves Margin (LINKS-1.1) without the owner tapping a link to it, as when its script, or the script of a frame in it, clicks a link or sets the page's location, by itself or for a button the owner taps, or when its `<meta http-equiv="refresh">` sends it there, THEN the app SHALL stay on the page and ask in an alert titled `Open in another app?` that reads `This page wants to open “<address>”.`, with the buttons `Cancel` and `Open`, and SHALL hand the whole address to the system only when the owner taps `Open`; the alert SHALL give the address percent-encoded, as WebKit does, without the user name and password an address can carry between its `//` and the site, and, if it is still longer than 300 characters, cut after 300 and ending in `…`, which leaves the site whole; the sheet `View in Margin` shows SHALL open nothing and not ask, as for a link (VIEW-12.2).
+
+#### Scenario: as the page loads
+
+- **WHEN** the owner opens an HTML document whose script clicks its link to `https://margin.invalid/click`, one whose script sets `location` to `https://margin.invalid/location`, one with `<meta http-equiv="refresh" content="0; url=https://margin.invalid/refresh">`, and one holding a frame whose script sets `top.location` to `https://margin.invalid/frame`
+- **THEN** each time the alert `Open in another app?` names that address, no browser opens, and after `Cancel` the reader still shows the document
+
+#### Scenario: Open
+
+- **WHEN** an HTML document's script sets `location` to `sms:5551234` as the page loads, and the owner taps `Open` in the alert, which reads `This page wants to open “sms:5551234”.`
+- **THEN** Messages opens, not before, and back in Margin the reader still shows the document
+
+#### Scenario: a button on the page, and a link its script takes over
+
+- **WHEN** the owner taps an HTML document's `<button>` whose script clicks a link to `https://margin.invalid/clicked`, one whose script sets `location` to `https://margin.invalid/gone`, and a link to `https://margin.invalid/shown` whose script stops the tap and sets `location` to `https://margin.invalid/instead`
+- **THEN** each time the alert asks first, about the address the script goes to: only a link tells the owner where a tap leads
+
+#### Scenario: an address that hides where it leads
+
+- **WHEN** an HTML document's script sets `location` to `https://apple.com:login@margin.invalid/café?` followed by 400 times `x`, and another's to `mailto:kiwi@margin.invalid`
+- **THEN** the first alert reads `This page wants to open “https://margin.invalid/caf%C3%A9?xxx…”.`, with 300 characters of the address before the `…`, and the second `This page wants to open “mailto:kiwi@margin.invalid”.`
+
+#### Scenario: a tapped link
+
+- **WHEN** the owner taps a link to `https://margin.invalid/page` in an HTML document
+- **THEN** the browser opens at once, with no alert (LINKS-1.1)
+
+#### Scenario: in View in Margin
+
+- **WHEN** the owner views `Page.html` with `View in Margin`, and its script sets `location` to `sms:5551234` as the page loads
+- **THEN** the sheet shows the page and no alert, and Messages does not open
+
+### Requirement: LINKS-20.1 One question, and no more after Cancel
+
+WHILE an alert of the app's (LINKS-19.1, LINKS-7.3, LOCALFILES-10.1), the folder picker, the share sheet, or the table of contents shows, the app SHALL drop every other address leaving Margin (LINKS-1.1) that a page goes to without the owner's tap, and once the owner taps `Cancel` in the alert of LINKS-19.1, the app SHALL neither open nor ask about any more of them until a page the owner asked for takes the place of the one shown: one opened from the document browser, by tapping a link to a file, or with the app's `Go Back`; a page that loads itself again, or goes to another file by itself, by a script, a refresh, or the page history, is not one the owner asked for, and neither is the page a swipe goes back to (LINKS-9.1), so no page can hold the owner in alerts.
+
+#### Scenario: several at once
+
+- **WHEN** an HTML document's script sets `location` to `sms:5551111` as the page loads, and within the next second sets it to `https://margin.invalid/second` and clicks a link to `https://margin.invalid/third`, and the owner taps `Open` 3 seconds later
+- **THEN** the one alert names `sms:5551111`, Messages opens, and back in Margin no alert asks about the other two, and no browser opens
+
+#### Scenario: again and again
+
+- **WHEN** an HTML document's script clicks a link to `https://margin.invalid/again` every second, and the owner taps `Open` in the alert, comes back to Margin, and taps `Cancel` when the alert asks again
+- **THEN** no alert shows after that and no browser opens, while a link the owner taps still opens the browser at once; and once the owner follows a link to `Second.html`, whose script clicks a link to `https://margin.invalid/second` as it loads, the alert asks about that, and after its `Cancel` and `Go Back`, about `https://margin.invalid/again` once more
+
+#### Scenario: a page that loads itself again
+
+- **WHEN** an HTML document's script clicks a link to `https://margin.invalid/loop` each time the page shows, and 2 seconds later the page loads itself again, or goes by its script's `location` to a second page, whose script clicks a link to `https://margin.invalid/back` and comes back by `history.back()`, or goes by a script's click on a link to a page that comes back by a `<meta>` refresh, and the owner taps `Cancel` in the alert
+- **THEN** no alert shows again, on either page, although they show again and again
+
+#### Scenario: beside the alert of a link
+
+- **WHEN** the owner taps `Cancel` in the alert about `https://margin.invalid/again`, which `Trips/Notes/Page.html`'s script clicks a link to every second, then taps the page's link to `../Days/Day 1.md`, which iOS keeps out of reach, and then `Cancel` in the alert that asks for the folder (LINKS-7.3)
+- **THEN** that alert shows alone, and no alert asks about `https://margin.invalid/again` while it shows or after it
+
+#### Scenario: under the alert of a link, and under the folder picker
+
+- **WHEN** the owner taps `Page.html`'s link to `../Days/Day 1.md`, out of reach, and the page's script clicks a link to `https://margin.invalid/late` 4 seconds later, while the alert that asks for the folder shows, or 20 seconds later, while the folder picker its `Choose Folder` opened shows
+- **THEN** no browser opens, the alert or the folder picker stays alone, and once the owner has closed it, no alert asks about `https://margin.invalid/late`
+
+#### Scenario: under the share sheet
+
+- **WHEN** the owner taps an HTML document's `<button>` whose script clicks a link to `https://margin.invalid/late` 20 seconds later, then chooses `Share` in the `More` menu, and the share sheet shows by then
+- **THEN** no browser opens, no alert shows, and once the owner has closed the share sheet, no alert asks about `https://margin.invalid/late`
+
+### Requirement: LINKS-21.1 Links that ask for a new window
+
+WHEN the owner taps a link that asks for a new window, such as one with `target="_blank"`, the app SHALL follow it as it follows the same link without it: to a file in place of the page, with `Go Back` (LINKS-3.1), after the alert that asks for a folder if iOS keeps the file out of reach (LINKS-7.3); to a folder in the document browser (LINKS-23.1); to a heading on the page by scrolling to it (LINKS-4.1); and to the web or another app through the system, at once (LINKS-1.1).
+
+#### Scenario: another document
+
+- **WHEN** the owner taps `<a href="Other.md" target="_blank">` in `Page.html`, then taps `Go Back`
+- **THEN** the reader shows `Other.md` with the title `Other`, then `Page.html` again, with no `Go Back`
+
+#### Scenario: a heading on the page
+
+- **WHEN** the owner taps `<a href="#later" target="_blank">` near the top of a long HTML document whose `<h2 id="later">` is far down
+- **THEN** `Later` sits just below the toolbar
+
+#### Scenario: the web
+
+- **WHEN** the owner taps `<a href="https://margin.invalid/page" target="_blank">` in `Page.html`
+- **THEN** the default browser opens at once, and back in Margin the reader still shows the page
+
+#### Scenario: a file and a folder out of reach
+
+- **WHEN** `Trips/Notes/Page.html` holds `<a href="../Days/Day 1.md" target="_blank">` and `<a href="../Days/" target="_blank">`, iOS keeps both out of reach, and the owner taps the first, then `Cancel`, then the second
+- **THEN** the alert asks `Allow access to “Day 1.md”?`, with no `Allow Access` button, and then the document browser shows `Trips` with `Days` in it
+
+### Requirement: LINKS-22.1 What a page can't open
+
+WHEN a page's script opens a new window (`window.open`) or, other than in answer to a tap, clicks a link that asks for one, when a page sends a form to an address that leaves Margin, for the owner or by its script, when a page goes to an address only the page itself can use, which no app can take, such as the `blob:` or `data:` address of a file it made, or when a frame in a page goes to another app's address without the owner tapping a link to it, the app SHALL stay on the page, open nothing, and not ask, and SHALL still ask about the next address the page goes to that LINKS-19.1 covers, unless LINKS-20.1 keeps it from asking.
+
+#### Scenario: two buttons, and a script's click on a link that asks for a window
+
+- **WHEN** an HTML document's script clicks its `<a href="https://margin.invalid/blank" target="_blank">` as the page loads, and the owner then taps its `<button>` whose script calls `window.open("https://margin.invalid/window")`, then the button of a `<form action="https://margin.invalid/form">`
+- **THEN** each time no browser opens, no alert shows, and the reader still shows the document
+
+#### Scenario: a file the page made
+
+- **WHEN** the owner taps an HTML document's `Download` and `Export`, whose scripts click `<a download="list.txt">` with a `blob:` address and with `data:text/plain,Persimmon`, then its `Preview`, whose script sets `location` to a `blob:` address, then its `Subscribe`, whose script sets `location` to `https://margin.invalid/subscribe`
+- **THEN** the first three open nothing, no alert shows, and the reader still shows the document; the last brings up the alert about `https://margin.invalid/subscribe`
+
+#### Scenario: a frame that goes to an app
+
+- **WHEN** an HTML document holds `<iframe src="sms:5551234">` and a frame whose script sets its own `location` to `sms:5555678`, and the owner then taps the document's `Subscribe`
+- **THEN** Messages does not open and no alert names either address; the alert asks about `https://margin.invalid/subscribe`
+
+### Requirement: LINKS-23.1 Links to folders
+
+WHEN the owner taps a link to a folder, the app SHALL close the document and show the folder in the document browser, in the folder that holds it, where a tap opens it, and SHALL ask for no folder access; here and in LINKS-24.1, a link leads to a folder if the app can see one at its address or, where iOS keeps the app from looking, if the address ends in `/` or is that of a folder the document lies in; any other folder out of reach can't be told from a file, so the app SHALL ask for access to it as to a file (LINKS-7.3) and, once the owner has chosen a folder that holds it, show it in the document browser in the same way; and a package, a folder iOS shows as one file, such as `Report.pages`, counts as a file (LINKS-5.1).
+
+#### Scenario: a folder beside the document's own
+
+- **WHEN** `Trips/Notes/Trip.md` links to `../Days`, a folder that holds `Day 1.md`, and the owner taps the link, then `Days`, then `Day 1`
+- **THEN** the document browser shows `Trips`, with `Days` and `Notes` in it, then `Days`, and the reader shows `Day 1.md`
+
+#### Scenario: a folder beside the document, and the document's own
+
+- **WHEN** the owner taps a link to `Photos`, beside `Trip.md`, or to `./`
+- **THEN** the document browser shows `Notes`, with `Photos` and `Trip` in it, or `Trips`, with `Notes` in it
+
+#### Scenario: a folder out of the app's reach
+
+- **WHEN** iOS keeps `../Days/` out of the app's reach, and the owner taps the link
+- **THEN** the app asks for no folder access, and the document browser shows `Trips` with `Days` in it
+
+#### Scenario: a folder out of reach that looks like a file
+
+- **WHEN** iOS keeps `../Days` out of the app's reach, and the owner taps the link, then `Choose Folder`, and chooses `Trips`
+- **THEN** an alert asks `Allow access to “Days”?` as for a file, naming `Trips`, and once `Trips` is chosen, the document closes and the document browser shows `Trips` with `Days` in it
+
+#### Scenario: a folder the document lies in
+
+- **WHEN** iOS keeps `Trips` and the folders above it out of the app's reach, and the owner taps `Trips/Notes/Trip.md`'s link to `../../Trips`, or one to the top folder of the document's location (LOCALFILES-2.3), which lies in no folder the owner could choose, whether or not its address ends in `/`
+- **THEN** the app asks for no folder access either time; for `Trips` the document browser shows the folder that holds it, with `Trips` in it, and for the top folder it shows what iOS shows for it, or the reader shows the page of LINKS-24.1
+
+#### Scenario: a package
+
+- **WHEN** the owner taps a link to `Report.pages`, a folder on disk that iOS shows as one file
+- **THEN** the document stays open, and the reader shows `Margin can’t show “Report.pages”.` (LINKS-5.1)
+
+### Requirement: LINKS-24.1 Folders the document browser doesn't show
+
+IF iOS can't show a folder in the document browser, or a page goes to one without the owner tapping a link to it, as when a script sets the page's location or clicks the link, THEN the app SHALL keep the document open and ask for no folder access, and the reader SHALL show a page reading `Margin can’t show “<folder>”.`, with `Go Back`, wherever the folder is, although LOCALFILES-8.1 answers everything else that is neither a regular file nor a package (LINKS-23.1) as if it did not exist.
+
+#### Scenario: a folder of the system's
+
+- **WHEN** the owner taps a link to `/System/Library/CoreServices`, a folder the document browser can't show, then `Go Back`
+- **THEN** the reader shows `Margin can’t show “CoreServices”.`, then the document again
+
+#### Scenario: a script
+
+- **WHEN** the owner taps an HTML document's `<button>` whose script sets `location` to `Photos/`, a folder beside the document, then `Go Back`, then one whose script clicks a link to `Photos/`, once with the folder in the app's reach and once with iOS keeping it out of reach
+- **THEN** each time the document stays open, the app asks for no folder access, and the reader shows `Margin can’t show “Photos”.`, with `Go Back`
+
+### Requirement: LINKS-25.1 (manual) Opening a link without touch
+
+WHEN the owner opens a link with the Return key of a hardware keyboard, with VoiceOver, with Voice Control, or with `Open Link` in the menu a long press shows for a link to the web, the app SHALL do what it does for a tap (LINKS-1.1, LINKS-3.1, LINKS-7.3, LINKS-23.1), with no alert of LINKS-19.1, except that a way iOS reports to the app as it reports a script's click SHALL be treated as a script's, which is the safe side.
+
+#### Scenario: on a device with iOS 27
+
+- **WHEN** `Trips/Notes/Page.html`, on a device with iOS 27, holds a link to `https://margin.invalid/page` and one to `../Days/`, and the owner opens each by touch, with Return, with VoiceOver, and with Voice Control, and the first with `Open Link` too
+- **THEN** each time the browser opens at once, or the document browser shows `Trips` with `Days` in it; only for a way that iOS reports as a script's does the alert of LINKS-19.1 ask about the first, and the reader show `Margin can’t show “Days”.` for the second
+
+#### Scenario: a script's click on a device with iOS 27
+
+- **WHEN** the same page's script clicks a link to `https://margin.invalid/click` as the page loads
+- **THEN** no browser opens, and the alert of LINKS-19.1 asks
+
+### Requirement: LINKS-26.1 (manual) Folders out of reach on a device
+
+WHEN the owner, on a device, taps a link to a folder that Margin has no access to, the app SHALL show the folder in the document browser as LINKS-23.1 describes, asking for access first only where LINKS-23.1 does, or, if iOS doesn't show it, the page of LINKS-24.1.
+
+#### Scenario: in On My iPhone and in iCloud Drive
+
+- **WHEN** `Trips/Notes/Trip.md`, in On My iPhone and again in iCloud Drive, links to `../Days/` and to `../Days`, no folder has been granted, and the owner taps each link, choosing `Trips` when asked
+- **THEN** for `../Days/` the app asks for nothing, and for `../Days` it asks `Allow access to “Days”?` first; each time the document browser then shows `Trips` with `Days` in it

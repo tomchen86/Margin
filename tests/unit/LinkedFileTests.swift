@@ -55,10 +55,11 @@ import Testing
     @Test func remembersWhichPagesAreMessages() {
         let messages = MessagePages()
         let file = URL(filePath: "/tmp/missing.md")
+        #expect(!messages.contains(file) && !messages.hasShown(file), "no link has led to it")
         messages.record(file, isMessage: true)
-        #expect(messages.contains(URL(filePath: "/tmp/./missing.md")))
+        #expect(messages.contains(URL(filePath: "/tmp/./missing.md")) && !messages.hasShown(file))
         messages.record(file, isMessage: false)
-        #expect(!messages.contains(file))
+        #expect(!messages.contains(file) && messages.hasShown(file))
     }
 
     @Test func comparesPagesApartFromTheirFragments() throws {

@@ -76,13 +76,13 @@ struct ReaderSchemeHandler: URLSchemeHandler {
     /// for a link, so that the page before it still shows.
     let outOfReach: @Sendable (_ file: URL, _ page: String, _ asPage: Bool) -> Void
 
-    func reply(for request: URLRequest) -> AsyncThrowingStream<URLSchemeTaskResult, any Error> {
+    func reply(for request: URLRequest) -> Replies {
         let documentURL = documentURL
         let grants = grants
         let onlyTheDocument = onlyTheDocument
         let messages = messages
         let outOfReach = outOfReach
-        return AsyncThrowingStream { continuation in
+        let results = AsyncThrowingStream<URLSchemeTaskResult, any Error> { continuation in
             let task = Task.detached {
                 do {
                     guard let url = request.url else { throw URLError(.badURL) }
@@ -114,6 +114,30 @@ struct ReaderSchemeHandler: URLSchemeHandler {
                 }
             }
             continuation.onTermination = { _ in task.cancel() }
+        }
+        return Replies(results: results)
+    }
+
+    /// What WebKit reads of `results`: all of it, but no error once it has stopped the request, as when the
+    /// page goes elsewhere in that moment. WebKit would hand the error to the stopped request, which raises an
+    /// exception and ends the app.
+    struct Replies: AsyncSequence {
+        let results: AsyncThrowingStream<URLSchemeTaskResult, any Error>
+
+        func makeAsyncIterator() -> Iterator { Iterator(results: results.makeAsyncIterator()) }
+
+        struct Iterator: AsyncIteratorProtocol {
+            var results: AsyncThrowingStream<URLSchemeTaskResult, any Error>.Iterator
+
+            mutating func next(isolation actor: isolated (any Actor)?) async throws -> URLSchemeTaskResult? {
+                do {
+                    return try await results.next(isolation: actor)
+                } catch {
+                    // Checked where WebKit stops the request, on its actor, so nothing comes in between.
+                    if Task.isCancelled { return nil }
+                    throw error
+                }
+            }
         }
     }
 
@@ -193,6 +217,10 @@ struct ReaderSchemeHandler: URLSchemeHandler {
         -> Resource
     {
         let name = file.lastPathComponent
+        // Wherever it is, unlike anything else outside the folders a page may read (LINKS-24.1).
+        if FileReading.isFolder(file, document: documentURL, grants: grants) {
+            return message(MessagePage.cannotShow(name), title: name)
+        }
         let data: Data
         do {
             data = try FileReading.data(of: file, document: documentURL, grants: grants)
@@ -203,7 +231,7 @@ struct ReaderSchemeHandler: URLSchemeHandler {
         } catch let error as UnreadableFile where LinkedFile(file) != .unshowable {
             return message(MessagePage.cannotOpen(name), reason: error.reason, title: name)
         } catch {
-            // A folder, or a file of a kind the reader doesn't show, which reading it wouldn't change.
+            // A package, or a file of a kind the reader doesn't show, which reading it wouldn't change.
             return message(MessagePage.cannotShow(name), title: name)
         }
         switch LinkedFile(file) {
@@ -242,19 +270,23 @@ struct ReaderSchemeHandler: URLSchemeHandler {
     }
 }
 
-/// The files whose page, the last time a link led to them, was a message in place of the file.
+/// Whether the page of each file, the last time a link led to it, was a message in place of the file.
 final class MessagePages: Sendable {
-    private let files = Mutex<Set<URL>>([])
+    private let files = Mutex<[URL: Bool]>([:])
 
     func record(_ file: URL, isMessage: Bool) {
         let file = file.standardizedFileURL
-        files.withLock { files in
-            if isMessage { files.insert(file) } else { files.remove(file) }
-        }
+        files.withLock { $0[file] = isMessage }
     }
 
     func contains(_ file: URL) -> Bool {
         let file = file.standardizedFileURL
-        return files.withLock { $0.contains(file) }
+        return files.withLock { $0[file] == true }
+    }
+
+    /// Whether the page of `file` was the file, and not a message or no page at all.
+    func hasShown(_ file: URL) -> Bool {
+        let file = file.standardizedFileURL
+        return files.withLock { $0[file] == false }
     }
 }

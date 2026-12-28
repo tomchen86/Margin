@@ -10,7 +10,7 @@
       "extractionState" : "manual"
     },
     "Cancel" : {
-      "comment" : "The button that closes the alert before the folder picker.",
+      "comment" : "The button that closes the alert before the folder picker, or the one that asks whether a page may open another app.",
       "extractionState" : "manual"
     },
     "Choose Folder" : {
@@ -23,6 +23,18 @@
     },
     "Next, choose the “%@” folder, so this page can load its files. A folder that contains it works as well." : {
       "comment" : "The message of the alert for the files a page loads by itself; it names the folder that holds the page and the files.",
+      "extractionState" : "manual"
+    },
+    "Open" : {
+      "comment" : "The button in the alert that asks whether a page may open another app; it opens the address the alert names.",
+      "extractionState" : "manual"
+    },
+    "Open in another app?" : {
+      "comment" : "The title of the alert when a page would open the browser or another app without a tap on a link.",
+      "extractionState" : "manual"
+    },
+    "This page wants to open “%@”." : {
+      "comment" : "The message of the alert when a page would open the browser or another app; it names the address.",
       "extractionState" : "manual"
     }
   },

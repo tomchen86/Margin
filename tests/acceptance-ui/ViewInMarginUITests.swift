@@ -136,6 +136,25 @@ final class ViewInMarginUITests: XCTestCase {
         assertBelowTheToolbar("Limes", of: sheet)
     }
 
+    func test_VIEW_9_1_opensTheDetailsAroundAHeadingFromContents() throws {
+        let filler = (1...60).map { "Paragraph \($0) of filler." }.joined(separator: "\n\n")
+        let browser = try DocumentBrowser.launch(with: [
+            "Notes.md": "# Lychees\n\n\(filler)\n\n<details><summary>More</summary>\n\n## Lemons inside\n\n"
+                + "Lemon grove.\n\n</details>\n\n\(filler)\n"
+        ])
+        let sheet = browser.view("Notes", titled: "Notes")
+        XCTAssertTrue(sheet.shows("Paragraph 1 of"))
+        let contents = sheet.button("Contents")
+        XCTAssertTrue(contents.waitForExistence(timeout: 10), "the sheet offers Contents")
+        contents.tap()
+        let lemons = browser.app.buttons["Lemons inside"].firstMatch
+        XCTAssertTrue(lemons.waitForExistence(timeout: 10), "the list shows Lemons inside")
+        lemons.tap()
+        XCTAssertTrue(lemons.waitForNonExistence(timeout: 10), "the list closes")
+        XCTAssertTrue(sheet.shows("Lemon grove.", timeout: 10), "the details the heading is in opens")
+        assertBelowTheToolbar("Lemons inside", of: sheet)
+    }
+
     func test_VIEW_9_1_offersNoContentsForPlainText() throws {
         let browser = try DocumentBrowser.launch(with: ["Notes.txt": "# Not a heading\n\nLychee orchard\n"])
         let sheet = browser.view("Notes", titled: "Notes")
@@ -307,7 +326,7 @@ final class ViewInMarginUITests: XCTestCase {
 
     // MARK: Links
 
-    func test_VIEW_12_1_scrollsToAHeadingOnThePage() throws {
+    func test_VIEW_12_2_scrollsToAHeadingOnThePage() throws {
         let filler = (1...60).map { "Paragraph \($0) of filler." }.joined(separator: "\n\n")
         let browser = try DocumentBrowser.launch(with: [
             "Notes.md": "# Notes\n\nLychee orchard: [Jump to later](#later)\n\n\(filler)\n\n## Later\n\n\(filler)\n"
@@ -319,22 +338,25 @@ final class ViewInMarginUITests: XCTestCase {
         XCTAssertFalse(browser.app.buttons["Go Back"].waitForExistence(timeout: 5), "and there is no Go Back")
     }
 
-    func test_VIEW_12_1_staysOnThePageForALinkToAFile() throws {
+    func test_VIEW_12_2_staysOnThePageForALinkToAFileOrAFolder() throws {
         let browser = try DocumentBrowser.launch(with: [
-            "Notes.md": "# Notes\n\nLychee orchard: [Other](Other.md)\n", "Other.md": "# Other\n\nMango orchard\n",
+            "Notes.md": "# Notes\n\nLychee orchard: [Other](Other.md), [Photos](Photos/)\n",
+            "Other.md": "# Other\n\nMango orchard\n", "Photos/List.md": "# List\n",
         ])
         let sheet = browser.view("Notes", titled: "Notes")
-        tapLink("Other", in: browser)
-        XCTAssertFalse(sheet.shows("Mango orchard", timeout: 5), "the sheet does not show Other.md")
-        XCTAssertTrue(sheet.shows("Lychee orchard", timeout: 1), "it still shows the document")
-        XCTAssertTrue(sheet.toolbar.exists, "still titled Notes")
-        XCTAssertFalse(browser.app.buttons["Go Back"].exists, "with no Go Back")
+        for (link, shown) in [("Other", "Mango orchard"), ("Photos", "can’t show")] {
+            tapLink(link, in: browser)
+            XCTAssertFalse(sheet.shows(shown, timeout: 5), "the sheet does not follow the link \(link)")
+            XCTAssertTrue(sheet.shows("Lychee orchard", timeout: 1), "it still shows the document")
+            XCTAssertTrue(sheet.toolbar.exists, "still titled Notes")
+            XCTAssertFalse(browser.app.buttons["Go Back"].exists, "with no Go Back")
+        }
     }
 
     /// A guard more than a check: `margin.invalid` never loads, and the simulator refuses to open it
     /// from the extension, so a sheet that tried to show the page in place, or to open the browser,
     /// would pass here too. A device with a network tells them apart.
-    func test_VIEW_12_1_staysOnThePageForAWebLink() throws {
+    func test_VIEW_12_2_staysOnThePageForAWebLink() throws {
         let browser = try DocumentBrowser.launch(with: [
             "Notes.md": "# Notes\n\nLychee orchard: [Web](https://margin.invalid/page)\n"
         ])
@@ -345,6 +367,19 @@ final class ViewInMarginUITests: XCTestCase {
         XCTAssertEqual(browser.app.state, .runningForeground, "Margin's browser stays")
         XCTAssertTrue(sheet.shows("Lychee orchard", timeout: 1), "the sheet still shows the document")
         XCTAssertTrue(sheet.toolbar.exists, "still titled Notes")
+    }
+
+    func test_LINKS_19_1_opensNothingAndDoesNotAskInTheSheet() throws {
+        let browser = try DocumentBrowser.launch(with: [
+            "Page.html": #"<!doctype html><p>Kumquat orchard</p><script>location = "sms:5551234"</script>"#
+        ])
+        let sheet = browser.view("Page", titled: "Page")
+        XCTAssertTrue(sheet.shows("Kumquat orchard"), "the sheet shows the page")
+        let messages = XCUIApplication(bundleIdentifier: "com.apple.MobileSMS")
+        XCTAssertFalse(messages.wait(for: .runningForeground, timeout: 5), "Messages does not open")
+        XCTAssertFalse(browser.app.alerts.firstMatch.exists, "no alert asks")
+        XCTAssertTrue(sheet.shows("Kumquat orchard", timeout: 1), "the sheet still shows the page")
+        XCTAssertTrue(sheet.toolbar.exists, "still titled Page")
     }
 
     // MARK: A file gone

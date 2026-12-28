@@ -376,7 +376,7 @@ final class LinksUITests: XCTestCase {
 
     // MARK: Commands
 
-    func test_LINKS_8_1_sharesThePageShown() throws {
+    func test_LINKS_8_2_sharesThePageShown() throws {
         let other = "# Other\n\nMango **orchard**\n"
         let browser = try followToOther(other)
         choose("Share", in: browser)
@@ -384,10 +384,53 @@ final class LinksUITests: XCTestCase {
         browser.assertSharing(named: "Other", size: Data(other.utf8).count)
     }
 
-    func test_LINKS_8_1_showsTheSourceOfThePageShown() throws {
+    func test_LINKS_8_2_showsTheSourceOfThePageShown() throws {
         let browser = try followToOther("# Other\n\nMango **orchard**\n")
         choose("View Source", in: browser)
         XCTAssertTrue(browser.readerShows("Mango **orchard**"), "the source is Other.md's")
+    }
+
+    func test_LINKS_8_2_findsOnThePageShown() throws {
+        let browser = try openNotes([
+            "Notes.md": "# Notes\n\nLychee orchard: [the other one](Other.md)\n\nMango, Mango, Mango.\n",
+            "Other.md": "# Other\n\nMango **orchard**\n",
+        ])
+        tapLink("the other one", in: browser)
+        assertTitle("Other", in: browser)
+        browser.chooseFind()
+        browser.assertFinds("Mango", count: "1 of 1")
+    }
+
+    func test_LINKS_8_2_findsInTheSourceOfThePageShown() throws {
+        let browser = try followToOther("# Other\n\nMango **orchard**\n")
+        choose("View Source", in: browser)
+        XCTAssertTrue(browser.readerShows("Mango **orchard**"), "the source is Other.md's")
+        browser.chooseFind()
+        browser.assertFinds("**orchard**", count: "1 of 1")
+    }
+
+    func test_LINKS_18_1_goesBackFromTheSourceToTheDocumentBefore() throws {
+        let browser = try openNotes([
+            "Notes.md": "# Notes\n\nLychee orchard: [the other one](Other.md), **ripe**\n",
+            "Other.md": "# Other\n\nMango **orchard**\n",
+        ])
+        tapLink("the other one", in: browser)
+        assertTitle("Other", in: browser)
+        choose("View Source", in: browser)
+        XCTAssertTrue(browser.readerShows("Mango **orchard**"), "the source shows")
+        choose("View Rendered", in: browser)
+        let source = browser.app.webViews.staticTexts.matching(NSPredicate(format: "label CONTAINS '**'")).firstMatch
+        XCTAssertTrue(source.waitForNonExistence(timeout: 30), "the rendered page is back")
+        choose("View Source", in: browser)
+        XCTAssertTrue(browser.readerShows("Mango **orchard**"), "the source shows again")
+        goBack(in: browser).tap()
+        // The link, not only its words, which the source of Notes.md would show too.
+        XCTAssertTrue(
+            browser.app.webViews.links["the other one"].firstMatch.waitForExistence(timeout: 30),
+            "one Go Back returns to Notes.md, rendered")
+        XCTAssertFalse(source.exists, "no source shows")
+        assertTitle("Notes", notNaming: "Other", in: browser)
+        assertNoGoBack(in: browser)
     }
 
     func test_LINKS_10_2_growsTheMessagesAtTheLargestTextSize() throws {
@@ -495,6 +538,236 @@ final class LinksUITests: XCTestCase {
         tapLink("the other one", in: browser, file: file, line: line)
         XCTAssertTrue(browser.readerShows("Mango"), "the reader shows Other.md", file: file, line: line)
         return browser
+    }
+
+    // MARK: Links that ask for a new window
+
+    func test_LINKS_21_1_opensAFileInThePageAndGoesBack() throws {
+        let browser = try openPage(
+            #"<p>Kumquat orchard: <a href="Other.md" target="_blank">the other one</a></p>"#,
+            with: ["Other.md": "# Other\n\nMango orchard\n"])
+        tapLink("the other one", in: browser)
+        XCTAssertTrue(browser.readerShows("Mango orchard"), "the reader shows Other.md")
+        assertTitle("Other", in: browser)
+        XCTAssertTrue(goBack(in: browser).waitForExistence(timeout: 10), "Go Back appears")
+        goBack(in: browser).tap()
+        XCTAssertTrue(browser.readerShows("Kumquat orchard"), "back on Page.html")
+        assertTitle("Page", notNaming: "Other", in: browser)
+        assertNoGoBack(in: browser)
+    }
+
+    func test_LINKS_21_1_scrollsToAHeadingOnThePage() throws {
+        let filler = (1...60).map { "<p>Paragraph \($0) of filler.</p>" }.joined(separator: "\n")
+        let browser = try openPage(
+            ##"<p>Kumquat orchard: <a href="#later" target="_blank">Jump to later</a></p>"## + "\n\(filler)\n"
+                + #"<h2 id="later">Later</h2>"# + "\n\(filler)")
+        tapLink("Jump to later", in: browser)
+        try assertBelowTheToolbar("Later", in: browser)
+    }
+
+    func test_LINKS_21_1_handsWebLinksToTheBrowserAtOnce() throws {
+        quitAtTheEnd("com.apple.mobilesafari")
+        let browser = try openPage(
+            #"<p>Kumquat orchard: <a href="https://margin.invalid/page" target="_blank">the web</a></p>"#)
+        tapLink("the web", in: browser)
+        let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
+        XCTAssertTrue(safari.wait(for: .runningForeground, timeout: 30), "the default browser opens")
+        safari.terminate()
+        browser.app.activate()
+        XCTAssertTrue(browser.readerShows("Kumquat orchard"), "the reader stays on the page")
+    }
+
+    func test_LINKS_21_1_asksForAccessToAFileAndShowsAFolderOutOfReach() throws {
+        let browser = try DocumentBrowser.files(
+            [
+                "Trips/Notes/Page.html": "<!doctype html><title>Kumquats</title><p>Kumquat orchard</p>\n"
+                    + #"<p><a href="../Days/Day 1.md" target="_blank">day one</a></p>"# + "\n"
+                    + #"<p><a href="../Days/" target="_blank">all days</a></p>"# + "\n",
+                "Trips/Days/Day 1.md": "# Day 1\n\nMango orchard\n",
+            ], arguments: DocumentBrowser.deviceSandbox)
+        browser.launchOpening("Trips/Notes/Page.html")
+        XCTAssertTrue(browser.readerShows("Kumquat orchard"), "the reader shows Page.html")
+        tapLink("day one", in: browser)
+        browser.assertAsksForAccess(to: "Day 1.md", saying: DocumentBrowser.linkMessage(naming: "Trips"))
+        XCTAssertFalse(browser.anyAccessOffer.exists, "the alert asks, not a button")
+        browser.tapInAlert("Cancel")
+        tapLink("all days", in: browser)
+        assertBrowserShows("Days", beside: "Notes", in: browser)
+    }
+
+    // MARK: Folders
+
+    func test_LINKS_23_1_showsTheFolderInTheDocumentBrowser() throws {
+        let links = ["across": "../Days", "beside": "Photos", "its own": "./"]
+        let browser = try openDocument(linkingTo: links)
+        // The folder, and what else the folder that holds it does, a different one each time, as the
+        // browser may open where it was before.
+        for (link, folder, other) in [
+            ("across", "Days", "Notes"), ("beside", "Photos", "Trip"), ("its own", "Notes", "Days"),
+        ] {
+            tapLink(link, in: browser)
+            assertBrowserShows(folder, beside: other, in: browser)
+            browser.launchOpening("Trips/Notes/Trip.md")
+            XCTAssertTrue(browser.readerShows("Lychee orchard"), "the reader shows Trip.md again")
+        }
+        tapLink("across", in: browser)
+        assertBrowserShows("Days", beside: "Notes", in: browser)
+        openFolder("Days", listing: "Day 1", in: browser)
+        browser.open("Day 1")
+        XCTAssertTrue(browser.readerShows("Mango orchard"), "the folder opens, and a document in it")
+    }
+
+    func test_LINKS_23_1_showsAFolderOutOfReach() throws {
+        let browser = try openDocument(linkingTo: ["across": "../Days/"], arguments: DocumentBrowser.deviceSandbox)
+        tapLink("across", in: browser)
+        assertBrowserShows("Days", beside: "Notes", in: browser)
+        assertAsksForNoAccess(in: browser)
+    }
+
+    /// Without the final `/`, the address looks like a file's wherever iOS keeps the app from looking.
+    /// `-SimulateSandbox` has to keep it from looking here, as iOS does on a device: the simulator
+    /// would let it see that `Days` is a folder.
+    func test_LINKS_23_1_asksForAccessToAFolderThatLooksLikeAFileThenShowsIt() throws {
+        let browser = try openDocument(linkingTo: ["across": "../Days"], arguments: DocumentBrowser.deviceSandbox)
+        tapLink("across", in: browser)
+        browser.assertAsksForAccess(to: "Days", saying: DocumentBrowser.linkMessage(naming: "Trips"))
+        browser.tapInAlert("Choose Folder")
+        browser.assertPickerShows("Trips", listing: "Days")
+        browser.chooseFolderInPicker()
+        assertBrowserShows("Days", beside: "Notes", in: browser)
+    }
+
+    /// A folder on the document's own path can't be a file, though its address looks like one's.
+    func test_LINKS_23_1_asksForNoAccessToAFolderTheDocumentIsIn() throws {
+        // The folder behind On My iPhone is the location's top one. No folder the owner can choose holds it.
+        let links = [
+            "the trip": "../../Trips", "the top": "../../../",
+            "the top by name": "../../../../File%20Provider%20Storage",
+        ]
+        let browser = try openDocument(linkingTo: links, arguments: DocumentBrowser.deviceSandbox)
+        tapLink("the trip", in: browser)
+        assertBrowserShows("Trips", beside: "Harvest", in: browser)
+        for link in ["the top", "the top by name"] {
+            browser.launchOpening("Trips/Notes/Trip.md")
+            XCTAssertTrue(browser.readerShows("Lychee orchard"), "the reader shows Trip.md again")
+            tapLink(link, in: browser)
+            // What the document browser shows for it is up to iOS. The web view goes when the document closes.
+            let page = browser.app.webViews.firstMatch
+            let message = page.staticTexts["Margin can’t show “File Provider Storage”."].firstMatch
+            let answered = NSPredicate { _, _ in message.exists || !page.exists }
+            XCTAssertEqual(
+                XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: answered, object: nil)], timeout: 30),
+                .completed, "the document closes, or the reader says it can't show the folder")
+            assertAsksForNoAccess(in: browser)
+        }
+    }
+
+    func test_LINKS_23_1_treatsAPackageAsAFile() throws {
+        let browser = try openNotes([
+            "Notes.md": "# Notes\n\nLychee orchard: [the report](Report.pages)\n",
+            "Report.pages/Index.txt": "Papaya orchard",
+        ])
+        tapLink("the report", in: browser)
+        assertCannotShow("Report.pages", in: browser)
+    }
+
+    func test_LINKS_24_1_saysWhenTheBrowserCantShowAFolder() throws {
+        let browser = try openDocument(linkingTo: ["the system's": "/System/Library/CoreServices"])
+        tapLink("the system's", in: browser)
+        assertCannotShow("CoreServices", in: browser)
+        goBack(in: browser).tap()
+        XCTAssertTrue(browser.readerShows("Lychee orchard"), "Go Back returns to the document")
+    }
+
+    func test_LINKS_24_1_keepsTheDocumentOpenForAScript() throws {
+        // With the folder in the app's reach, then out of it, as on a device.
+        for arguments in [[], DocumentBrowser.deviceSandbox] {
+            let browser = try DocumentBrowser.files(
+                [
+                    "Page.html": "<!doctype html><title>Kumquats</title><p>Kumquat orchard</p>\n"
+                        + #"<p><button onclick="location = 'Photos/'">Album</button></p>"# + "\n"
+                        + #"<p><button onclick="document.getElementById('album').click()">Slides</button></p>"# + "\n"
+                        + #"<p><a id="album" href="Photos/">a link</a></p>"# + "\n",
+                    "Photos/List.md": "# List\n",
+                ], arguments: arguments)
+            browser.launchOpening("Page.html")
+            for name in ["Album", "Slides"] {
+                XCTAssertTrue(browser.readerShows("Kumquat orchard"), "the reader shows Page.html")
+                browser.app.webViews.buttons[name].firstMatch.tap()
+                assertCannotShow("Photos", in: browser)
+                goBack(in: browser).tap()
+            }
+            XCTAssertTrue(browser.readerShows("Kumquat orchard"), "Go Back returns to the document")
+        }
+    }
+
+    /// Checks that the document is closed and the document browser shows `folder` and, in the same
+    /// folder, `other`.
+    private func assertBrowserShows(
+        _ folder: String, beside other: String, in browser: DocumentBrowser, file: StaticString = #filePath,
+        line: UInt = #line
+    ) {
+        // The browser slides up over the document as it closes, so its cells exist before they can be tapped.
+        // The web view goes when the document closes. Whether it is hittable is no question for a wait: asked
+        // as the web view goes, it fails the test.
+        let cell = browser.cell(folder)
+        let page = browser.app.webViews.firstMatch
+        let shown = NSPredicate { _, _ in !page.exists && cell.exists && cell.isHittable }
+        XCTAssertEqual(
+            XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: shown, object: nil)], timeout: 30), .completed,
+            "the document browser shows \(folder), in front of the document", file: file, line: line)
+        XCTAssertTrue(browser.cell(other).exists, "in the folder that holds it", file: file, line: line)
+    }
+
+    /// Taps the folder `name` in the document browser until the browser lists `entry`, which is in it.
+    /// On a slow runner the browser can drop a tap that arrives before it handles taps, as
+    /// ``DocumentBrowser/open(_:file:line:)`` says.
+    private func openFolder(
+        _ name: String, listing entry: String, in browser: DocumentBrowser, file: StaticString = #filePath,
+        line: UInt = #line
+    ) {
+        let folder = browser.cell(name)
+        for _ in 1...3 where folder.exists && folder.isHittable {
+            folder.tap()
+            if browser.cell(entry).waitForExistence(timeout: 10) { return }
+        }
+        XCTAssertTrue(
+            browser.cell(entry).waitForExistence(timeout: 30), "\(name) opens and lists \(entry)", file: file,
+            line: line)
+    }
+
+    /// Checks that the reader says it can't show `folder`, with `Go Back`.
+    private func assertCannotShow(
+        _ folder: String, in browser: DocumentBrowser, file: StaticString = #filePath, line: UInt = #line
+    ) {
+        XCTAssertTrue(
+            browser.readerShows("Margin can’t show “\(folder)”."), "the reader says so", file: file, line: line)
+        XCTAssertTrue(goBack(in: browser).waitForExistence(timeout: 10), "with Go Back", file: file, line: line)
+        assertAsksForNoAccess(in: browser, file: file, line: line)
+    }
+
+    /// Opens `Trips/Notes/Trip.md`, which holds `links`, each a link's text and address, with the
+    /// folder `Photos` beside it, the folder `Trips/Days` beside its own, and `Harvest.md` beside `Trips`.
+    private func openDocument(linkingTo links: [String: String], arguments: [String] = []) throws -> DocumentBrowser {
+        let list = links.map { "- [\($0.key)](\($0.value))\n" }.sorted().joined()
+        let browser = try DocumentBrowser.files(
+            [
+                "Harvest.md": "# Harvest\n",
+                "Trips/Notes/Trip.md": "# Trip\n\nLychee orchard\n\n\(list)",
+                "Trips/Notes/Photos/List.md": "# List\n",
+                "Trips/Days/Day 1.md": "# Day 1\n\nMango orchard\n",
+            ], arguments: arguments)
+        browser.launchOpening("Trips/Notes/Trip.md")
+        XCTAssertTrue(browser.readerShows("Lychee orchard"), "the reader shows Trip.md")
+        return browser
+    }
+
+    /// Checks that the app asks for no folder, neither in an alert nor with a button on the page.
+    private func assertAsksForNoAccess(
+        in browser: DocumentBrowser, file: StaticString = #filePath, line: UInt = #line
+    ) {
+        XCTAssertFalse(browser.anyAccessOffer.exists, "no button offers access", file: file, line: line)
+        XCTAssertFalse(browser.app.alerts.firstMatch.exists, "no alert asks for access", file: file, line: line)
     }
 
     // MARK: The navigation bar
