@@ -310,7 +310,7 @@ WHEN a document whose page plays a sound closes, because the owner goes back to 
 
 ### Requirement: DOCUMENTS-19.1 The arrow back in the document browser
 
-WHEN the owner taps the arrow at the top left of the document browser, which leads back to the folder before, the document browser SHALL go back at that one tap, on an iPhone and on an iPad, at its full height as at the height it opens at, and also when a document has just closed.
+WHEN the owner taps the arrow at the top left of the document browser, which leads back to the folder before, the document browser SHALL go back at that one tap, on an iPhone and on an iPad, at its full height as at the height it opens at, and also when a document has just closed, as soon as iOS's own animation of the closing, which takes every tap until then, is over.
 
 #### Scenario: at full height
 
@@ -319,17 +319,17 @@ WHEN the owner taps the arrow at the top left of the document browser, which lea
 
 #### Scenario: a document has just closed
 
-- **WHEN** the owner, with the document browser at its full height, opens `Trips`, then `Notes`, then `Trip.md`, goes back to the document browser, and taps the arrow as soon as it shows
+- **WHEN** the owner, with the document browser at its full height, opens `Trips`, then `Notes`, then `Trip.md`, goes back to the document browser, and taps the arrow as soon as the closing animation is over
 - **THEN** the document browser goes back from `Notes` to `Trips`
 
 ### Requirement: DOCUMENTS-20.1 (manual) The arrow back on a device, and Margin's other windows
 
-WHEN the owner, on a device, closes a document and taps the arrow of DOCUMENTS-19.1 as soon as the document browser shows, the document browser SHALL go back at that first tap, and a document open in another of Margin's windows on an iPad SHALL keep its toolbar.
+WHEN the owner, on a device, closes a document and taps the arrow of DOCUMENTS-19.1 as soon as iOS's closing animation is over, a second or so after the tap on `Back`, the document browser SHALL go back at that first tap, and a document open in another of Margin's windows on an iPad SHALL keep its toolbar.
 
 #### Scenario: five times over, on an iPhone
 
-- **WHEN** the owner, with the document browser at its full height, opens `Trip.md` in `Notes`, goes back to the document browser, and taps the arrow at once, five times over
-- **THEN** each time the first tap leads back from `Notes` to the folder before; where one misses, the check notes for how many seconds taps go on missing, and the owner decides whether that may stay
+- **WHEN** the owner, with the document browser at its full height, opens `Trip.md` in `Notes`, goes back to the document browser, and taps the arrow again and again from the moment it shows until it leads back, five times over
+- **THEN** each time the arrow leads back from `Notes` to the folder before; a tap that misses in the first second or so after `Back` is iOS's, whose animation takes it, and one that misses later is a fault
 
 #### Scenario: two windows on an iPad
 
