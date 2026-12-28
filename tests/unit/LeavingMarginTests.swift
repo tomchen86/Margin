@@ -254,6 +254,20 @@ import WebKit
         try await shown.expectQuestion("the file of the link the owner tapped")
     }
 
+    /// The message in place of a file WebKit can't show is a page of its own, and no less the one the owner asked for.
+    @Test func theMessageForAFileTheOwnerTappedEndsTheSilence() async throws {
+        try Data("8BPS".utf8).write(to: folder.appending(path: "Poster.psd"))
+        for isTap in [true, false] {
+            let shown = try await open()
+            shown.reader.stopAsking()
+            if isTap { shown.countAsTap("Poster.psd") }
+            try await shown.run("other.href = 'Poster.psd'; other.click()")
+            try await shown.wait("the message shows") { shown.reader.shownName == "Poster" }
+            #expect(shown.reader.shownFile == nil && shown.reader.canGoBack)
+            #expect(shown.reader.navigation.isSilent != isTap)
+        }
+    }
+
     /// The page the owner tapped a link to can try as soon as it starts, before it has loaded.
     @Test func aPageTheOwnerAskedForAsksFromItsFirstMoment() async throws {
         try Data(

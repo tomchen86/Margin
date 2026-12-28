@@ -7,8 +7,8 @@ import WebKit
 ///
 /// - `margin://file/<absolute path>`: the document's page, rendered Markdown, the HTML as written,
 ///   or the text as written; with the query `source`, its source; a file a link leads to, as a
-///   page of its own (LINKS-3.1, LINKS-5.1, LINKS-6.1); or a file next to it that the page loads,
-///   as it is on disk.
+///   page of its own (LINKS-3.1, LINKS-5.2, LINKS-6.1), or with the query `unshowable`, the page that
+///   says the reader can't show it; or a file next to it that the page loads, as it is on disk.
 /// - `margin://app/<name>`: a file bundled in `Web/`, such as a stylesheet or the Markdown renderer.
 enum ReaderScheme {
     static let name = "margin"
@@ -16,13 +16,18 @@ enum ReaderScheme {
     static let appHost = "app"
 
     static let sourceQuery = "source"
+    static let unshowableQuery = "unshowable"
 
     static func pageURL(for documentURL: URL, showingSource: Bool = false) -> URL {
+        pageURL(for: documentURL, query: showingSource ? sourceQuery : nil)
+    }
+
+    static func pageURL(for file: URL, query: String?) -> URL {
         var components = URLComponents()
         components.scheme = name
         components.host = fileHost
-        components.path = documentURL.standardizedFileURL.path(percentEncoded: false)
-        if showingSource { components.query = sourceQuery }
+        components.path = file.standardizedFileURL.path(percentEncoded: false)
+        components.query = query
         return components.url!
     }
 
@@ -217,6 +222,8 @@ struct ReaderSchemeHandler: URLSchemeHandler {
         -> Resource
     {
         let name = file.lastPathComponent
+        // WebKit has looked at the file already (``LinkDecider``, ``Reader/mediaScript``).
+        if query == ReaderScheme.unshowableQuery { return message(MessagePage.cannotShow(name), title: name) }
         // Wherever it is, unlike anything else outside the folders a page may read (LINKS-24.1).
         if FileReading.isFolder(file, document: documentURL, grants: grants) {
             return message(MessagePage.cannotShow(name), title: name)
@@ -234,7 +241,7 @@ struct ReaderSchemeHandler: URLSchemeHandler {
             // A package, or a file of a kind the reader doesn't show, which reading it wouldn't change.
             return message(MessagePage.cannotShow(name), title: name)
         }
-        switch LinkedFile(file) {
+        switch LinkedFile(file, holding: data) {
         case .document(let kind):
             return page(for: data, kind: kind, title: name, showingSource: query == ReaderScheme.sourceQuery)
         case .media:
@@ -250,8 +257,12 @@ struct ReaderSchemeHandler: URLSchemeHandler {
     }
 
     private static func mimeType(of file: URL) -> String {
-        UTType(filenameExtension: file.pathExtension)?.preferredMIMEType ?? "application/octet-stream"
+        UTType(filenameExtension: file.pathExtension)?.preferredMIMEType
+            ?? audioTypes[file.pathExtension.lowercased()] ?? "application/octet-stream"
     }
+
+    /// The types of audio that iOS names none for and WebKit plays once it is told one it knows (LINKS-5.2).
+    private static let audioTypes = ["caf": "audio/x-caf", "aifc": "audio/aiff", "m4b": "audio/x-m4b"]
 
     /// A file directly in `Web/`, or in `Web/fonts/`, where KaTeX's stylesheet looks for its fonts;
     /// any other path, such as one with `..` or another folder, is not found.

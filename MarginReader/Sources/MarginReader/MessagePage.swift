@@ -1,4 +1,4 @@
-/// The page that stands in for a file the reader can't show, can't find, or can't open (LINKS-5.1,
+/// The page that stands in for a file the reader can't show, can't find, or can't open (LINKS-5.2,
 /// LINKS-6.1, DOCUMENTS-12.1): one sentence, and for a file that can't be opened the reason and a
 /// `Try Again` button, in the system font at the owner's text size, light or dark with the system
 /// (LINKS-10.2).
@@ -30,7 +30,7 @@ enum MessagePage {
         """
     }
 
-    /// What the page says for a file that exists but isn't a kind the reader shows.
+    /// What the page says for a file that exists but isn't a kind the reader shows, or that WebKit can't show or play.
     static func cannotShow(_ name: String) -> String { "Margin can’t show “\(name)”." }
 
     /// What the page says for a file that doesn't exist.

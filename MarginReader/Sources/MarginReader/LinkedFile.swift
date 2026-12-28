@@ -1,12 +1,12 @@
 import Foundation
 import UniformTypeIdentifiers
 
-/// How the reader shows a file a link leads to (LINKS-3.1, LINKS-5.1).
+/// How the reader shows a file a link leads to (LINKS-3.1, LINKS-5.2).
 enum LinkedFile: Equatable {
     /// A page of the kind the document browser would open it as: Markdown, HTML, or text.
     case document(DocumentKind)
-    /// The file as it is on disk, for WebKit to show: an image, an SVG file included, a PDF, audio,
-    /// or video.
+    /// The file as it is on disk, for WebKit to show, if it can: an image, an SVG file included, a PDF,
+    /// audio, or video.
     case media
     /// Anything else, which gets a message in its place.
     case unshowable
@@ -34,6 +34,20 @@ enum LinkedFile: Equatable {
         } else {
             self = .unshowable
         }
+    }
+
+    /// How the reader shows `file`, which holds `data`: as its name says, but for a `.ts` file. iOS takes any for
+    /// video, and most are TypeScript.
+    init(_ file: URL, holding data: Data) {
+        self.init(file)
+        if file.pathExtension.lowercased() == "ts", !Self.isTransportStream(data) { self = .document(.text) }
+    }
+
+    /// Whether `data` is an MPEG transport stream: packets of 188 bytes, each of which starts with the byte `0x47`.
+    /// That is also the letter G, with which a text can start, so the first packet proves nothing.
+    private static func isTransportStream(_ data: Data) -> Bool {
+        let packets = Array(stride(from: data.startIndex, to: data.endIndex, by: 188).prefix(16))
+        return packets.count > 3 && packets.allSatisfy { data[$0] == 0x47 }
     }
 
     /// Whether the page shown for the file runs scripts: the renderer of a Markdown page, an HTML

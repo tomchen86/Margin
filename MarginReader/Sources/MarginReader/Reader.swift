@@ -108,7 +108,7 @@ public final class Reader {
         configuration.mediaPlaybackBehavior = .allowsInlinePlayback
         configuration.userContentController.addUserScript(
             WKUserScript(
-                source: Self.mediaWaitsScript, injectionTime: .atDocumentEnd, forMainFrameOnly: true,
+                source: Self.mediaScript, injectionTime: .atDocumentEnd, forMainFrameOnly: true,
                 in: .defaultClient))
         page = WebPage(configuration: configuration, navigationDecider: LinkDecider(navigation: navigation))
         navigation.onPageStart = { [weak outOfReach] page in outOfReach?.files[page] = nil }
@@ -132,12 +132,19 @@ public final class Reader {
     deinit { arrival?.cancel() }
 
     /// Makes the player on an audio or video file's own page play in the page and wait for the
-    /// owner (LINKS-14.1). It does nothing on any other page.
-    private static let mediaWaitsScript = """
+    /// owner (LINKS-14.1), and puts the page that says the reader can't show the file in its place if it can
+    /// play nothing of it (LINKS-5.2). A film that breaks off once it has played stays. It does nothing on
+    /// any other page.
+    private static let mediaScript = """
         if (/^(audio|video)\\//.test(document.contentType)) {
           for (const media of document.querySelectorAll("video, audio")) {
             media.playsInline = true;
             media.autoplay = false;
+            const giveUp = () => {
+              if (!media.played.length) location.replace("?\(ReaderScheme.unshowableQuery)");
+            };
+            if (media.error) giveUp();
+            media.addEventListener("error", giveUp, true);
           }
         }
         """
@@ -478,7 +485,8 @@ final class Navigation {
     let onlyTheDocument: Bool
     /// The last page a link or a script led to, while it isn't shown yet.
     var pending: Pending?
-    /// The address of a link the owner tapped that asks for a new window, until the page loads it.
+    /// The address of a link the owner tapped that asks for a new window, or of the message for a file behind a tapped
+    /// link, until the page loads it.
     var tappedForNewWindow: URL?
     /// Called with each file iOS keeps out of the app's reach, as ``ReaderSchemeHandler/outOfReach`` is.
     var onOutOfReach: ((_ file: URL, _ page: String, _ asPage: Bool) -> Void)?
@@ -562,8 +570,8 @@ final class Navigation {
 /// leaves Margin through the system (LINKS-1.1), once the owner agrees if they didn't tap it
 /// (LINKS-19.1); a frame stays in the page (LINKS-2.1); a tapped link to a folder goes to the document
 /// browser (LINKS-23.1); a link to a file loads in the page, with scripts as its kind of page runs them
-/// (LINKS-3.1, LINKS-5.1), unless the reader shows only its document, which a link to a file or a folder
-/// then leaves in place (VIEW-12.2).
+/// (LINKS-3.1, LINKS-5.2), unless the reader shows only its document, which a link to a file or a folder
+/// then leaves in place (VIEW-12.2); and a message takes the place of a file WebKit can't show.
 struct LinkDecider: WebPage.NavigationDeciding {
     let navigation: Navigation
 
@@ -633,13 +641,19 @@ struct LinkDecider: WebPage.NavigationDeciding {
         return .allow
     }
 
-    /// Notes whether the page to come is a message in place of a file. What a frame loads is none of the reader's pages.
+    /// What WebKit can't show, it would show as its bytes read as text, so the page that says so comes in its place
+    /// (LINKS-5.2), as the owner's if they tapped the link. What a frame loads is its page's own affair (HTML-1.1).
     func decidePolicy(for response: WebPage.NavigationResponse) async -> WKNavigationResponsePolicy {
         guard let url = response.response.url, url.host() == ReaderScheme.fileHost,
             let load = navigation.lastLoad.url, ReaderScheme.sameResource(load, url)
         else { return .allow }
-        navigation.isMessage = navigation.messages.contains(ReaderScheme.file(for: url))
-        return .allow
+        let file = ReaderScheme.file(for: url)
+        navigation.isMessage = navigation.messages.contains(file)
+        if response.canShowMimeType { return .allow }
+        let message = ReaderScheme.pageURL(for: file, query: ReaderScheme.unshowableQuery)
+        navigation.tappedForNewWindow = navigation.pending?.isTap == true ? message : nil
+        navigation.loadInPlace?(message)
+        return .cancel
     }
 
     /// Hands `url`, an address outside Margin, to the system if the owner tapped a link to it (LINKS-1.1), and
