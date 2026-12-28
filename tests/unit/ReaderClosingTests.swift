@@ -6,9 +6,9 @@ import WebKit
 
 /// What ends as the reader closes, whatever waits for the page by then, and when a load the app has begun is over,
 /// although `WebPage` never hears of its end. What a server still hears shows whether a page runs on: it can outlive
-/// its reader.
+/// its reader. A wrong app could wait for good, so each test has its time.
 @MainActor
-@Suite(.serialized) struct ReaderClosingTests {
+@Suite(.serialized, .timeLimit(.minutes(1))) struct ReaderClosingTests {
     let folder = FileManager.default.temporaryDirectory.appending(
         path: UUID().uuidString, directoryHint: .isDirectory)
 
@@ -80,23 +80,28 @@ import WebKit
             return reader
         }
         // Would never end if the app still waited.
-        _ = await load?.result
+        await expectCancelled(try #require(load))
     }
 
-    /// A file on its way as the document closes, however far it has got.
-    @Test(arguments: [0, 1])
-    func nothingGoesThroughAClosedGate(resultsBefore: Int) async throws {
+    /// A file on its way as the document closes, however far it has got, be it that the page waits for the next piece.
+    @Test(arguments: [0, 1], [false, true])
+    func nothingGoesThroughAClosedGate(resultsBefore: Int, isWaiting: Bool) async throws {
         let gate = Gate()
         let (results, continuation) = AsyncThrowingStream<URLSchemeTaskResult, any Error>.makeStream()
-        continuation.yield(.response(URLResponse()))
-        continuation.yield(.data(Data("Kumquat orchard".utf8)))
-        continuation.finish()
+        let all: [URLSchemeTaskResult] = [.response(URLResponse()), .data(Data("Kumquat orchard".utf8))]
+        for result in all.prefix(isWaiting ? resultsBefore : all.count) { continuation.yield(result) }
         var replies = ReaderSchemeHandler.Replies(results: results, gate: gate).makeAsyncIterator()
         for _ in 0..<resultsBefore {
             let result = try await replies.next(isolation: MainActor.shared)
             #expect(result != nil)
         }
-        gate.close()
+        let closing = Task {
+            // The main actor is free once the page waits below.
+            gate.close()
+            if isWaiting { continuation.yield(all[resultsBefore]) }
+            continuation.finish()
+        }
+        if !isWaiting { await closing.value }
         await #expect(throws: URLError(.cancelled)) { try await replies.next(isolation: MainActor.shared) }
     }
 
@@ -157,24 +162,8 @@ import WebKit
         try #require(try await server.hears("/never"), "the page waits for its image")
         _ = try await reader.page.callJavaScript("document.querySelector('a').click(); return true")
         // Whether it was over once the other page began or once that was there is WebKit's to say.
-        _ = await load.result
+        try await end(of: load)
         try await wait("the link leads to Other.html") { reader.shownName == "Other" }
-    }
-
-    @Test func aLoadThatFailsSaysWhyAndLeavesThePage() async throws {
-        let other = try write("<!doctype html><p>Kiwi grove</p>", to: "Other.html")
-        let reader = try reader(for: "<!doctype html><a href='Other.html'>other</a>")
-        try await reader.load()
-        _ = try await reader.page.callJavaScript("document.querySelector('a').click(); return true")
-        try await wait("the link leads to Other.html") { reader.shownName == "Other" }
-        // No permissions stand for a file iOS keeps out of reach.
-        try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: other.path)
-        await #expect(throws: (any Error).self) { try await reader.reload() }
-        #expect(try await reader.page.callJavaScript("return document.body.innerText") as? String == "Kiwi grove")
-        #expect(!reader.page.isLoading)
-        // The next one is judged by itself.
-        try FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: other.path)
-        try await reader.reload()
     }
 
     @Test func aWaitThatIsCancelledStopsTheLoad() async throws {
@@ -185,7 +174,7 @@ import WebKit
         try #require(try await server.hears("/never"), "the page waits for its image")
         #expect(reader.page.isLoading)
         load.cancel()
-        _ = await load.result
+        await expectCancelled(load)
         try await wait("nothing loads any more") { !reader.page.isLoading }
     }
 
@@ -199,6 +188,20 @@ import WebKit
         let before = server.paths.count
         try await Task.sleep(for: .seconds(3))
         #expect(Array(server.paths.dropFirst(before)) == [], "the closed page runs no more")
+    }
+
+    /// Waits until `load` ends. The time of a test that is up cancels only the test itself, not a task it has begun.
+    private func end(of load: Task<Void, any Error>) async throws {
+        try await withTaskCancellationHandler {
+            try await load.value
+        } onCancel: {
+            load.cancel()
+        }
+    }
+
+    private func expectCancelled(_ load: Task<Void, any Error>) async {
+        await #expect(throws: CancellationError.self) { try await end(of: load) }
+        #expect(!Task.isCancelled, "it has ended by itself")
     }
 
     private func reader(for page: String) throws -> Reader {

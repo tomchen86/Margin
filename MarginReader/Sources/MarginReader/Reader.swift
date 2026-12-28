@@ -159,7 +159,8 @@ public final class Reader {
         """
 
     /// Loads the document into ``page`` and returns once the page shows it: its text as written
-    /// when `showingSource` is true and it is Markdown or HTML, otherwise the document itself.
+    /// when `showingSource` is true and it is Markdown or HTML, otherwise the document itself. Throws a
+    /// `CancellationError` if it is cancelled or the document closes first.
     public func load(showingSource: Bool = false) async throws {
         let source = showingSource && DocumentKind(documentURL: documentURL) != .text
         page.load(URLRequest(url: ReaderScheme.pageURL(for: documentURL, showingSource: source)))
@@ -167,24 +168,29 @@ public final class Reader {
         update()
     }
 
-    /// Waits until the load just begun is over and drawn, or the document closes. Throws why the load failed, if it
-    /// did, and stops it if the wait is cancelled.
+    /// Waits until the load just begun is over, whether or not it has failed, and drawn. Throws a `CancellationError` if
+    /// the document closes first, or if the wait is cancelled, which stops the load.
     ///
     /// WebKit's news of the load wouldn't do: ``PageDelegate`` keeps its end from `WebPage`, none come of a load
     /// stopped before it starts, and to cancel a wait for them stops whatever the page loads by then, be it a file its
     /// script reads.
     private func loadEnds() async throws {
-        await wait { [page] in !page.isLoading }
-        if Task.isCancelled { page.stopLoading() }
-        if let failure = pageDelegate.failure { throw failure }
+        do {
+            try await wait { [page] in !page.isLoading }
+        } catch {
+            page.stopLoading()
+            throw error
+        }
         let drawing = Drawing()
         run(Self.drawingScript) { _ in drawing.isOver = true }
-        await wait { drawing.isOver }
+        try await wait { drawing.isOver }
     }
 
-    /// Waits until `condition` holds, the document closes, or the wait is cancelled.
-    private func wait(until condition: @escaping @MainActor @Sendable () -> Bool) async {
+    /// Waits until `condition` holds. Throws a `CancellationError` if the document closes first or the wait is cancelled.
+    private func wait(until condition: @escaping @MainActor @Sendable () -> Bool) async throws {
         for await isOver in Observations({ [self] in isClosed || condition() }) where isOver { break }
+        if isClosed { throw CancellationError() }
+        try Task.checkCancellation()
     }
 
     /// Returns once the page has drawn two frames, the first of which can have begun before it had all it loaded. A
@@ -202,7 +208,6 @@ public final class Reader {
         gate.close()
         isClosed = true
         page.stopLoading()
-        pageDelegate.detach()
         for arrival in arrivals { arrival.cancel() }
         // They hold what shows the page, which holds the reader.
         openExternally = nil

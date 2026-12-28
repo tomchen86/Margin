@@ -16,16 +16,11 @@ import WebKit
 final class PageDelegate: NSObject, WKNavigationDelegate, WKScriptMessageHandler {
     /// The page's web view, once its first page has begun.
     private(set) weak var webView: WKWebView?
-    /// Why the load that began last has failed, if it has.
-    private(set) var failure: (any Error)?
     /// `WebPage`'s delegate. WebKit asks what a delegate answers to on the main thread, as it calls it.
     nonisolated(unsafe) private var webPages: (any WKNavigationDelegate)?
 
-    private weak var controller: WKUserContentController?
-
     /// Has the first page of `controller`'s web view send the message.
     func attach(to controller: WKUserContentController) {
-        self.controller = controller
         controller.add(self, contentWorld: .defaultClient, name: "page")
         controller.addUserScript(
             WKUserScript(
@@ -33,13 +28,8 @@ final class PageDelegate: NSObject, WKNavigationDelegate, WKScriptMessageHandler
                 forMainFrameOnly: true, in: .defaultClient))
     }
 
-    /// Stops listening for the message. A controller and what listens to it hold each other until then.
-    func detach() {
-        controller?.removeScriptMessageHandler(forName: "page", contentWorld: .defaultClient)
-    }
-
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
-        detach()
+        controller.removeScriptMessageHandler(forName: "page", contentWorld: .defaultClient)
         guard webView == nil, let webView = message.webView else { return }
         self.webView = webView
         webPages = webView.navigationDelegate
@@ -49,27 +39,6 @@ final class PageDelegate: NSObject, WKNavigationDelegate, WKScriptMessageHandler
     }
 
     private static var key = 0
-
-    // MARK: What the reader hears too
-
-    func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
-        failure = nil
-        webPages?.webView?(webView, didStartProvisionalNavigation: navigation)
-    }
-
-    func webView(
-        _ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: any Error
-    ) {
-        failure = error
-        webPages?.webView?(webView, didFailProvisionalNavigation: navigation, withError: error)
-    }
-
-    func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: any Error) {
-        failure = error
-        webPages?.webView?(webView, didFail: navigation, withError: error)
-    }
-
-    // MARK: The rest
 
     nonisolated override func responds(to selector: Selector!) -> Bool {
         if selector == #selector(WKNavigationDelegate.webView(_:didFinish:)) { return false }
