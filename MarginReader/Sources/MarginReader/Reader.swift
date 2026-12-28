@@ -116,6 +116,9 @@ public final class Reader {
             WKUserScript(
                 source: Self.mediaScript, injectionTime: .atDocumentEnd, forMainFrameOnly: true,
                 in: .defaultClient))
+        configuration.userContentController.addUserScript(
+            WKUserScript(
+                source: Self.locationScript, injectionTime: .atDocumentStart, forMainFrameOnly: false, in: .page))
         pageDelegate.attach(to: configuration.userContentController)
         page = WebPage(configuration: configuration, navigationDecider: LinkDecider(navigation: navigation))
         navigation.onPageStart = { [weak outOfReach] page in outOfReach?.files[page] = nil }
@@ -158,6 +161,36 @@ public final class Reader {
         }
         """
 
+    /// Refuses a page, and any frame of one, that asks where the owner is, as a browser does whose owner says no. WebKit
+    /// would pass the question on to iOS, which neither asks the owner nor answers, as Margin has no words for it
+    /// (`NSLocationWhenInUseUsageDescription`), and would hold the web view until iOS does, so for good: the page would
+    /// live on after its document has closed (DOCUMENTS-17.1).
+    ///
+    /// WebKit runs no script of the app's in the empty document that a frame has until its own comes, so a question asked
+    /// from there gets through; ``close()`` ends such a page. iOS 27 has a better way, for once CI builds with its SDK:
+    /// `WKUIDelegate`'s `webView(_:requestGeolocationPermissionFor:initiatedBy:decisionHandler:)`, answered with `.deny`.
+    private static let locationScript = """
+        {
+          const { Geolocation, GeolocationPositionError, setTimeout } = window;
+          const refuse = (onError) => {
+            if (!onError) return;
+            const error = Object.create(GeolocationPositionError.prototype, {
+              code: { value: GeolocationPositionError.PERMISSION_DENIED },
+              message: { value: "User denied Geolocation" },
+            });
+            setTimeout(() => onError(error));
+          };
+          let watches = 0;
+          Object.assign(Geolocation.prototype, {
+            getCurrentPosition(onPosition, onError) { refuse(onError); },
+            watchPosition(onPosition, onError) {
+              refuse(onError);
+              return ++watches;
+            },
+          });
+        }
+        """
+
     /// Loads the document into ``page`` and returns once the page shows it: its text as written
     /// when `showingSource` is true and it is Markdown or HTML, otherwise the document itself. Throws a
     /// `CancellationError` if it is cancelled or the document closes first.
@@ -178,7 +211,8 @@ public final class Reader {
         do {
             try await wait { [page] in !page.isLoading }
         } catch {
-            page.stopLoading()
+            // Not the empty page that ``close()`` loads.
+            if !isClosed { page.stopLoading() }
             throw error
         }
         let drawing = Drawing()
@@ -203,12 +237,18 @@ public final class Reader {
 
     /// Ends the page, as its document has closed for good (DOCUMENTS-17.1, VIEW-20.1): from now on it gets no file,
     /// whoever still holds it, and nothing in the reader waits for it or holds it, once the caller has let go of the
-    /// reader.
+    /// reader. An empty page takes its place, for when WebKit or iOS holds the web view: that ends it as well, unless it
+    /// has a script that never ends.
     public func close() {
         gate.close()
         isClosed = true
         page.stopLoading()
         for arrival in arrivals { arrival.cancel() }
+        Task { [arrivals, page] in
+            // Not sooner: a cancelled wait for a load stops whatever the page loads by then.
+            for arrival in arrivals { _ = await arrival.result }
+            page.load(html: "")
+        }
         // They hold what shows the page, which holds the reader.
         openExternally = nil
         askToOpen = nil

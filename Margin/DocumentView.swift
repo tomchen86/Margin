@@ -146,11 +146,7 @@ struct DocumentView: View {
         // It doesn't come for a window iOS closes either, as in the App Switcher of an iPad (DOCUMENTS-18.1).
         .onReceive(NotificationCenter.default.publisher(for: UIScene.didDisconnectNotification)) {
             guard let scene = $0.object as? UIScene, scene === place.scene else { return }
-            let page = reader?.page
             close()
-            // This ends the page too where no other window is left for ``DocumentPlace/leave(_:)``, unless its script
-            // never ends.
-            page?.load(html: "")
             place.leave(scene)
         }
         .task {

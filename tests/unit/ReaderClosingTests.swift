@@ -83,6 +83,37 @@ import WebKit
         await expectCancelled(try #require(load))
     }
 
+    /// WebKit can hold a page for reasons the app doesn't know of, as the test does here. SwiftUI cancels the app's wait
+    /// for a document that closes while it loads.
+    @Test(arguments: ["at rest", "still loading", "once the owner has gone back within it"])
+    func anEmptyPageTakesThePlaceOfOneThatIsHeld(_ how: String) async throws {
+        let server = try await ScriptServer.start()
+        defer { server.stop() }
+        let reader = try reader(
+            for: """
+                <!doctype html><a href="#end">end</a><p id="end">Kumquat orchard</p>
+                <script>setInterval(() => fetch("\(server.address)/on").catch(() => {}), 100)</script>
+                \(how == "still loading" ? "<img src='\(server.address)/never'>" : "")
+                """)
+        let held = reader.page
+        let load = Task { try await reader.load() }
+        try #require(try await server.hears("/on"), "the page runs")
+        if how != "still loading" { try await load.value }
+        if how.contains("gone back") {
+            // The app's wait for the page before goes on, as there is none.
+            _ = try await held.callJavaScript("document.querySelector('a').click(); return true")
+            try await wait("the link leads to its heading") { reader.canGoBack }
+            reader.goBack()
+            try await wait("Go Back leads back") { !reader.canGoBack }
+        }
+        reader.close()
+        load.cancel()
+        try await wait("the page is gone") { held.url?.scheme == "about" && !held.isLoading }
+        let before = server.paths.count
+        try await Task.sleep(for: .seconds(2))
+        #expect(server.paths.count == before, "and its script with it")
+    }
+
     /// A file on its way as the document closes, however far it has got, be it that the page waits for the next piece.
     @Test(arguments: [0, 1], [false, true])
     func nothingGoesThroughAClosedGate(resultsBefore: Int, isWaiting: Bool) async throws {
@@ -176,6 +207,40 @@ import WebKit
         load.cancel()
         await expectCancelled(load)
         try await wait("nothing loads any more") { !reader.page.isLoading }
+    }
+
+    // MARK: The location
+
+    /// As the standard has it for a page whose owner has said no. iOS would never answer, and WebKit would hold the page
+    /// until it does.
+    @Test(arguments: ["the page", "a frame of it"])
+    func aPageHearsThatItMayNotKnowWhereTheOwnerIs(_ asks: String) async throws {
+        let reader = try reader(
+            for: "<!doctype html><p>Kumquat orchard</p><iframe srcdoc='<p>Kiwi grove</p>'></iframe>")
+        try await reader.load()
+        let answers = try await reader.page.callJavaScript(
+            """
+            const { navigator, GeolocationPositionError } = isFrame ? frames[0] : window;
+            const { geolocation } = navigator;
+            const answer = (ask) => new Promise((done) => {
+              let isLater = false;
+              ask(() => done("a position"), (error) => {
+                const isRefusal = error instanceof GeolocationPositionError && error.code === error.PERMISSION_DENIED;
+                done(isRefusal && error.message && isLater ? "refused later" : "another answer");
+              });
+              isLater = true;
+              setTimeout(() => done("no answer"), 5000);
+            });
+            const watches = [geolocation.watchPosition(() => {})];
+            geolocation.getCurrentPosition(() => {});
+            const answers = [
+              await answer((found, refused) => geolocation.getCurrentPosition(found, refused, { timeout: 60000 })),
+              await answer((found, refused) => watches.push(geolocation.watchPosition(found, refused))),
+            ];
+            for (const watch of watches) geolocation.clearWatch(watch);
+            return answers.concat(watches.map((watch) => typeof watch), String(watches[0] !== watches[1]));
+            """, arguments: ["isFrame": asks != "the page"])
+        #expect(answers as? [String] == ["refused later", "refused later", "number", "number", "true"])
     }
 
     // MARK: Helpers
