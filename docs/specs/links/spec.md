@@ -81,7 +81,7 @@ WHEN the owner taps a link to a heading's id, on the same page (`#later`) or in 
 
 ### Requirement: LINKS-5.2 Links to other files
 
-WHEN the owner taps a link to a file that is neither Markdown nor HTML, the reader SHALL show a file DOCUMENTS-1.2 shows as text (plain text, JSON, YAML, or XML, and the formats built on them), other than an SVG file, as its text, as DOCUMENTS-6.3 and DOCUMENTS-7.3 show it and decoded as DOCUMENTS-8.1–11.1 describe; an image, PDF, audio, or video file as WebKit shows it, an SVG file included, which is shown as an image although DOCUMENTS-1.2 opens it from the document browser as XML text, and audio included that WebKit plays once it is told a type it knows, as iOS names none for it, such as `.caf`, `.aifc`, and `.m4b`; and any other file, an image that WebKit can't show and audio or video that it can't play included, as a page reading `Margin can’t show “<name>”.`; each with `Go Back`, and none as its bytes read as text.
+WHEN the owner taps a link to a file that is neither Markdown nor HTML, the reader SHALL show a file DOCUMENTS-1.2 shows as text (plain text, JSON, YAML, or XML, and the formats built on them), other than an SVG file, and a `.ts` file that holds no MPEG transport stream, such as TypeScript's, though iOS counts it as video, as its text, as DOCUMENTS-6.3 and DOCUMENTS-7.3 show it and decoded as DOCUMENTS-8.1–11.1 describe; an image, PDF, audio, or video file as WebKit shows it, an SVG file included, which is shown as an image although DOCUMENTS-1.2 opens it from the document browser as XML text, and audio included that WebKit plays once it is told a type it knows, as iOS names none for it, such as `.caf`, `.aifc`, and `.m4b`; and any other file, an image of a kind that WebKit can't show and audio or video of which it can play nothing included, as a page reading `Margin can’t show “<name>”.`; each with `Go Back`, and no image, audio, or video as its bytes read as text.
 
 #### Scenario: text files, an image, and an archive
 
@@ -105,13 +105,23 @@ WHEN the owner taps a link to a file that is neither Markdown nor HTML, the read
 
 #### Scenario: kinds of audio, video, and image that WebKit can't show
 
-- **WHEN** the owner taps a link to `Birdsong.mp2`, `Clip.mpg`, or `Poster.psd`, which WebKit doesn't show on iOS, or to `index.ts`, TypeScript, which iOS takes for a video by its name
+- **WHEN** the owner taps a link to `Birdsong.mp2`, `Clip.mpg`, `Clip.ts`, an MPEG transport stream, or `Poster.psd`, none of which WebKit shows on iOS
 - **THEN** the reader shows `Margin can’t show “Birdsong.mp2”.`, or the name of the file tapped, neither its bytes as text nor a player with nothing to play
+
+#### Scenario: TypeScript, which iOS takes for video by its name
+
+- **WHEN** the owner taps a link to `index.ts`, or to `Generics.ts`, whose text starts with `G`, the byte that every packet of an MPEG transport stream starts with
+- **THEN** the reader shows its text in the system's monospaced font, as it shows a linked `main.js` (DOCUMENTS-6.3)
 
 #### Scenario: a file that holds no film
 
 - **WHEN** the owner taps a link to `Broken.mp4`, which holds a line of text, then taps `Go Back`
 - **THEN** the reader shows `Margin can’t show “Broken.mp4”.` in place of WebKit's player, then the document again, with no `Go Back`
+
+#### Scenario: a film put in its place
+
+- **WHEN** `Broken.mp4` is replaced by a film after that, and the owner taps the link again
+- **THEN** WebKit's player shows the film
 
 ### Requirement: LINKS-6.1 Missing files
 
@@ -246,7 +256,7 @@ WHILE the reader shows an audio or video file (LINKS-5.2), the reader SHALL show
 
 ### Requirement: LINKS-15.1 Linked files that can't be read
 
-IF the owner taps a link to a file that exists, is of a kind the reader shows, and can't be read although no folder is left to ask for, as in a granted folder or in Margin's own folder, THEN the reader SHALL show the page an opened document gets, reading `Margin can’t open “<name>”.` with the reason and `Try Again` (DOCUMENTS-12.1 to DOCUMENTS-15.1), with `Go Back`, and the app SHALL not ask for folder access; a symbolic link that leads nowhere or in a circle counts as missing here (LOCALFILES-8.1), and a file of a kind the reader doesn't show gets `Margin can’t show “<name>”.` all the same, both with no reason and no `Try Again`.
+IF the owner taps a link to a file that exists, is of a kind the reader shows, any image, audio, or video included, and can't be read although no folder is left to ask for, as in a granted folder or in Margin's own folder, THEN the reader SHALL show the page an opened document gets, reading `Margin can’t open “<name>”.` with the reason and `Try Again` (DOCUMENTS-12.1 to DOCUMENTS-15.1), with `Go Back`, and the app SHALL not ask for folder access; a symbolic link that leads nowhere or in a circle counts as missing here (LOCALFILES-8.1), and a file of a kind the reader doesn't show gets `Margin can’t show “<name>”.` all the same, both with no reason and no `Try Again`.
 
 #### Scenario: no permission, in a granted folder
 
@@ -265,8 +275,8 @@ IF the owner taps a link to a file that exists, is of a kind the reader shows, a
 
 #### Scenario: every kind of file, in Margin's own folder
 
-- **WHEN** a document in Margin's own folder links to `Locked.md`, `Locked.html`, `Locked.txt`, `Locked.png`, and `Locked.zip` beside it, none of which the app has permission to read
-- **THEN** each of the first four links leads to `Margin can’t open “<name>”.`, the last to `Margin can’t show “Locked.zip”.`, and the app asks for no folder
+- **WHEN** a document in Margin's own folder links to `Locked.md`, `Locked.html`, `Locked.txt`, `Locked.png`, `Locked.psd`, and `Locked.zip` beside it, none of which the app has permission to read
+- **THEN** each of the first five links leads to `Margin can’t open “<name>”.`, the last to `Margin can’t show “Locked.zip”.`, and the app asks for no folder
 
 ### Requirement: LINKS-16.1 Access not granted
 

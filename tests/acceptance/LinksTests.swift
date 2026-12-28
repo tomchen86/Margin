@@ -1,4 +1,5 @@
 import AVFoundation
+import CoreFoundation
 import Foundation
 import MarginReader
 import Network
@@ -99,7 +100,7 @@ struct LinksTests {
 
     /// iOS names no type for these, so WebKit has to be told one it knows.
     @Test(
-        "[LINKS-5.2] [LINKS-14.1] shows audio that iOS names no type for in WebKit's player, which plays it once started",
+        "[LINKS-5.2] [LINKS-14.1] shows audio that iOS names no type for in WebKit's player, which can play all of it",
         arguments: ["Birdsong.caf", "Birdsong.aifc", "Birdsong.m4b"])
     func playsAudioOfOtherKinds(name: String) async throws {
         let shown = try await Self.show(
@@ -107,13 +108,9 @@ struct LinksTests {
         defer { shown.close() }
         let folder = shown.reader.documentURL.deletingLastPathComponent()
         try await Self.contents(of: name).write(to: folder.appending(path: name))
-        _ = try await shown.evaluate("document.querySelector('a').click(); return true")
-        for _ in 0..<50 where shown.reader.shownFile?.lastPathComponent != name {
-            try await Task.sleep(for: .milliseconds(200))
-        }
-        #expect(shown.reader.shownFile?.lastPathComponent == name, "the reader shows \(name), not a message")
+        #expect(try await Self.follow(to: name, in: shown), "the reader shows \(name), not a message")
         #expect(shown.reader.canGoBack, "with Go Back")
-        let players = try await shown.evaluate("return document.querySelectorAll('video, audio').length") as? Int
+        let players = await Self.players(in: shown)
         let text = try await shown.visibleText()
         try #require(players == 1, "WebKit's player shows it, not its bytes as text: \(text.prefix(40))")
         try await Task.sleep(for: .seconds(1))
@@ -121,21 +118,29 @@ struct LinksTests {
             try await shown.evaluate("return document.querySelector('video, audio').paused") as? Bool == true,
             "it doesn't play by itself")
 
-        // What a tap on its Play does.
+        // What a tap on its Play does. Its time may stand still on a machine with no sound output, so what the player
+        // has of the file is the check: enough to play it to its end (4), two seconds, and no error.
         _ = try await shown.evaluate("document.querySelector('video, audio').play().catch(() => {}); return true")
-        var time = 0.0
-        for _ in 0..<50 where time == 0 {
+        let look = """
+            const player = document.querySelector("video, audio");
+            return [player.readyState, player.duration || 0, player.error ? player.error.code : 0];
+            """
+        var found: [Double] = []
+        for _ in 0..<50 where found.first != 4 {
             try await Task.sleep(for: .milliseconds(200))
-            time = try await shown.evaluate("return document.querySelector('video, audio').currentTime") as? Double ?? 0
+            found = try await shown.evaluate(look) as? [Double] ?? []
         }
-        #expect(time > 0, "the player plays it")
+        try #require(found.count == 3, "the player says what it has: \(found)")
+        #expect(
+            found[0] == 4 && abs(found[1] - 2) < 0.2 && found[2] == 0,
+            "the player can play the file, 2 s, to its end: \(found)")
     }
 
     /// By their names, iOS takes the first four for audio, video, and an image. WebKit shows none of these kinds on
-    /// iOS. It does show MP4, but there is no film in the last one.
+    /// iOS. It does show MP4, but there is no film in the last one, until a film takes its place.
     @Test(
         "[LINKS-5.2] says it can't show an image, audio, or video file that WebKit can't, and shows none as its bytes",
-        arguments: ["Birdsong.mp2", "Clip.mpg", "index.ts", "Poster.psd", "Broken.mp4"])
+        arguments: ["Birdsong.mp2", "Clip.mpg", "Clip.ts", "Poster.psd", "Broken.mp4"])
     func saysItCantShowWhatWebKitCant(name: String) async throws {
         let shown = try await Self.show(
             "# Notes\n\nLychee orchard: [the file](\(name))\n", named: "Notes.md", opened: Opened())
@@ -151,6 +156,31 @@ struct LinksTests {
         shown.reader.goBack()
         for _ in 0..<50 where shown.reader.shownName != "Notes" { try await Task.sleep(for: .milliseconds(200)) }
         #expect(shown.reader.shownName == "Notes" && !shown.reader.canGoBack, "which returns to the document at once")
+
+        guard name == "Broken.mp4" else { return }
+        try await Self.contents(of: "Clip.mp4").write(to: folder.appending(path: name))
+        #expect(try await Self.follow(to: name, in: shown), "the link leads to the film that is there now")
+        #expect(await Self.players(in: shown) == 1, "in WebKit's player")
+    }
+
+    /// iOS takes a `.ts` file for video by its name. The last two start with a `G`, as each packet of an MPEG transport
+    /// stream does: one is longer than three packets, and in Big5, the other shorter than one.
+    @Test(
+        "[LINKS-5.2] shows a linked TypeScript file as its text, as it does JavaScript",
+        arguments: ["main.js", "index.ts", "Generics.ts", "Guava.ts"])
+    func showsTypeScriptAsText(name: String) async throws {
+        let shown = try await Self.show(
+            "# Notes\n\nLychee orchard: [the file](\(name))\n", named: "Notes.md", opened: Opened())
+        defer { shown.close() }
+        let folder = shown.reader.documentURL.deletingLastPathComponent()
+        try await Self.contents(of: name).write(to: folder.appending(path: name))
+        #expect(try await Self.follow(to: name, in: shown), "the reader shows \(name), not a message")
+        let line = Self.line(of: name)
+        let lines = await shown.lines(once: line)
+        try #require(Set(lines) == [line], "its text, decoded as the reader decodes any: \(lines.prefix(2))")
+        // WebKit would show the bytes too, on a page of its own and in another font.
+        let family = try #require(try await shown.style("font-family", of: line))
+        #expect(family.hasPrefix("ui-monospace"), "on the reader's page, in the system's monospaced font: \(family)")
     }
 
     /// The message is for a link that leads to such a file, not for a page that holds one.
@@ -215,7 +245,7 @@ struct LinksTests {
 
     @Test(
         "[LINKS-15.1] says why a linked file in Margin's own folder can't be read, and offers no folder",
-        arguments: ["Locked.md", "Locked.html", "Locked.txt", "Locked.png", "Locked.zip"])
+        arguments: ["Locked.md", "Locked.html", "Locked.txt", "Locked.png", "Locked.psd", "Locked.zip"])
     func saysWhyALinkedFileCantBeRead(name: String) async throws {
         // No folder is left to ask for there: Margin's own folder is the app's.
         let folder = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
@@ -227,7 +257,8 @@ struct LinksTests {
         let shown = try await ShownDocument.show(notes)
         defer { shown.close() }
         _ = try await shown.evaluate("document.querySelector('a').click(); return true")
-        // An archive is of no kind the reader shows, whether or not it can be read.
+        // An archive is of no kind the reader shows, whether or not it can be read. What WebKit makes of an image shows
+        // only once it can be read, so a `.psd` is answered as a `.png` is.
         let canShow = !name.hasSuffix(".zip")
         let message = canShow ? "Margin can’t open “\(name)”." : "Margin can’t show “\(name)”."
         let lines = await shown.lines(once: message)
@@ -258,9 +289,39 @@ struct LinksTests {
         return try await ShownDocument.show(file, openExternally: { opened.addresses.append($0) })
     }
 
+    /// Clicks the page's link, and answers whether the reader shows the file `name`, and no message, within 10 s.
+    private static func follow(to name: String, in shown: ShownDocument) async throws -> Bool {
+        _ = try await shown.evaluate("document.querySelector('a').click(); return true")
+        for _ in 0..<50 where shown.reader.shownFile?.lastPathComponent != name {
+            try await Task.sleep(for: .milliseconds(200))
+        }
+        return shown.reader.shownFile?.lastPathComponent == name
+    }
+
+    /// How many players the page holds, once it holds one, or after 5 s.
+    private static func players(in shown: ShownDocument) async -> Int {
+        var players = 0
+        for _ in 0..<25 where players == 0 {
+            // A page that is being replaced can fail to answer.
+            players =
+                (try? await shown.evaluate("return document.querySelectorAll('video, audio').length") as? Int) ?? 0
+            if players == 0 { try? await Task.sleep(for: .milliseconds(200)) }
+        }
+        return players
+    }
+
+    /// The line that a text file called `name` holds, once or over and over.
+    private static func line(of name: String) -> String {
+        switch name {
+        case "Generics.ts": "Generics.of<Guava>() // 今天天氣很好，我們去公園散步。"
+        case "Guava.ts": "Guava.grow()"
+        default: "export const fruit = \"番石榴\""
+        }
+    }
+
     /// A small file of the kind `name`'s extension says: a one-page PDF, a tenth of a second of WAV
-    /// audio, two seconds of silence of another kind, or a second of MP4 video. For any other name, and for
-    /// `Broken.mp4`, a line of TypeScript.
+    /// audio, two seconds of silence of another kind, a second of MP4 video, an MPEG transport stream for
+    /// `Clip.ts`, or a text file. For any other name, and for `Broken.mp4`, a text file too.
     private static func contents(of name: String) async throws -> Data {
         switch (name as NSString).pathExtension {
         case "pdf":
@@ -296,9 +357,29 @@ struct LinksTests {
             return Data(repeatElement(frame, count: 84).joined())
         case "mp4" where name != "Broken.mp4":
             return try await video()
+        case "ts" where name == "Clip.ts":
+            return transportStream()
+        case "ts" where name == "Generics.ts":
+            let big5 = CFStringConvertEncodingToNSStringEncoding(CFStringEncoding(CFStringEncodings.big5.rawValue))
+            let lines = String(repeating: line(of: name) + "\n", count: 12)
+            return try #require(lines.data(using: String.Encoding(rawValue: big5)))
         default:
-            return Data("export const fruit = \"Guava\"\n".utf8)
+            return Data((line(of: name) + "\n").utf8)
         }
+    }
+
+    /// An MPEG transport stream: packets of 188 bytes that each start with `0x47`, first the two tables that say it holds
+    /// one sound, each with its checksum, then 18 packets with nothing in them, as a stream has to fill its time.
+    private static func transportStream() -> Data {
+        let tables: [[UInt8]] = [
+            [0x47, 0x40, 0, 0x10, 0, 0, 0xB0, 13, 0, 1, 0xC1, 0, 0, 0, 1, 0xE1, 0, 0xE8, 0xF9, 0x5E, 0x7D],
+            [
+                0x47, 0x41, 0, 0x10, 0, 2, 0xB0, 18, 0, 1, 0xC1, 0, 0, 0xE1, 1, 0xF0, 0, 3, 0xE1, 1, 0xF0, 0, 0x8D,
+                0xFF, 0x34, 0x11,
+            ],
+        ]
+        let packets = tables + Array(repeating: [0x47, 0x1F, 0xFF, 0x10], count: 18)
+        return Data(packets.flatMap { $0 + [UInt8](repeating: 0xFF, count: 188 - $0.count) })
     }
 
     /// Two seconds of silence in a file of the kind `name`'s extension says, written by AVFoundation: AAC for `.m4b`,
