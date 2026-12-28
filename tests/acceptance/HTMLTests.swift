@@ -11,7 +11,7 @@ import WebKit
 struct HTMLTests {
     // MARK: As written
 
-    @Test("[HTML-1.1] applies the document's inline style and runs its inline script")
+    @Test("[HTML-1.2] applies the document's inline style and runs its inline script")
     func runsInlineStylesAndScripts() async throws {
         let html = """
             <!doctype html>
@@ -40,7 +40,7 @@ struct HTMLTests {
         #expect(page.added == "Added by the script", "the document's script runs")
     }
 
-    @Test("[HTML-1.1] uses the stylesheet, script, image, and data next to the document")
+    @Test("[HTML-1.2] uses the stylesheet, script, image, and data next to the document")
     func usesFilesNextToTheDocument() async throws {
         let html = """
             <!doctype html>
@@ -92,7 +92,7 @@ struct HTMLTests {
         #expect(page.photo == 120, "the image shows")
     }
 
-    @Test("[HTML-1.1] adds no stylesheet or script of the reader's own")
+    @Test("[HTML-1.2] adds no stylesheet or script of the reader's own")
     func addsNothingOfItsOwn() async throws {
         let shown = try await ShownDocument.show("<!doctype html><p>Plain paragraph</p>", named: "Plain.html")
         defer { shown.close() }
@@ -112,7 +112,7 @@ struct HTMLTests {
         #expect(page.styles == 0, "no styles the document does not have")
     }
 
-    @Test("[HTML-1.1] lets web scripts, stylesheets, images, and frames load, as a browser would")
+    @Test("[HTML-1.2] lets web scripts, stylesheets, images, and frames load, as a browser would")
     func letsWebContentLoad() async throws {
         let shown = try await ShownDocument.show("<!doctype html><p>Web page</p>", named: "Web.html")
         defer { shown.close() }
@@ -235,6 +235,47 @@ struct HTMLTests {
             """)
         #expect(native as? Bool == true, "the page's alert, confirm, and prompt are WebKit's own, not a script's")
         #expect(shown.window.rootViewController?.presentedViewController == nil, "no dialog appears")
+    }
+
+    // MARK: The location
+
+    @Test(
+        "[HTML-8.1] tells a page that asks where the owner is at once that it may not know",
+        arguments: ["Page.html", "Notes.md"])
+    func refusesTheLocation(name: String) async throws {
+        let isFrame = name == "Notes.md"
+        // Each call tells the server what it was told, such as `/watchPosition/refused`.
+        let script = """
+            for (const call of ["getCurrentPosition", "watchPosition"]) {
+              const start = performance.now();
+              const tell = (told) =>
+                fetch(`${address}/${call}/${performance.now() - start < 2000 ? told : "late"}`).catch(() => {});
+              navigator.geolocation[call](
+                () => tell("position"),
+                (error) => tell(error.code === 1 && error.PERMISSION_DENIED === 1 ? "refused" : "another-error"));
+            }
+            """
+        // Nothing but a frame from https: runs a script of its own on a Markdown page.
+        let server = try await LoopbackServer.start(
+            secure: isFrame, page: "<!doctype html><script>const address = ''; \(script)</script>")
+        defer { server.stop() }
+        let address = "\(isFrame ? "https" : "http")://127.0.0.1:\(server.port)"
+        let shown = try await ShownDocument.show(
+            isFrame
+                ? "# Notes\n\nLychee orchard\n\n<iframe src=\"\(address)/frame\" allow=\"geolocation\"></iframe>\n"
+                : "<!doctype html><p>Kumquat orchard</p><script>const address = '\(address)'; \(script)</script>",
+            named: name)
+        defer { shown.close() }
+        let trusting = isFrame ? try await TrustingDelegate.reloadFrame(in: shown.window) : nil
+        let told = { server.received.compactMap { $0.firstMatch(of: /GET \/(\w+Position\/\S+)/)?.output.1 }.sorted() }
+        for _ in 0..<100 where told().count < 2 { try await Task.sleep(for: .milliseconds(100)) }
+        // A second more, for a position or an error that comes on top.
+        try await Task.sleep(for: .seconds(1))
+        #expect(told() == ["getCurrentPosition/refused", "watchPosition/refused"], "each call is refused, once")
+        #expect(
+            Bundle.main.object(forInfoDictionaryKey: "NSLocationWhenInUseUsageDescription") == nil,
+            "without a text for its question, iOS asks the owner nothing")
+        withExtendedLifetime(trusting) {}
     }
 
     // MARK: Charset

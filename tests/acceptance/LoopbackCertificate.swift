@@ -2,6 +2,7 @@ import Foundation
 import Network
 import Security
 import Testing
+import UIKit
 import WebKit
 
 /// A certificate for 127.0.0.1 that nobody has signed, so that a ``LoopbackServer`` can answer https:, the one kind of
@@ -39,14 +40,36 @@ nonisolated enum LoopbackCertificate {
 /// Has a web view trust any certificate, and passes on all else to the navigation delegate it had.
 @MainActor
 final class TrustingDelegate: NSObject, WKNavigationDelegate {
-    /// WebKit asks what a delegate answers to on the main thread, as it calls it.
-    nonisolated(unsafe) private let before: (any WKNavigationDelegate)?
+    /// Held weakly, as the web view holds it. WebKit asks what a delegate answers to on the main thread, as it calls it.
+    nonisolated(unsafe) private weak var before: (any WKNavigationDelegate)?
 
     /// Stands in for `webView`'s delegate for as long as the test holds it.
     init(standingInFor webView: WKWebView) {
         before = webView.navigationDelegate
         super.init()
         webView.navigationDelegate = self
+    }
+
+    /// Loads the frame of the Markdown page in `window` once more, now that the page's web view trusts its server.
+    static func reloadFrame(in window: UIWindow) async throws -> TrustingDelegate {
+        let find = "return document.querySelector('iframe') !== null"
+        for _ in 0..<150 {
+            // While the page changes, a script can fail: then the next round asks again.
+            if let webView = webView(in: window), !webView.isLoading,
+                (try? await webView.callAsyncJavaScript(find, contentWorld: .defaultClient)) as? Bool == true
+            {
+                let trusting = TrustingDelegate(standingInFor: webView)
+                let again = "const frame = document.querySelector('iframe'); frame.src = frame.src"
+                _ = try await webView.callAsyncJavaScript(again, contentWorld: .defaultClient)
+                return trusting
+            }
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        throw CocoaError(.featureUnsupported, userInfo: [NSLocalizedDescriptionKey: "the page shows no frame"])
+    }
+
+    static func webView(in view: UIView) -> WKWebView? {
+        (view as? WKWebView) ?? view.subviews.lazy.compactMap(webView(in:)).first
     }
 
     func webView(_ webView: WKWebView, respondTo challenge: URLAuthenticationChallenge) async

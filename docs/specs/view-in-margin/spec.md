@@ -40,7 +40,7 @@ IF the owner shares something other than a file, such as selected text or a web 
 
 ### Requirement: VIEW-4.1 Shown as the reader shows it
 
-WHEN the owner chooses `View in Margin`, the extension SHALL show the shared file in a sheet over the app that shared it, titled with the file's name without its extension, as the reader shows that kind of document: a Markdown document rendered as the markdown capability describes, an HTML document as its author wrote it (HTML-1.1), and any other document as its text (DOCUMENTS-6.3), each decoded as DOCUMENTS-8.1–11.1 describe.
+WHEN the owner chooses `View in Margin`, the extension SHALL show the shared file in a sheet over the app that shared it, titled with the file's name without its extension, as the reader shows that kind of document: a Markdown document rendered as the markdown capability describes, an HTML document as its author wrote it (HTML-1.2), and any other document as its text (DOCUMENTS-6.3), each decoded as DOCUMENTS-8.1–11.1 describe.
 
 #### Scenario: Markdown
 

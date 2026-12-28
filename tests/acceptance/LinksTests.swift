@@ -184,7 +184,7 @@ struct LinksTests {
     }
 
     /// The message is for a link that leads to such a file, not for a page that holds one.
-    @Test("[HTML-1.1] keeps a page that holds a film with nothing in it and a file WebKit can't show")
+    @Test("[HTML-1.2] keeps a page that holds a film with nothing in it and a file WebKit can't show")
     func keepsAPageThatHoldsWhatWebKitCantShow() async throws {
         let shown = try await Self.show(
             "<!doctype html><title>Page</title><p>Kumquat orchard</p>\n", named: "Page.html", opened: Opened())

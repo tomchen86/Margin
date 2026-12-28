@@ -29,7 +29,7 @@ WHEN the owner taps a link to a web address, or to an address another app handle
 
 ### Requirement: LINKS-2.1 Web frames stay in the page
 
-WHEN a page loads a frame from the web that its kind of document lets load, an `https:` frame in a Markdown document (MARKDOWN-9.1) or an `https:` or `http:` frame in an HTML document (HTML-1.1), the reader SHALL load it in the page and SHALL not hand it to the browser.
+WHEN a page loads a frame from the web that its kind of document lets load, an `https:` frame in a Markdown document (MARKDOWN-9.1) or an `https:` or `http:` frame in an HTML document (HTML-1.2), the reader SHALL load it in the page and SHALL not hand it to the browser.
 
 #### Scenario: an embedded page
 
@@ -53,7 +53,7 @@ WHEN the owner taps a link to a file DOCUMENTS-1.2 opens as Markdown or HTML, th
 #### Scenario: an HTML file
 
 - **WHEN** the owner taps a link to `Page.html`, whose own `<title>` is `Kumquats` and whose script adds `Pomelo` to the page, then taps `Go Back`
-- **THEN** the reader shows `Page.html` with the title `Page`, not `Kumquats`, and with `Pomelo`, since its script runs as HTML-1.1 says, then the page before, with no `Go Back`
+- **THEN** the reader shows `Page.html` with the title `Page`, not `Kumquats`, and with `Pomelo`, since its script runs as HTML-1.2 says, then the page before, with no `Go Back`
 
 #### Scenario: from an HTML document
 
@@ -247,7 +247,7 @@ IF a page holds a frame its kind of document does not let load, such as an `http
 
 ### Requirement: LINKS-14.1 Audio and video in the page
 
-WHILE the reader shows an audio or video file (LINKS-5.2), the reader SHALL show WebKit's player in the page, not in full screen, and SHALL not play the file until the owner starts it; the navigation bar, `Go Back` included, stays in reach, and the owner can still choose full screen from the player's controls; a document's own `<video>` and `<audio>`, in an HTML document (HTML-1.1) or in a Markdown document's HTML, keep their attributes and play as WebKit plays them.
+WHILE the reader shows an audio or video file (LINKS-5.2), the reader SHALL show WebKit's player in the page, not in full screen, and SHALL not play the file until the owner starts it; the navigation bar, `Go Back` included, stays in reach, and the owner can still choose full screen from the player's controls; a document's own `<video>` and `<audio>`, in an HTML document (HTML-1.2) or in a Markdown document's HTML, keep their attributes and play as WebKit plays them.
 
 #### Scenario: audio and video on a phone
 
