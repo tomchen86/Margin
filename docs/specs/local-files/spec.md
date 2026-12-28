@@ -259,7 +259,7 @@ WHILE a page shows the `Allow Access` button, the app SHALL let the owner scroll
 
 ### Requirement: LOCALFILES-15.1 A document in another app's folder
 
-WHILE the document is in another app's folder, one of those that Files and the folder picker list in On My iPhone under an app's name, the document's location (LOCALFILES-2.3) SHALL be that folder, wherever iOS keeps it: the app offers access for a file anywhere in it, as in iCloud Drive, and neither for the folder itself, which is no file, nor for a file outside it that iOS keeps out of the app's reach, be it in the rest of what that app keeps, in another app's folder, or in a folder that holds both, and the reader answers for each of these as if it did not exist (LOCALFILES-8.1).
+WHILE the document is in another app's folder, one of those that Files and the folder picker list in On My iPhone under an app's name, the document's location (LOCALFILES-2.3) SHALL be that folder, wherever iOS keeps it: the app offers access for a file anywhere in it, as in iCloud Drive, and neither for the folder itself, which is no file, nor for a file outside it that iOS keeps out of the app's reach, be it in the rest of what that app keeps, in another app's folder, or in a folder that holds both, and the reader answers for each of these as if it did not exist (LOCALFILES-8.1), but for a link to the folder itself, which leads where any link to a folder does (LINKS-23.1, LINKS-24.1).
 
 #### Scenario: a sibling folder
 
@@ -293,4 +293,4 @@ WHEN the owner, on a device, opens a document that shows an image iOS keeps out 
 #### Scenario: On My iPhone itself, for another app's folder
 
 - **WHEN** `Trip.md` is in another app's folder of which nothing is granted yet, and the owner chooses On My iPhone itself, which the folder picker shows above that folder, in place of `Trips`
-- **THEN** the image shows as well
+- **THEN** the image shows as well; where it doesn't, the check notes that, and the owner decides what the alert says for such a document in place of `A folder that contains it works as well.` (LOCALFILES-10.1)
