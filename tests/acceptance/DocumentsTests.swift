@@ -223,6 +223,49 @@ struct DocumentsTests {
         withExtendedLifetime(held) {}
     }
 
+    /// WebKit hands the question on to iOS and holds the page until iOS answers. Margin has no text for the question, so
+    /// iOS never does, and shows nothing.
+    @Test(
+        "[DOCUMENTS-17.1] ends a page that asks where the owner is, or that holds a frame which does",
+        arguments: ["Page.html", "Notes.md"])
+    func endsAPageThatAsksWhereTheOwnerIs(name: String) async throws {
+        let isFrame = name == "Notes.md"
+        let asking = "<script>navigator.geolocation.getCurrentPosition(() => {}, () => {});"
+        // Nothing but a frame from https: runs a script of its own on a Markdown page.
+        let server = try await LoopbackServer.start(
+            secure: isFrame, page: "<!doctype html>\(asking) setInterval(() => fetch('/on'), 250)</script>")
+        defer { server.stop() }
+        let address = "\(isFrame ? "https" : "http")://127.0.0.1:\(server.port)"
+        let page =
+            isFrame
+            ? "# Notes\n\nLychee orchard\n\n<iframe src=\"\(address)/frame\" allow=\"geolocation\"></iframe>\n"
+            : "<!doctype html><p>Kumquat orchard</p>\(asking) setInterval(() => fetch('\(address)/on'), 250)</script>"
+        let window = try open(try write([name: page]).appending(path: name))
+        let trusting = isFrame ? try await reloadFrame(in: window) : nil
+        try await hear("/on", by: server)
+        close(window)
+        let heard = try await heard(by: server)
+        #expect(heard == [], "the closed page's script runs no more, nor does its frame's")
+        withExtendedLifetime(trusting) {}
+    }
+
+    /// Loads the frame of the Markdown page in `window` once more, now that the page's web view trusts its server.
+    private func reloadFrame(in window: UIWindow) async throws -> TrustingDelegate {
+        let find = "return document.querySelector('iframe') !== null"
+        for _ in 0..<150 {
+            if let webView = window.rootViewController.flatMap({ webView(in: $0.view) }), !webView.isLoading,
+                try await webView.callAsyncJavaScript(find, contentWorld: .defaultClient) as? Bool == true
+            {
+                let trusting = TrustingDelegate(standingInFor: webView)
+                let again = "const frame = document.querySelector('iframe'); frame.src = frame.src"
+                _ = try await webView.callAsyncJavaScript(again, contentWorld: .defaultClient)
+                return trusting
+            }
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        throw CocoaError(.featureUnsupported, userInfo: [NSLocalizedDescriptionKey: "the page shows no frame"])
+    }
+
     /// Opens, in a window of its own, a page whose script never ends once the page has loaded: four times a second it
     /// reads `note.txt` beside the page and tells `server` what that says, or `nothing` if it can't read it. Returns the
     /// window and `note.txt` once the server has heard `before`.
@@ -249,23 +292,37 @@ struct DocumentsTests {
             addEventListener("load", () => start.port2.postMessage(""));
             </script>
             """
+        let folder = try write(["Page.html": page, "note.txt": "before"])
+        let window = try open(folder.appending(path: "Page.html"))
+        try await hear("/before", by: server)
+        return (window, folder.appending(path: "note.txt"))
+    }
+
+    /// Writes `files`, texts by name, to a new folder, and returns the folder.
+    private func write(_ files: [String: String]) throws -> URL {
         let folder = FileManager.default.temporaryDirectory.appending(
             path: UUID().uuidString, directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        let file = folder.appending(path: "Page.html")
-        let note = folder.appending(path: "note.txt")
-        try Data(page.utf8).write(to: file)
-        try Data("before".utf8).write(to: note)
+        for (name, text) in files { try Data(text.utf8).write(to: folder.appending(path: name)) }
+        return folder
+    }
+
+    /// Shows the document `file` in a window of its own, as the app does.
+    private func open(_ file: URL) throws -> UIWindow {
         let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         let window = UIWindow(windowScene: scene)
         window.rootViewController = UIHostingController(rootView: DocumentView(fileURL: file))
         window.makeKeyAndVisible()
-        for _ in 0..<150 where !paths(heardBy: server).contains("/before") {
+        return window
+    }
+
+    /// Waits until a page has told `server` `path`, and a second more.
+    private func hear(_ path: String, by server: LoopbackServer) async throws {
+        for _ in 0..<150 where !paths(heardBy: server).contains(path) {
             try await Task.sleep(for: .milliseconds(100))
         }
-        try #require(paths(heardBy: server).contains("/before"), "its script reads note.txt and tells the server")
+        try #require(paths(heardBy: server).contains(path), "the page's script runs and tells the server \(path)")
         try await Task.sleep(for: .seconds(1))
-        return (window, note)
     }
 
     /// Takes the document off the screen for good, as its closing does.
@@ -274,10 +331,10 @@ struct DocumentsTests {
         window.rootViewController = nil
     }
 
-    /// What a page closed just now tells `server` from 2 s on, for 4 s, with `note` reading `after` by then.
-    private func heard(by server: LoopbackServer, changing note: URL) async throws -> [String] {
+    /// What a page closed just now tells `server` from 2 s on, for 4 s, with `note`, if any, reading `after` by then.
+    private func heard(by server: LoopbackServer, changing note: URL? = nil) async throws -> [String] {
         try await Task.sleep(for: .seconds(2))
-        try Data("after".utf8).write(to: note)
+        if let note { try Data("after".utf8).write(to: note) }
         let before = server.received.count
         try await Task.sleep(for: .seconds(4))
         return Array(paths(heardBy: server).dropFirst(before))

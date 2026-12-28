@@ -453,21 +453,26 @@ struct LinksTests {
 
 /// A server on 127.0.0.1 that answers any connection with a small HTML page, and keeps what each
 /// connection sent first: an HTTP request, or, for https:, the start of a TLS handshake, which
-/// fails, as 127.0.0.1 has no certificate.
+/// fails, as 127.0.0.1 has no certificate, unless the server is told to answer https:
+/// (``LoopbackCertificate``).
 nonisolated final class LoopbackServer: @unchecked Sendable {
     private let listener: NWListener
     private let queue = DispatchQueue(label: "LoopbackServer")
     private let requests = Mutex<[String]>([])
+    private let page: String
 
-    private init(listener: NWListener) {
+    private init(listener: NWListener, page: String) {
         self.listener = listener
+        self.page = page
     }
 
-    /// A server listening on a port of its own.
-    static func start() async throws -> LoopbackServer {
-        let parameters = NWParameters.tcp
+    /// A server listening on a port of its own, over https: if it is `secure`, that answers with `page`.
+    static func start(secure: Bool = false, page: String = "<!doctype html><p>Embedded</p>") async throws
+        -> LoopbackServer
+    {
+        let parameters = secure ? NWParameters(tls: try LoopbackCertificate.options()) : .tcp
         parameters.requiredLocalEndpoint = .hostPort(host: "127.0.0.1", port: .any)
-        let server = LoopbackServer(listener: try NWListener(using: parameters))
+        let server = LoopbackServer(listener: try NWListener(using: parameters), page: page)
         server.listener.newConnectionHandler = { [weak server] connection in server?.answer(connection) }
         server.listener.start(queue: server.queue)
         for _ in 0..<50 where server.port == 0 { try await Task.sleep(for: .milliseconds(100)) }
@@ -494,8 +499,9 @@ nonisolated final class LoopbackServer: @unchecked Sendable {
     private func answer(_ connection: NWConnection) {
         connection.start(queue: queue)
         connection.receive(minimumIncompleteLength: 1, maximumLength: 8192) { [weak self] data, _, _, _ in
-            self?.requests.withLock { $0.append(data.map { String(decoding: $0, as: UTF8.self) } ?? "") }
-            let body = "<!doctype html><p>Embedded</p>"
+            guard let self else { return connection.cancel() }
+            requests.withLock { $0.append(data.map { String(decoding: $0, as: UTF8.self) } ?? "") }
+            let body = page
             let response =
                 "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: \(body.utf8.count)\r\n"
                 + "Connection: close\r\n\r\n\(body)"

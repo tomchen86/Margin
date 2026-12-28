@@ -262,7 +262,7 @@ IF the document no longer exists when the reader reads it, THEN the reader SHALL
 
 ### Requirement: DOCUMENTS-17.1 A closed document stops
 
-WHEN a document closes, as when the owner goes back to the document browser or the app closes it for a link to a folder (LINKS-23.1), the app SHALL end the page it showed at once, be it the document's or one a link led to, loaded or still loading, whatever the page's script does to go on, and whatever in the app still waits for the page: from then on no script of the page runs, no sound of it plays, and it loads nothing, neither a file it could read while it was open, in a folder just granted or elsewhere, nor anything from the web; going to the Home Screen or to another app closes no document, and neither does what only covers its page, such as the share sheet or a video in full screen.
+WHEN a document closes, as when the owner goes back to the document browser or the app closes it for a link to a folder (LINKS-23.1), the app SHALL end the page it showed at once, be it the document's or one a link led to, loaded or still loading, whatever the page's script does to go on, and whatever in the app still waits for the page: from then on no script of the page runs, no sound of it plays, and it loads nothing, neither a file it could read while it was open, in a folder just granted or elsewhere, nor anything from the web; only a page whose script never ends, or never lets the page go, and that iOS keeps with no public way for the app to end it, may run on until iOS pauses or ends it, and even that page gets no file from the moment its document closes; going to the Home Screen or to another app closes no document, and neither does what only covers its page, such as the share sheet or a video in full screen.
 
 #### Scenario: a page that would go on
 
@@ -278,6 +278,16 @@ WHEN a document closes, as when the owner goes back to the document browser or t
 
 - **WHEN** as soon as `Page.html` has loaded, its script begins a loop that never ends, in which it reads `note.txt` beside it and sends its text to a server four times a second, the owner goes back to the document browser, and `note.txt` changes after that
 - **THEN** from 2 seconds after the document has closed, the server hears nothing more from the page, and it never gets the new text of `note.txt`
+
+#### Scenario: a page that iOS keeps
+
+- **WHEN** `Page.html`, whose script runs such a loop from its load on, is open in a window on an iPad, the owner changes the window's size meanwhile, which has iOS keep the page, then goes back to the document browser, and `note.txt` changes after that
+- **THEN** the page's script may run on, but the server never gets the new text of `note.txt`
+
+#### Scenario: a page that asks where the owner is
+
+- **WHEN** `Page.html`, whose script tells a server four times a second that it runs, asks for the owner's location (`navigator.geolocation`), or `Notes.md` holds a frame from the web whose script does both, and the owner goes back to the document browser
+- **THEN** from 2 seconds after the document has closed, the server hears nothing more from the page or its frame
 
 #### Scenario: to the Home Screen and back, then the share sheet
 

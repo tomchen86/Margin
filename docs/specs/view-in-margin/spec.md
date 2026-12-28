@@ -264,7 +264,7 @@ IF the share sheet hands over a file that exists and can't be read, THEN the she
 
 ### Requirement: VIEW-20.1 A closed sheet stops
 
-WHEN the sheet closes, as after `Done` or, on an iPad, after a tap beside it, the extension SHALL end the page it showed at once, loaded or still loading, as the app ends that of a closed document (DOCUMENTS-17.1), and whatever in the extension still waits for the page or for its file: no script of the page runs on, no sound of it plays on, and it loads nothing more; going to the Home Screen doesn't close the sheet, and neither does what only covers it, such as `Contents` or a video in full screen.
+WHEN the sheet closes, as after `Done` or, on an iPad, after a tap beside it, the extension SHALL end the page it showed at once, loaded or still loading, as the app ends that of a closed document and with the same exception (DOCUMENTS-17.1), and whatever in the extension still waits for the page or for its file: no script of the page runs on, no sound of it plays on, and it loads nothing more; going to the Home Screen doesn't close the sheet, and neither does what only covers it, such as `Contents` or a video in full screen.
 
 #### Scenario: a page that would go on
 
