@@ -252,11 +252,20 @@ final class LocalFilesUITests: XCTestCase {
         assertClearsTheButtonAtTheEnd(last, swipes: 2, in: browser)
     }
 
+    /// The page also asks for the other app's folder itself, `Documents`, as if it were an image. On a device iOS keeps
+    /// the app from seeing that it is a folder, and the owner could choose none that holds it.
     func test_LOCALFILES_15_1_asksForAFolderInAnotherAppsFolder() throws {
+        let trip = """
+            # Trip
+
+            Guava orchard: [day one](<../Days/Day 1.md>)
+
+            ![photo](../Shared/photo.png) ![top](../../../../Documents)
+
+            """
         let browser = try DocumentBrowser.filesInAnotherAppsFolder(
             [
-                "Trips/Notes/Trip.md": Data(
-                    "# Trip\n\nGuava orchard: [day one](<../Days/Day 1.md>)\n\n![photo](../Shared/photo.png)\n".utf8),
+                "Trips/Notes/Trip.md": Data(trip.utf8),
                 "Trips/Shared/photo.png": DocumentBrowser.photo(),
                 "Trips/Days/Day 1.md": Data("# Day 1\n\nMango orchard\n".utf8),
             ],

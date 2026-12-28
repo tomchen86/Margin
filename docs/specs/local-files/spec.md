@@ -42,7 +42,7 @@ WHEN a page shows an image that the app can read and that, where it really is, i
 
 ### Requirement: LOCALFILES-2.3 Offer access to the folder
 
-WHEN a page tries to load, other than through a link the owner taps (LINKS-7.3), a regular file that iOS keeps out of the app's reach and that lies in the document's location, the top folder the system folder picker shows for the place the document is in, such as On My iPhone, iCloud Drive, or a provider's folder, a symbolic link, be it the file or a folder on the way to it, counting as the place it leads to, as far as iOS lets the app follow it, and otherwise as its own place, the app SHALL show a button at the bottom of the page that reads `Allow Access` and names no folder, and SHALL show no alert until the owner taps it.
+WHEN a page tries to load, other than through a link the owner taps (LINKS-7.3), a regular file that iOS keeps out of the app's reach and that lies in the document's location, the top folder the system folder picker shows for the place the document is in, such as On My iPhone, iCloud Drive, or a provider's folder (for a document in another app's folder, LOCALFILES-15.1), a symbolic link, be it the file or a folder on the way to it, counting as the place it leads to, as far as iOS lets the app follow it, and otherwise as its own place, the app SHALL show a button at the bottom of the page that reads `Allow Access` and names no folder, and SHALL show no alert until the owner taps it.
 
 #### Scenario: an image beside the document
 
@@ -259,7 +259,7 @@ WHILE a page shows the `Allow Access` button, the app SHALL let the owner scroll
 
 ### Requirement: LOCALFILES-15.1 A document in another app's folder
 
-WHILE the document is in another app's folder, one of those that Files and the folder picker list in On My iPhone under an app's name, the document's location (LOCALFILES-2.3) SHALL be that folder, wherever iOS keeps it: the app offers access for a file anywhere in it, as in iCloud Drive, and for no file outside it, be it in the rest of what that app keeps, in another app's folder, or in a folder that holds both, each of which the reader answers as if it did not exist (LOCALFILES-8.1).
+WHILE the document is in another app's folder, one of those that Files and the folder picker list in On My iPhone under an app's name, the document's location (LOCALFILES-2.3) SHALL be that folder, wherever iOS keeps it: the app offers access for a file anywhere in it, as in iCloud Drive, and neither for the folder itself, which is no file, nor for a file outside it that iOS keeps out of the app's reach, be it in the rest of what that app keeps, in another app's folder, or in a folder that holds both, and the reader answers for each of these as if it did not exist (LOCALFILES-8.1).
 
 #### Scenario: a sibling folder
 
@@ -268,13 +268,13 @@ WHILE the document is in another app's folder, one of those that Files and the f
 
 #### Scenario: what the app keeps for itself, and another app's folder
 
-- **WHEN** `Notes/Page.html` in another app's folder shows `../../Library/photo.png`, from that app's own storage, as such, spelled `..%2F..%2FLibrary%2Fphoto.png`, and through symbolic links in `Notes`, an image from another app's folder, and one from the folder that holds both apps' storage, and links to `../../Library/Note.md`
+- **WHEN** `Notes/Page.html` in another app's folder shows `../../Library/photo.png`, from that app's own storage, as such, spelled `..%2F..%2FLibrary%2Fphoto.png`, and through symbolic links in `Notes` that the app can follow, an image from another app's folder, one from the folder that holds both apps' storage, and `../../Documents`, the folder of the document's app itself, and links to `../../Library/Note.md`
 - **THEN** no image shows, the page has no `Allow Access` button, and the link leads to a page reading `Margin can’t find “Note.md”.` (LINKS-6.1)
 
 #### Scenario: beside a file it can offer
 
-- **WHEN** `Trips/Notes/Trip.md` in another app's folder shows `../Shared/photo.png` and also `../../../Library/private.png`, from that app's own storage
-- **THEN** the button's alert names `Trips`, not a folder that also holds `Library`
+- **WHEN** `Trips/Notes/Trip.md` in another app's folder shows `../Shared/photo.png` and also `../../../Library/private.png`, from that app's own storage, and `../../../Documents`, that app's folder itself
+- **THEN** the button's alert names `Trips`, not the folder that holds both `Documents` and `Library`
 
 #### Scenario: a folder the owner named Documents
 
@@ -283,9 +283,14 @@ WHILE the document is in another app's folder, one of those that Files and the f
 
 ### Requirement: LOCALFILES-16.1 (manual) Offers on a device, wherever the document is
 
-WHEN the owner, on a device, opens a document that shows an image from a folder beside its own, be it in On My iPhone, in another app's folder there, in iCloud Drive, or in another provider's folder, the app SHALL offer access to the folder that holds both and, once the owner has chosen it, SHALL show the image, also after Margin is closed and opened again.
+WHEN the owner, on a device, opens a document that shows an image iOS keeps out of the app's reach, from a folder beside its own, be it in On My iPhone, in another app's folder there, in iCloud Drive, or in another provider's folder, the app SHALL offer access to the folder that holds both and, once the owner has chosen it, or one that contains it (LOCALFILES-10.1), SHALL show the image, also after Margin is closed and opened again.
 
 #### Scenario: a sibling folder in each place
 
 - **WHEN** `Trips/Notes/Trip.md`, showing `../Shared/photo.png`, is opened from each of On My iPhone, another app's folder there, iCloud Drive, and a provider such as Google Drive, and the owner taps `Allow Access`, `Choose Folder`, and chooses `Trips`
 - **THEN** each time the alert names `Trips`, the folder picker lets the owner choose it, and the image shows; opened again after Margin was closed, `Trip.md` shows it with no `Allow Access`
+
+#### Scenario: On My iPhone itself, for another app's folder
+
+- **WHEN** `Trip.md` is in another app's folder of which nothing is granted yet, and the owner chooses On My iPhone itself, which the folder picker shows above that folder, in place of `Trips`
+- **THEN** the image shows as well

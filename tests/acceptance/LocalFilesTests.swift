@@ -372,6 +372,8 @@ struct LocalFilesTests {
     }
 
     /// A page can guess where iOS keeps the app its document came from, and other apps, whose folders are named alike.
+    /// Of the folder of the document's app itself, the app can see here that it is no file, but not on a device, as
+    /// `LocalFilesUITests` has it.
     @Test("[LOCALFILES-15.1] [LOCALFILES-8.1] offers nothing outside another app's folder, and says nothing is there")
     func offersNothingOutsideAnotherAppsFolder() async throws {
         let storage = Self.newAppsStorage()
@@ -389,7 +391,7 @@ struct LocalFilesTests {
             "../../Library/photo.png", "..%2F..%2FLibrary%2Fphoto.png", "../../photo.png",
             "../../Documents%202/photo.png",
             "../../../\(other.lastPathComponent)/Documents/photo.png", "../../../photo.png", "photo.png",
-            "album/photo.png",
+            "album/photo.png", "../../Documents",
         ]
         let images = addresses.map { "<img alt=\"\($0)\" src=\"\($0)\">\n" }.joined()
         let page = "<!doctype html><title>Page</title><p>Kiwi grove</p>\n<a href=\"../../Library/Note.md\">a note</a>\n"
@@ -420,15 +422,16 @@ struct LocalFilesTests {
         let shown = try await ShownDocument.showing(
             files: [
                 "Notes/Trip.md": Data(
-                    "![private](../../../Library/private.png)\n\n![photo](../Shared/photo.png)\n".utf8)
+                    "![private](../../../Library/private.png)\n\n![top](../../../Documents)\n\n![photo](../Shared/photo.png)\n"
+                        .utf8)
             ],
             opening: "Notes/Trip.md", in: trips)
         defer { shown.close() }
-        #expect(try await shown.imageWidths() == ["private": 0, "photo": 0], "neither image shows")
+        #expect(try await shown.imageWidths() == ["private": 0, "top": 0, "photo": 0], "none of them shows")
         try await shown.settle()
         #expect(
             try await shown.folderOffered() == "Trips",
-            "the folder that holds the document and the photo is offered, not one that holds the app's Library too")
+            "the folder that holds the document and the photo is offered, not the one that holds Documents and Library")
     }
 
     /// iCloud Drive has a folder of that name on many devices, as a Mac keeps its Documents folder there.
