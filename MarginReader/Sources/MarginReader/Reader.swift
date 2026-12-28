@@ -2,7 +2,7 @@ import Foundation
 import Observation
 import WebKit
 
-/// Shows one document, read from its file, in a `WebPage`, and the files its links lead to.
+/// Shows one document, read from its file, in a `WebPage`, and the files its links lead to, until ``close()``.
 ///
 /// The app and the `View in Margin` extension put ``page`` in a `WebView`.
 @MainActor
@@ -56,6 +56,11 @@ public final class Reader {
     /// source query.
     private var headingsPage: String?
 
+    /// Whether the document has closed (``close()``), which ends the reader's waits.
+    private var isClosed = false
+    private let gate = Gate()
+    private let pageDelegate = PageDelegate()
+
     private let grants: FolderGrants
     private let outOfReach: OutOfReachFiles
     let navigation: Navigation
@@ -89,6 +94,7 @@ public final class Reader {
         if let scheme = URLScheme(ReaderScheme.name) {
             configuration.urlSchemeHandlers[scheme] = ReaderSchemeHandler(
                 documentURL: documentURL, grants: grants, onlyTheDocument: onlyTheDocument, messages: messages,
+                gate: gate,
                 outOfReach: { file, page, asPage in
                     Task { @MainActor in navigation.onOutOfReach?(file, page, asPage) }
                 })
@@ -110,6 +116,7 @@ public final class Reader {
             WKUserScript(
                 source: Self.mediaScript, injectionTime: .atDocumentEnd, forMainFrameOnly: true,
                 in: .defaultClient))
+        pageDelegate.attach(to: configuration.userContentController)
         page = WebPage(configuration: configuration, navigationDecider: LinkDecider(navigation: navigation))
         navigation.onPageStart = { [weak outOfReach] page in outOfReach?.files[page] = nil }
         navigation.onOutOfReach = { [weak self] file, page, asPage in
@@ -155,11 +162,54 @@ public final class Reader {
     /// when `showingSource` is true and it is Markdown or HTML, otherwise the document itself.
     public func load(showingSource: Bool = false) async throws {
         let source = showingSource && DocumentKind(documentURL: documentURL) != .text
-        let url = ReaderScheme.pageURL(for: documentURL, showingSource: source)
-        for try await event in page.load(URLRequest(url: url)) where event == .finished {
-            break
-        }
+        page.load(URLRequest(url: ReaderScheme.pageURL(for: documentURL, showingSource: source)))
+        try await loadEnds()
         update()
+    }
+
+    /// Waits until the load just begun is over and drawn, or the document closes. Throws why the load failed, if it
+    /// did, and stops it if the wait is cancelled.
+    ///
+    /// WebKit's news of the load wouldn't do: ``PageDelegate`` keeps its end from `WebPage`, none come of a load
+    /// stopped before it starts, and to cancel a wait for them stops whatever the page loads by then, be it a file its
+    /// script reads.
+    private func loadEnds() async throws {
+        await wait { [page] in !page.isLoading }
+        if Task.isCancelled { page.stopLoading() }
+        if let failure = pageDelegate.failure { throw failure }
+        let drawing = Drawing()
+        run(Self.drawingScript) { _ in drawing.isOver = true }
+        await wait { drawing.isOver }
+    }
+
+    /// Waits until `condition` holds, the document closes, or the wait is cancelled.
+    private func wait(until condition: @escaping @MainActor @Sendable () -> Bool) async {
+        for await isOver in Observations({ [self] in isClosed || condition() }) where isOver { break }
+    }
+
+    /// Returns once the page has drawn two frames, the first of which can have begun before it had all it loaded. A
+    /// page that isn't on screen draws none, and one that is gets a second at most.
+    private static let drawingScript = """
+        const frame = () => new Promise(requestAnimationFrame);
+        const second = new Promise((done) => setTimeout(done, 1000));
+        if (!document.hidden) await Promise.race([frame().then(frame), second]);
+        """
+
+    /// Ends the page, as its document has closed for good (DOCUMENTS-17.1, VIEW-20.1): from now on it gets no file,
+    /// whoever still holds it, and nothing in the reader waits for it or holds it, once the caller has let go of the
+    /// reader.
+    public func close() {
+        gate.close()
+        isClosed = true
+        page.stopLoading()
+        pageDelegate.detach()
+        for arrival in arrivals { arrival.cancel() }
+        // They hold what shows the page, which holds the reader.
+        openExternally = nil
+        askToOpen = nil
+        showFolder = nil
+        closeDocument = nil
+        askForFolder = nil
     }
 
     /// Shows the source of the page shown, or its rendered page, from the top, in place of the page
@@ -168,12 +218,24 @@ public final class Reader {
         guard let file = shownFile, hasSource, source != isShowingSource else { return }
         let target = ReaderScheme.pageURL(for: isPage(file) ? documentURL : file, showingSource: source)
         // A load would add a page to go back to; the page's own location.replace doesn't.
-        _ = try await page.callJavaScript(
-            "location.replace(url)", arguments: ["url": target.absoluteString], contentWorld: .defaultClient)
-        for _ in 0..<150 {
+        run("location.replace(url)", ["url": target.absoluteString])
+        for _ in 0..<150 where !isClosed {
             try await Task.sleep(for: .milliseconds(100))
             update()
             if !page.isLoading, shown.isSource == source, ReaderScheme.sameResource(shown.page, target) { return }
+        }
+    }
+
+    /// Runs `script` in the page, in the app's own world, and calls `answer` with what it returns, or nil if it can't.
+    /// That can take for good, as a script of the page's that never ends lets no other run. To wait for `WebPage`'s own
+    /// `callJavaScript` then is to hold the page (DOCUMENTS-17.1), and this holds nothing of it.
+    private func run(
+        _ script: String, _ arguments: [String: Any] = [:],
+        answer: @escaping @MainActor @Sendable (Any?) -> Void = { _ in }
+    ) {
+        guard let webView = pageDelegate.webView else { return answer(nil) }
+        webView.callAsyncJavaScript(script, arguments: arguments, in: nil, in: .defaultClient) {
+            answer(try? $0.get())
         }
     }
 
@@ -181,9 +243,7 @@ public final class Reader {
     /// does (LINKS-4.1), without adding a page to go back to (READING-10.2).
     public func go(to heading: Heading) async {
         guard ReaderScheme.resourceKey(page.url ?? shown.page) == headingsPage else { return }
-        _ = try? await page.callJavaScript(
-            Self.goScript, arguments: ["selector": Self.headingSelector, "index": heading.id],
-            contentWorld: .defaultClient)
+        run(Self.goScript, ["selector": Self.headingSelector, "index": heading.id])
     }
 
     /// Opens each `<details>` that hides the heading, and scrolls to it. A heading in a `<summary>` shows
@@ -238,13 +298,13 @@ public final class Reader {
     }
 
     /// Shows the folder at `url`, a page's, in the document browser in place of the document, or else the page
-    /// that says it can't, unless the owner has asked for another page, and so begun another wait, before iOS
-    /// answers.
+    /// that says it can't, unless the owner has asked for another page, and so begun another wait, or closed the
+    /// document before iOS answers.
     private func openFolder(at url: URL) {
         let arrival = arrivals.last
-        Task {
+        Task { [weak self, showFolder] in
             let isShown = await showFolder?(ReaderScheme.file(for: url)) == true
-            guard arrival == arrivals.last else { return }
+            guard let self, !isClosed, arrival == arrivals.last else { return }
             if isShown { closeDocument?() } else { page.load(URLRequest(url: url)) }
         }
     }
@@ -259,16 +319,12 @@ public final class Reader {
                 openFolder(at: link.page)
                 return
             }
-            for try await event in page.load(URLRequest(url: link.page)) {
-                if event == .committed, navigation.lastLoad.url == link.page { navigation.isSilent = false }
-                if event == .finished { break }
-            }
+            endSilence(onArrivalOf: page.load(URLRequest(url: link.page))) { $0.url == link.page }
         } else {
             forgetFiles()
-            for try await event in page.reload() where event == .finished {
-                break
-            }
+            page.reload()
         }
+        try await loadEnds()
         update()
     }
 
@@ -276,9 +332,9 @@ public final class Reader {
     /// the message's place, with no page to go back to (DOCUMENTS-15.1).
     private func tryAgain() {
         guard shown.isMessage else { return }
-        Task {
-            // A reload keeps the place on the page, and a file just opened shows from its top.
-            _ = try? await page.callJavaScript("scrollTo(0, 0)", contentWorld: .defaultClient)
+        // A reload keeps the place on the page, and a file just opened shows from its top.
+        run("scrollTo(0, 0)") { [weak self] _ in
+            guard let self, !isClosed else { return }
             page.reload()
         }
     }
@@ -383,7 +439,7 @@ public final class Reader {
     }
 
     private func update() {
-        guard !page.isLoading, let url = page.url, url.scheme == ReaderScheme.name,
+        guard !isClosed, !page.isLoading, let url = page.url, url.scheme == ReaderScheme.name,
             url.host() == ReaderScheme.fileHost
         else { return }
         let file = ReaderScheme.file(for: url)
@@ -445,10 +501,8 @@ public final class Reader {
         headingsPage = key
         if !headings.isEmpty { headings = [] }
         guard key != nil, !shown.isSource, DocumentKind(documentURL: shown.file) == .markdown else { return }
-        Task {
-            let found = try? await page.callJavaScript(
-                Self.headingsScript, arguments: ["selector": Self.headingSelector], contentWorld: .defaultClient)
-            guard headingsPage == key, let rows = found as? [[Any]] else { return }
+        run(Self.headingsScript, ["selector": Self.headingSelector]) { [weak self] found in
+            guard let self, headingsPage == key, let rows = found as? [[Any]] else { return }
             headings = rows.enumerated().compactMap { index, row in
                 guard row.count == 2, let level = (row[0] as? NSNumber)?.intValue, let text = row[1] as? String,
                     !text.isEmpty
@@ -676,6 +730,13 @@ struct LinkDecider: WebPage.NavigationDeciding {
             await navigation.ask(toOpen: url)
         }
     }
+}
+
+/// Whether the page has drawn what it has loaded (``Reader/loadEnds()``).
+@MainActor
+@Observable
+final class Drawing {
+    var isOver = false
 }
 
 /// The files pages found out of reach, by the page that tried to load them, collected on the main

@@ -16,7 +16,7 @@ public final class NoFilePage {
             // For the page's stylesheet, which is bundled: there is no document, and the page asks for none.
             configuration.urlSchemeHandlers[scheme] = ReaderSchemeHandler(
                 documentURL: URL(filePath: "/"), grants: .none, onlyTheDocument: true, messages: MessagePages(),
-                outOfReach: { _, _, _ in })
+                gate: Gate(), outOfReach: { _, _, _ in })
         }
         page = WebPage(configuration: configuration, navigationDecider: TryAgainDecider(tryAgain: tryAgain))
     }

@@ -76,6 +76,8 @@ struct ReaderSchemeHandler: URLSchemeHandler {
     let onlyTheDocument: Bool
     /// The pages served in place of a linked file, which show a message rather than a file.
     let messages: MessagePages
+    /// What every answer passes on its way to the page.
+    let gate: Gate
     /// Called with each file a page tried to load that iOS keeps out of the app's reach, the
     /// ``ReaderScheme/resourceKey(_:)`` of that page, and whether the file was to be the page itself, as
     /// for a link, so that the page before it still shows.
@@ -86,11 +88,13 @@ struct ReaderSchemeHandler: URLSchemeHandler {
         let grants = grants
         let onlyTheDocument = onlyTheDocument
         let messages = messages
+        let gate = gate
         let outOfReach = outOfReach
         let results = AsyncThrowingStream<URLSchemeTaskResult, any Error> { continuation in
             let task = Task.detached {
                 do {
                     guard let url = request.url else { throw URLError(.badURL) }
+                    if gate.isClosed { throw URLError(.cancelled) }
                     // A page load, as opposed to a file a page loads, such as an image: a missing
                     // image stays a broken image, a missing page gets a message.
                     let asPage = request.mainDocumentURL.map { ReaderScheme.sameResource($0, url) } ?? false
@@ -120,25 +124,30 @@ struct ReaderSchemeHandler: URLSchemeHandler {
             }
             continuation.onTermination = { _ in task.cancel() }
         }
-        return Replies(results: results)
+        return Replies(results: results, gate: gate)
     }
 
-    /// What WebKit reads of `results`: all of it, but no error once it has stopped the request, as when the
-    /// page goes elsewhere in that moment. WebKit would hand the error to the stopped request, which raises an
-    /// exception and ends the app.
+    /// What WebKit reads of `results`: all of it, unless the gate closes first, and no error once it has stopped
+    /// the request, as when the page goes elsewhere in that moment. WebKit would hand the error to the stopped
+    /// request, which raises an exception and ends the app.
     struct Replies: AsyncSequence {
         let results: AsyncThrowingStream<URLSchemeTaskResult, any Error>
+        let gate: Gate
 
-        func makeAsyncIterator() -> Iterator { Iterator(results: results.makeAsyncIterator()) }
+        func makeAsyncIterator() -> Iterator { Iterator(results: results.makeAsyncIterator(), gate: gate) }
 
+        // Both checks run where WebKit takes the result, on the main actor, where the document closes and WebKit
+        // stops the request, so nothing comes in between.
         struct Iterator: AsyncIteratorProtocol {
             var results: AsyncThrowingStream<URLSchemeTaskResult, any Error>.Iterator
+            let gate: Gate
 
             mutating func next(isolation actor: isolated (any Actor)?) async throws -> URLSchemeTaskResult? {
                 do {
-                    return try await results.next(isolation: actor)
+                    let result = try await results.next(isolation: actor)
+                    if gate.isClosed { throw URLError(.cancelled) }
+                    return result
                 } catch {
-                    // Checked where WebKit stops the request, on its actor, so nothing comes in between.
                     if Task.isCancelled { return nil }
                     throw error
                 }
@@ -279,6 +288,16 @@ struct ReaderSchemeHandler: URLSchemeHandler {
             data: try Data(contentsOf: file), mimeType: mimeType,
             textEncoding: mimeType.hasPrefix("text/") ? "utf-8" : nil)
     }
+}
+
+/// The way of every file to the page, open until its document closes. From then on the page gets none, whoever still
+/// holds it (DOCUMENTS-17.1).
+final class Gate: Sendable {
+    private let closed = Mutex(false)
+
+    var isClosed: Bool { closed.withLock { $0 } }
+
+    func close() { closed.withLock { $0 = true } }
 }
 
 /// Whether the page of each file, the last time a link led to it, was a message in place of the file.
