@@ -9,21 +9,18 @@ import WebKit
 /// access, and tapped links to files, the web, or other apps go nowhere (VIEW-10.1, VIEW-12.2). While no
 /// file comes, it shows a page that says why, untitled, with `Done` and Find (VIEW-17.1).
 struct ViewerSheet: View {
-    /// The shared file, once the share sheet hands it over. Asks for it each time it is called.
-    let file: () async throws -> URL
+    let document: SharedDocument
     let done: () -> Void
 
-    @State private var reader: Reader?
-    @State private var noFile: NoFilePage?
-    /// Whether the share sheet has been asked for the file and hasn't answered yet.
-    @State private var isAsking = false
     @State private var isFinding = false
     @State private var isShowingContents = false
+
+    private var reader: Reader? { document.reader }
 
     var body: some View {
         NavigationStack {
             Group {
-                if let page = reader?.page ?? noFile?.page {
+                if let page = reader?.page ?? document.noFile?.page {
                     WebView(page)
                         .findNavigator(isPresented: $isFinding)
                         .id(ObjectIdentifier(page))
@@ -67,29 +64,9 @@ struct ViewerSheet: View {
                 }
             }
         }
-        .task { if reader == nil, noFile == nil { await open() } }
-    }
-
-    /// Asks for the shared file and shows it, or the page that says why none came, whose `Try Again`
-    /// does this once more (VIEW-18.1), but not while the share sheet is still being asked.
-    private func open() async {
-        guard !isAsking else { return }
-        isAsking = true
-        defer { isAsking = false }
-        let url: URL
-        do {
-            url = try await file()
-        } catch {
-            let noFile = noFile ?? NoFilePage { Task { await open() } }
-            self.noFile = noFile
-            noFile.show(because: error)
-            return
-        }
-        // What the find bar found is on the page before.
-        isFinding = false
-        let reader = Reader(sharedFile: url)
-        self.reader = reader
-        try? await reader.load()
+        // Once the file comes, what the find bar found is on the page before.
+        .onChange(of: reader == nil) { isFinding = false }
+        .task { if reader == nil, document.noFile == nil { await document.open() } }
     }
 
     /// Shows the source of the page, or its rendered page, from the top. The find bar closes, as

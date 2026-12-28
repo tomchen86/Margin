@@ -5,24 +5,49 @@ import UIKit
 /// over that app, until the owner taps `Done`, which also removes the copy of the file it kept, if
 /// the file was handed over as a copy.
 final class ActionViewController: UIViewController {
+    /// What the sheet shows, until it closes.
+    private var document: SharedDocument?
+    private weak var scene: UIScene?
+
     override func viewDidLoad() {
         super.viewDidLoad()
         // Copies an earlier run left more than a day ago, as after a crash or after its sheet closed
         // without Done, such as by a tap beside it on iPad (VIEW-16.2).
         KeptCopies.removeOld()
         let copies = KeptCopies()
-        let items = extensionContext?.inputItems as? [NSExtensionItem] ?? []
+        let document = SharedDocument(
+            items: extensionContext?.inputItems as? [NSExtensionItem] ?? [], keepingCopiesIn: copies)
+        self.document = document
         let sheet = UIHostingController(
             rootView: ViewerSheet(
-                file: { try await SharedFile.url(in: items, keepingCopiesIn: copies) },
+                document: document,
                 done: { [weak self] in
                     copies.removeOwn()
-                    self?.extensionContext?.completeRequest(returningItems: nil)
+                    self?.close()
                 }))
         addChild(sheet)
         sheet.view.frame = view.bounds
         sheet.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         view.addSubview(sheet.view)
         sheet.didMove(toParent: self)
+    }
+
+    /// iOS closes the sheet after a tap beside it on an iPad without asking the extension, whose scene then ends. No
+    /// other sign is as safe: the extension goes to the background with the Home Screen too, and its view can disappear
+    /// under a video in full screen (VIEW-20.1, VIEW-21.1).
+    override func viewIsAppearing(_ animated: Bool) {
+        super.viewIsAppearing(animated)
+        guard scene == nil, let scene = view.window?.windowScene else { return }
+        self.scene = scene
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(close), name: UIScene.didDisconnectNotification, object: scene)
+    }
+
+    /// Ends the page the sheet showed, and the extension's work.
+    @objc private func close() {
+        guard let document else { return }
+        self.document = nil
+        document.close()
+        extensionContext?.completeRequest(returningItems: nil)
     }
 }
