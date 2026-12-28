@@ -92,6 +92,9 @@ extension DocumentBrowser {
     /// on its `Play` plays the sound, a second long, over and over. The page shows `pictures`, and says when it was
     /// loaded.
     ///
+    /// It also asks where the owner is, again and again, a question that iOS never answers. So an app that passes it on, rather than
+    /// refusing (HTML-8.1), never gets rid of the page once its script goes on as below.
+    ///
     /// Once it is told that it goes, its script never comes to an end, and says `/leaving` four times a second. So an app
     /// that sends such a page elsewhere, rather than letting go of it, never gets rid of it, nor can it load it again:
     /// with `canReload`, the page leaves that out.
@@ -106,8 +109,10 @@ extension DocumentBrowser {
         <script>
         let times = 0;
         loaded.textContent = "Loaded " + Date.now();
+        navigator.geolocation.watchPosition(() => {}, () => {});
         setInterval(async () => {
           times += 1;
+          navigator.geolocation.getCurrentPosition(() => {}, () => {});
           fetch("\(server.address)/running").catch(() => {});
           const note = await fetch("note.txt?" + times).then((answer) => answer.text(), () => "nothing");
           const state = sound.paused ? "silent" : "playing";

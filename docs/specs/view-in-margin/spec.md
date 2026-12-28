@@ -268,7 +268,7 @@ WHEN the sheet closes, as after `Done` or, on an iPad, after a tap beside it, th
 
 #### Scenario: a page that would go on
 
-- **WHEN** the owner views `Page.html`, whose script tells a server four times a second that it runs, and never comes to an end once the page is told that it goes, taps the page's `Play`, which plays a sound over and over, and then `Done`, or, on an iPad, beside the sheet
+- **WHEN** the owner views `Page.html`, whose script asks for the owner's location (HTML-8.1), tells a server four times a second that it runs, and never comes to an end once the page is told that it goes, taps the page's `Play`, which plays a sound over and over, and then `Done`, or, on an iPad, beside the sheet
 - **THEN** from 2 seconds after the sheet has closed, the server hears nothing more from the page
 
 #### Scenario: still loading, after Try Again
@@ -283,7 +283,7 @@ WHEN the sheet closes, as after `Done` or, on an iPad, after a tap beside it, th
 
 ### Requirement: VIEW-21.1 (manual) The sound of a closed sheet, and a video in full screen
 
-WHEN the sheet closes while its page plays a sound, after `Done` or, on an iPad, after a tap beside it, the extension SHALL end the sound at once, with the page (VIEW-20.1); a video of the page that the owner plays in full screen and closes again closes nothing else.
+WHEN the sheet closes while its page plays a sound, after `Done` or, on an iPad, after a tap beside it, the extension SHALL end the sound at once, with the page and with the same exception (VIEW-20.1); a video of the page that the owner plays in full screen and closes again closes nothing else.
 
 #### Scenario: Done, and a tap beside the sheet
 

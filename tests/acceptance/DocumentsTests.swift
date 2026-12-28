@@ -216,7 +216,7 @@ struct DocumentsTests {
         let server = try await LoopbackServer.start()
         defer { server.stop() }
         let (window, note) = try await openPageThatNeverEnds(telling: server)
-        let held = try #require(window.rootViewController.flatMap { webView(in: $0.view) }, "the document shows a page")
+        let held = try #require(TrustingDelegate.webView(in: window), "the document shows a page")
         close(window)
         let heard = try await heard(by: server, changing: note)
         #expect(!heard.contains("/after"), "the closed page never reads what note.txt says now: \(heard)")
@@ -224,46 +224,44 @@ struct DocumentsTests {
     }
 
     /// WebKit hands the question on to iOS and holds the page until iOS answers. Margin has no text for the question, so
-    /// iOS never does, and shows nothing.
+    /// iOS never does, and shows nothing. An app that answers in its place (HTML-8.1) can't do so in a frame whose file
+    /// hasn't come yet, where WebKit runs no script of the app's: such a page has to be ended another way.
     @Test(
-        "[DOCUMENTS-17.1] ends a page that asks where the owner is, or that holds a frame which does",
-        arguments: ["Page.html", "Notes.md"])
-    func endsAPageThatAsksWhereTheOwnerIs(name: String) async throws {
-        let isFrame = name == "Notes.md"
-        let asking = "<script>navigator.geolocation.getCurrentPosition(() => {}, () => {});"
+        "[DOCUMENTS-17.1] ends a page that asks where the owner is, itself or through a frame",
+        arguments: ["the page", "a frame whose file hasn't come yet", "a frame from the web on a Markdown page"])
+    func endsAPageThatAsksWhereTheOwnerIs(asking: String) async throws {
+        let isMarkdown = asking.hasSuffix("Markdown page")
+        let ask = "navigator.geolocation.getCurrentPosition(() => {}, () => {});"
+        // Again and again: a page that asked only once was let go of all the same in one run of eight.
+        let askOnAndOn = "setInterval(() => { \(ask) }, 250);"
         // Nothing but a frame from https: runs a script of its own on a Markdown page.
         let server = try await LoopbackServer.start(
-            secure: isFrame, page: "<!doctype html>\(asking) setInterval(() => fetch('/on'), 250)</script>")
+            secure: isMarkdown,
+            page: "<!doctype html><script>\(askOnAndOn) setInterval(() => fetch('/on'), 250)</script>")
         defer { server.stop() }
-        let address = "\(isFrame ? "https" : "http")://127.0.0.1:\(server.port)"
-        let page =
-            isFrame
-            ? "# Notes\n\nLychee orchard\n\n<iframe src=\"\(address)/frame\" allow=\"geolocation\"></iframe>\n"
-            : "<!doctype html><p>Kumquat orchard</p>\(asking) setInterval(() => fetch('\(address)/on'), 250)</script>"
-        let window = try open(try write([name: page]).appending(path: name))
-        let trusting = isFrame ? try await reloadFrame(in: window) : nil
+        let address = "\(isMarkdown ? "https" : "http")://127.0.0.1:\(server.port)"
+        let addFrame = """
+            const frame = document.createElement("iframe");
+            frame.src = "Other.html";
+            document.body.append(frame);
+            frame.contentWindow.
+            """
+        let page = """
+            <!doctype html><p>Kumquat orchard</p>
+            <script>
+            \(asking == "the page" ? askOnAndOn : addFrame + ask)
+            setInterval(() => fetch("\(address)/on"), 250);
+            </script>
+            """
+        let notes = "# Notes\n\nLychee orchard\n\n<iframe src=\"\(address)/frame\" allow=\"geolocation\"></iframe>\n"
+        let folder = try write(["Page.html": page, "Other.html": "<!doctype html><p>Kiwi grove</p>", "Notes.md": notes])
+        let window = try open(folder.appending(path: isMarkdown ? "Notes.md" : "Page.html"))
+        let trusting = isMarkdown ? try await TrustingDelegate.reloadFrame(in: window) : nil
         try await hear("/on", by: server)
         close(window)
         let heard = try await heard(by: server)
         #expect(heard == [], "the closed page's script runs no more, nor does its frame's")
         withExtendedLifetime(trusting) {}
-    }
-
-    /// Loads the frame of the Markdown page in `window` once more, now that the page's web view trusts its server.
-    private func reloadFrame(in window: UIWindow) async throws -> TrustingDelegate {
-        let find = "return document.querySelector('iframe') !== null"
-        for _ in 0..<150 {
-            if let webView = window.rootViewController.flatMap({ webView(in: $0.view) }), !webView.isLoading,
-                try await webView.callAsyncJavaScript(find, contentWorld: .defaultClient) as? Bool == true
-            {
-                let trusting = TrustingDelegate(standingInFor: webView)
-                let again = "const frame = document.querySelector('iframe'); frame.src = frame.src"
-                _ = try await webView.callAsyncJavaScript(again, contentWorld: .defaultClient)
-                return trusting
-            }
-            try await Task.sleep(for: .milliseconds(100))
-        }
-        throw CocoaError(.featureUnsupported, userInfo: [NSLocalizedDescriptionKey: "the page shows no frame"])
     }
 
     /// Opens, in a window of its own, a page whose script never ends once the page has loaded: four times a second it
@@ -346,9 +344,5 @@ struct DocumentsTests {
             let words = request.split(separator: " ", maxSplits: 2)
             return words.count > 1 ? String(words[1]) : ""
         }
-    }
-
-    private func webView(in view: UIView) -> WKWebView? {
-        (view as? WKWebView) ?? view.subviews.lazy.compactMap(webView).first
     }
 }

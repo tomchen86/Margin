@@ -262,11 +262,11 @@ IF the document no longer exists when the reader reads it, THEN the reader SHALL
 
 ### Requirement: DOCUMENTS-17.1 A closed document stops
 
-WHEN a document closes, as when the owner goes back to the document browser or the app closes it for a link to a folder (LINKS-23.1), the app SHALL end the page it showed at once, be it the document's or one a link led to, loaded or still loading, whatever the page's script does to go on, and whatever in the app still waits for the page: from then on no script of the page runs, no sound of it plays, and it loads nothing, neither a file it could read while it was open, in a folder just granted or elsewhere, nor anything from the web; only a page whose script never ends, or never lets the page go, and that iOS keeps with no public way for the app to end it, may run on until iOS pauses or ends it, and even that page gets no file from the moment its document closes; going to the Home Screen or to another app closes no document, and neither does what only covers its page, such as the share sheet or a video in full screen.
+WHEN a document closes, as when the owner goes back to the document browser or the app closes it for a link to a folder (LINKS-23.1), the app SHALL end the page it showed at once, be it the document's or one a link led to, loaded or still loading, whatever the page's script does to go on, and whatever in the app still waits for the page: from then on no script of the page runs, no sound of it plays, and it loads nothing, neither a file it could read while it was open, in a folder just granted or elsewhere, nor anything from the web; only a page that iOS keeps because its script never ends or never lets the page go, where the app has no public way to prevent that or to end the page, may run on until iOS pauses or ends it, and even that page gets no file from the moment its document closes; going to the Home Screen or to another app closes no document, and neither does what only covers its page, such as the share sheet or a video in full screen.
 
 #### Scenario: a page that would go on
 
-- **WHEN** `Page.html`'s script reads `note.txt` beside it four times a second and sends its text to a server, and never comes to an end once the page is told that it goes (`pagehide`), the owner taps the page's `Play`, which plays a sound over and over, then goes back to the document browser, and `note.txt` changes after that
+- **WHEN** `Page.html`'s script asks for the owner's location (HTML-8.1), reads `note.txt` beside it four times a second and sends its text to a server, and never comes to an end once the page is told that it goes (`pagehide`), the owner taps the page's `Play`, which plays a sound over and over, then goes back to the document browser, and `note.txt` changes after that
 - **THEN** from 2 seconds after the document has closed, the server hears nothing more from the page, and it never gets the new text of `note.txt`
 
 #### Scenario: still loading, in a folder just granted
@@ -286,7 +286,7 @@ WHEN a document closes, as when the owner goes back to the document browser or t
 
 #### Scenario: a page that asks where the owner is
 
-- **WHEN** `Page.html`, whose script tells a server four times a second that it runs, asks for the owner's location (`navigator.geolocation`), or `Notes.md` holds a frame from the web whose script does both, and the owner goes back to the document browser
+- **WHEN** `Page.html`, whose script tells a server four times a second that it runs, asks for the owner's location (HTML-8.1), itself or through a frame it has just added, whose file hasn't come yet, or `Notes.md` holds a frame from the web whose script does both, and the owner goes back to the document browser
 - **THEN** from 2 seconds after the document has closed, the server hears nothing more from the page or its frame
 
 #### Scenario: to the Home Screen and back, then the share sheet
@@ -296,7 +296,7 @@ WHEN a document closes, as when the owner goes back to the document browser or t
 
 ### Requirement: DOCUMENTS-18.1 (manual) The sound of a closed document, and closed windows
 
-WHEN a document whose page plays a sound closes, because the owner goes back to the document browser or because iOS closes the window it is in, as when the owner closes one of Margin's windows in the App Switcher of an iPad, the app SHALL end the sound at once, with the page (DOCUMENTS-17.1), and leave Margin's other windows as they are.
+WHEN a document whose page plays a sound closes, because the owner goes back to the document browser or because iOS closes the window it is in, as when the owner closes one of Margin's windows in the App Switcher of an iPad, the app SHALL end the sound at once, with the page and with the same exception (DOCUMENTS-17.1), and leave Margin's other windows as they are.
 
 #### Scenario: on an iPhone
 
@@ -324,14 +324,14 @@ WHEN the owner taps the arrow at the top left of the document browser, which lea
 
 ### Requirement: DOCUMENTS-20.1 (manual) The arrow back on a device, and Margin's other windows
 
-WHEN the owner, on a device, closes a document and taps the arrow of DOCUMENTS-19.1 as soon as iOS's closing animation is over, a second or so after the tap on `Back`, the document browser SHALL go back at that first tap, and a document open in another of Margin's windows on an iPad SHALL keep its toolbar.
+WHEN the owner, on a device, closes a document and taps the arrow of DOCUMENTS-19.1 as soon as iOS's closing animation is over, at most 2 seconds after the tap on `Back`, the document browser SHALL go back at that first tap, and a document open in another of Margin's windows on an iPad SHALL keep its toolbar.
 
 #### Scenario: five times over, on an iPhone
 
 - **WHEN** the owner, with the document browser at its full height, opens `Trip.md` in `Notes`, goes back to the document browser, and taps the arrow again and again from the moment it shows until it leads back, five times over
-- **THEN** each time the arrow leads back from `Notes` to the folder before; a tap that misses in the first second or so after `Back` is iOS's, whose animation takes it, and one that misses later is a fault
+- **THEN** each time the arrow leads back from `Notes` to the folder before; a tap that misses in the first 2 seconds after `Back` is iOS's, as the browser looks ready before the animation, which takes every tap, is over, and one that misses later is a fault
 
 #### Scenario: two windows on an iPad
 
-- **WHEN** `Other.md` is open in one of Margin's windows on an iPad, and in another the owner pulls the document browser up to its full height, opens `Trips` and taps the arrow, three times over, then opens `Trip.md` in `Trips/Notes` and goes back to the document browser
-- **THEN** each tap on the arrow leads back to the folder that holds `Trips`, and the first window still shows `Other.md` with its toolbar, `Back` included
+- **WHEN** `Other.md` is open in one of Margin's windows on an iPad, and in another the owner pulls the document browser up to its full height, opens `Trips` and taps the arrow, three times over, then opens `Trip.md` in `Trips/Notes`, goes back to the document browser, and taps the arrow
+- **THEN** each tap on the arrow leads back, the first three to the folder that holds `Trips`, the last from `Notes` to `Trips`, and the first window still shows `Other.md` with its toolbar, `Back` included
