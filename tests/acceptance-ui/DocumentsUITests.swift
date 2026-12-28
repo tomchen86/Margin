@@ -197,35 +197,55 @@ final class DocumentsUITests: XCTestCase {
         XCTAssertTrue(server.hears("/before/silent", within: 10), "its script reads note.txt and tells the server")
         browser.app.webViews.buttons["Play"].firstMatch.tap()
         XCTAssertTrue(server.hears("/before/playing", within: 10), "its sound plays")
-        browser.close()
-        XCTAssertTrue(browser.app.webViews.firstMatch.waitForNonExistence(timeout: 10), "the document closes")
-        // The page read this file while it was open. What it says from now on is not the page's to know.
-        try Data("after".utf8).write(to: browser.folder.appending(path: "note.txt"))
-        continueAfterFailure = true
-        DocumentBrowser.assertPageEnded(server)
-        XCTAssertFalse(
-            server.paths().contains { $0.hasPrefix("/after") }, "the server never hears what note.txt says now")
+        try closeAndAssertPageEnded(server, reading: "note.txt", in: browser)
     }
 
-    func test_DOCUMENTS_17_1_keepsThePageWhileTheOwnerIsOnTheHomeScreen() throws {
+    /// Once the owner has chosen a folder, the app loads the page again and waits for it, and this one never finishes.
+    func test_DOCUMENTS_17_1_endsAPageStillLoadingInAFolderJustGranted() throws {
+        let server = try PageServer()
+        defer { server.stop() }
+        let page = DocumentBrowser.busyPage(
+            telling: server, showing: ["../Shared/photo.png", server.picture], canReload: true)
+        let browser = try DocumentBrowser.files(
+            [
+                "Trips/Notes/Page.html": Data(page.utf8), "Trips/Notes/note.txt": Data("before".utf8),
+                "Trips/Shared/photo.png": DocumentBrowser.photo(),
+            ],
+            arguments: DocumentBrowser.deviceSandbox)
+        browser.launchOpening("Trips/Notes/Page.html")
+        XCTAssertTrue(browser.readerShows("Kumquat orchard"), "the reader shows Page.html")
+        XCTAssertTrue(browser.accessOffer.waitForExistence(timeout: 30), "the page offers access")
+        server.holdPictureBack()
+        browser.accessOffer.tap()
+        browser.tapInAlert("Choose Folder")
+        browser.assertPickerShows("Trips", listing: "Shared")
+        let chosen = Date.now
+        browser.chooseFolderInPicker()
+        XCTAssertTrue(server.hears("/picture", within: 20, since: chosen), "the page loads again, with its picture")
+        XCTAssertTrue(server.hears("/before/silent", within: 10), "its script reads note.txt, in the folder granted")
+        try closeAndAssertPageEnded(server, reading: "Trips/Notes/note.txt", in: browser)
+    }
+
+    func test_DOCUMENTS_17_1_keepsThePageUnderTheHomeScreenAndTheShareSheet() throws {
         let server = try PageServer()
         defer { server.stop() }
         let browser = try DocumentBrowser.files([
             "Page.html": DocumentBrowser.busyPage(telling: server), "note.txt": "before",
         ])
         browser.launchOpening("Page.html")
-        let loaded = browser.app.webViews.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Loaded '"))
-            .firstMatch
+        let loaded = browser.app.timeOfLoading
         XCTAssertTrue(loaded.waitForExistence(timeout: 30), "the reader shows Page.html")
         let before = loaded.label
-        XCUIDevice.shared.press(.home)
-        let gone = NSPredicate { _, _ in browser.app.state != .runningForeground }
-        XCTAssertEqual(
-            XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: gone, object: nil)], timeout: 10), .completed,
-            "the Home Screen shows")
-        Thread.sleep(forTimeInterval: 3)
-        browser.app.activate()
+        browser.app.visitTheHomeScreen()
         XCTAssertTrue(loaded.waitForExistence(timeout: 30), "back in Margin, the reader shows the page")
+
+        browser.app.buttons["More"].firstMatch.tap()
+        let share = browser.app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Share'")).firstMatch
+        XCTAssertTrue(share.waitForExistence(timeout: 5), "the More menu offers Share")
+        share.tap()
+        browser.assertShareSheetOpens()
+        browser.closeShareSheet()
+        XCTAssertTrue(loaded.waitForExistence(timeout: 10), "with the share sheet closed, the reader shows the page")
         XCTAssertEqual(loaded.label, before, "as it was, not loaded anew")
         XCTAssertTrue(server.hears("/before/silent", within: 10), "and its script goes on")
     }
@@ -259,6 +279,24 @@ final class DocumentsUITests: XCTestCase {
         XCTAssertTrue(browser.app.webViews.firstMatch.waitForNonExistence(timeout: 10), "the document closes")
         browser.tapBackArrow()
         XCTAssertTrue(browser.cell("Notes").waitForExistence(timeout: 5), "one tap on the arrow leads back to Trips")
+    }
+
+    /// Goes back to the document browser, changes the file at `path`, which the page has read, and checks that the page
+    /// tells `server` nothing more, and never what the file says now.
+    private func closeAndAssertPageEnded(
+        _ server: PageServer, reading path: String, in browser: DocumentBrowser, file: StaticString = #filePath,
+        line: UInt = #line
+    ) throws {
+        browser.close(file: file, line: line)
+        XCTAssertTrue(
+            browser.app.webViews.firstMatch.waitForNonExistence(timeout: 10), "the document closes", file: file,
+            line: line)
+        try Data("after".utf8).write(to: browser.folder.appending(path: path))
+        continueAfterFailure = true
+        DocumentBrowser.assertPageEnded(server, file: file, line: line)
+        XCTAssertFalse(
+            server.paths().contains { $0.hasPrefix("/after") }, "the server never hears what note.txt says now",
+            file: file, line: line)
     }
 
     /// Shows `files` in the document browser itself, not through `-OpenDocument`, and checks that it

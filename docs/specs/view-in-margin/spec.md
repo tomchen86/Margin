@@ -264,9 +264,33 @@ IF the share sheet hands over a file that exists and can't be read, THEN the she
 
 ### Requirement: VIEW-20.1 A closed sheet stops
 
-WHEN the sheet closes, as after `Done` or, on an iPad, after a tap beside it, the extension SHALL end the page it showed at once, as the app ends that of a closed document (DOCUMENTS-17.1): no script of the page runs on, no sound of it plays on, and it loads nothing more.
+WHEN the sheet closes, as after `Done` or, on an iPad, after a tap beside it, the extension SHALL end the page it showed at once, loaded or still loading, as the app ends that of a closed document (DOCUMENTS-17.1), and whatever in the extension still waits for the page or for its file: no script of the page runs on, no sound of it plays on, and it loads nothing more; going to the Home Screen doesn't close the sheet, and neither does what only covers it, such as `Contents` or a video in full screen.
 
 #### Scenario: a page that would go on
 
 - **WHEN** the owner views `Page.html`, whose script tells a server four times a second that it runs, and never comes to an end once the page is told that it goes, taps the page's `Play`, which plays a sound over and over, and then `Done`, or, on an iPad, beside the sheet
 - **THEN** from 2 seconds after the sheet has closed, the server hears nothing more from the page
+
+#### Scenario: still loading, after Try Again
+
+- **WHEN** the share sheet hands over no file at first, the owner taps `Try Again` and gets `Page.html` (VIEW-18.1), whose script tells a server four times a second that it runs, and which never finishes loading, as the server sends a picture on it a byte at a time, and the owner taps `Done`
+- **THEN** from 2 seconds after the sheet has closed, the server hears nothing more from the page
+
+#### Scenario: to the Home Screen and back
+
+- **WHEN** the owner goes to the Home Screen while the sheet shows `Page.html`, and comes back
+- **THEN** the sheet still shows the page, not loaded anew, and its script goes on
+
+### Requirement: VIEW-21.1 (manual) The sound of a closed sheet, and a video in full screen
+
+WHEN the sheet closes while its page plays a sound, after `Done` or, on an iPad, after a tap beside it, the extension SHALL end the sound at once, with the page (VIEW-20.1); a video of the page that the owner plays in full screen and closes again closes nothing else.
+
+#### Scenario: Done, and a tap beside the sheet
+
+- **WHEN** the owner views `Page.html`, taps its `Play`, which plays a sound over and over, and taps `Done`, and on an iPad does so once more but taps beside the sheet
+- **THEN** each time the sound ends as the sheet closes
+
+#### Scenario: a video in full screen
+
+- **WHEN** the owner views `Film.html`, which shows a video from the web and has a text field, types a word into the field, plays the video in full screen, and closes it
+- **THEN** the sheet still shows the page, with the word in the field

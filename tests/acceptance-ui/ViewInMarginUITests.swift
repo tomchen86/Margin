@@ -391,6 +391,44 @@ final class ViewInMarginUITests: XCTestCase {
         DocumentBrowser.assertPageEnded(server)
     }
 
+    /// After `Try Again` the sheet waits for the page to load, and this one never finishes.
+    func test_VIEW_20_1_endsAPageStillLoadingAfterTryAgain() throws {
+        let server = try PageServer()
+        defer { server.stop() }
+        server.holdPictureBack()
+        let page = Data(DocumentBrowser.busyPage(telling: server, showing: [server.picture]).utf8)
+        let browser = try DocumentBrowser.files(["Page.html": page])
+        browser.launchSharingCopy(of: "Page.html")
+        XCTAssertTrue(browser.revealViewInMargin(), "the share sheet offers View in Margin")
+        // Margin, the app that shares it, reads the file when it is asked for it, and can't for now.
+        let file = browser.folder.appending(path: "Page.html")
+        try FileManager.default.removeItem(at: file)
+        browser.viewInMarginAction.tap()
+        let sheet = MarginSheet(app: browser.app, title: nil)
+        XCTAssertTrue(sheet.shows("Margin can’t open this file."), "the sheet gets no file")
+        try page.write(to: file)
+        browser.tryAgain.tap()
+        XCTAssertTrue(sheet.shows("Kumquat orchard"), "Try Again shows Page.html")
+        XCTAssertTrue(server.hears("/picture", within: 10, since: .distantPast), "which waits for its picture")
+        XCTAssertTrue(server.hears("/nothing/silent", within: 10), "while its script tells the server that it runs")
+        sheet.done()
+        DocumentBrowser.assertPageEnded(server)
+    }
+
+    /// The extension hears that it goes to the background both when the owner goes to the Home Screen and when iOS closes
+    /// the sheet, so that is no sign that it closes.
+    func test_VIEW_20_1_keepsThePageWhileTheOwnerIsOnTheHomeScreen() throws {
+        let server = try PageServer()
+        defer { server.stop() }
+        let app = try viewBusyPage(telling: server).app
+        let before = app.timeOfLoading.label
+        app.visitTheHomeScreen()
+        XCTAssertTrue(app.timeOfLoading.waitForExistence(timeout: 30), "back in Margin, the sheet shows the page")
+        XCTAssertEqual(app.timeOfLoading.label, before, "as it was, not loaded anew")
+        // Not whether its sound plays on, which is up to iOS.
+        XCTAssertTrue(server.hears("/running", within: 10), "and its script goes on")
+    }
+
     func test_VIEW_20_1_endsThePageWhenTheIPadSheetClosesBesideIt() throws {
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "on iPad only, where the sheet is a form sheet")
         let server = try PageServer()

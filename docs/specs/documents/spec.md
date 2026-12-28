@@ -262,16 +262,21 @@ IF the document no longer exists when the reader reads it, THEN the reader SHALL
 
 ### Requirement: DOCUMENTS-17.1 A closed document stops
 
-WHEN a document closes, as when the owner goes back to the document browser or taps a link to a folder (LINKS-23.1), the app SHALL end the page it showed at once, be it the document's or one a link led to, and whatever the page's script does to go on: from then on no script of the page runs, no sound of it plays, and it loads nothing, neither a file it could read while it was open nor anything from the web; going to the Home Screen or to another app closes no document, and neither does what only covers its page, such as the share sheet or a video in full screen.
+WHEN a document closes, as when the owner goes back to the document browser or the app closes it for a link to a folder (LINKS-23.1), the app SHALL end the page it showed at once, be it the document's or one a link led to, loaded or still loading, whatever the page's script does to go on, and whatever in the app still waits for the page: from then on no script of the page runs, no sound of it plays, and it loads nothing, neither a file it could read while it was open, in a folder just granted or elsewhere, nor anything from the web; going to the Home Screen or to another app closes no document, and neither does what only covers its page, such as the share sheet or a video in full screen.
 
 #### Scenario: a page that would go on
 
 - **WHEN** `Page.html`'s script reads `note.txt` beside it four times a second and sends its text to a server, and never comes to an end once the page is told that it goes (`pagehide`), the owner taps the page's `Play`, which plays a sound over and over, then goes back to the document browser, and `note.txt` changes after that
 - **THEN** from 2 seconds after the document has closed, the server hears nothing more from the page, and it never gets the new text of `note.txt`
 
-#### Scenario: to the Home Screen and back
+#### Scenario: still loading, in a folder just granted
 
-- **WHEN** the owner goes to the Home Screen while that page is open, and comes back to Margin
+- **WHEN** `Trips/Notes/Page.html`, whose script does the same with `note.txt`, also shows `../Shared/photo.png`, which iOS keeps out of reach, and a picture from that server, the owner taps `Allow Access` and chooses `Trips`, the page loads again but never to its end, as the server now sends the picture a byte at a time, the owner goes back to the document browser, and `note.txt` changes after that
+- **THEN** from 2 seconds after the document has closed, the server hears nothing more from the page, and it never gets the new text of `note.txt`
+
+#### Scenario: to the Home Screen and back, then the share sheet
+
+- **WHEN** the owner goes to the Home Screen while `Page.html` is open, comes back to Margin, and opens the share sheet from the `More` menu and closes it
 - **THEN** the reader still shows the page, not loaded anew, and its script goes on
 
 ### Requirement: DOCUMENTS-18.1 (manual) The sound of a closed document, and closed windows
