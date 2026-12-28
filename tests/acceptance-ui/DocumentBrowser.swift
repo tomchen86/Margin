@@ -130,8 +130,8 @@ struct DocumentBrowser {
             guard tap < 3 else { return }
             let deadline = Date.now.addingTimeInterval(10)
             repeat {
-                let browserOffersFile = cell.exists && cell.isHittable
-                if !browserOffersFile || bars.count > barsBefore || (readerText.exists && readerText.isHittable) {
+                // The cell goes as the document opens. Asked just then whether it is hittable, it could fail the test.
+                if !cell.exists || bars.count > barsBefore || (readerText.exists && readerText.isHittable) {
                     return
                 }
                 Thread.sleep(forTimeInterval: 0.5)

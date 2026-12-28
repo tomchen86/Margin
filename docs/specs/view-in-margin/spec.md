@@ -150,9 +150,9 @@ The extension SHALL load no file but the shared one: no image, stylesheet, scrip
 - **WHEN** the owner views `Page.html`, which loads `<script src="extra.js">`, and `extra.js`, next to it, would add `Pomelo` to the page
 - **THEN** the sheet shows the page's text but not `Pomelo`, and no button offers access
 
-### Requirement: VIEW-12.1 Links in the sheet
+### Requirement: VIEW-12.2 Links in the sheet
 
-WHEN the owner taps a link in the sheet, the sheet SHALL scroll to its heading for a link to a heading on the page, as LINKS-4.1 describes, and for any other link, to a file, a folder, the web, or another app, SHALL stay on the page and open nothing (ADR-0006).
+WHEN the owner taps a link in the sheet, the sheet SHALL scroll to its heading for a link to a heading on the page, as LINKS-4.1 describes, and for any other link, to a file, a folder, the web, or another app, SHALL stay on the page and open nothing (ADR-0006); a long press on a web link SHALL still show iOS's own menu, whose `Open Link` opens the browser.
 
 #### Scenario: a heading on the page
 

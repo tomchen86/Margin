@@ -296,6 +296,49 @@ import WebKit
         try await shown.expectQuestion("the page the owner asked for")
     }
 
+    /// A try for a new window seldom stops the load of the page the owner asked for once that has started. It takes a
+    /// while here, so some of these come just before that page does. If one does stop it, the owner taps again.
+    @Test func aTryForANewWindowDoesNotOutlastItsPage() async throws {
+        try Data(String(repeating: "Kiwi grove\n", count: 300_000).utf8).write(to: folder.appending(path: "Long.txt"))
+        let shown = try await open()
+        let navigation = shown.reader.navigation
+        shown.reader.stopAsking()
+        for _ in 1...5 where shown.reader.shownName != "Long" {
+            var hasStarted = false
+            let news = Task {
+                for try await event in shown.reader.page.navigations where event == .startedProvisionalNavigation {
+                    hasStarted = true
+                    return
+                }
+            }
+            defer { news.cancel() }
+            shown.countAsTap("Long.txt")
+            try await shown.run("other.href = 'Long.txt'; other.click()")
+            for _ in 0..<1000 where !hasStarted { try await Task.sleep(for: .milliseconds(5)) }
+            try #require(hasStarted, "the load of Long.txt starts")
+            for _ in 0..<500 where shown.reader.shownName != "Long" {
+                // Not waited for: WebKit may never answer a call whose page goes away in that moment.
+                Task { try? await shown.run("blank.click()") }
+                try await Task.sleep(for: .milliseconds(5))
+            }
+        }
+        try await shown.wait("the link leads to Long.txt") { shown.reader.shownName == "Long" }
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(!navigation.isSilent, "the page the owner asked for is here")
+        #expect(shown.asked.isEmpty, "that page didn't try")
+    }
+
+    /// The page's try stops the load of the page the owner asked for before it starts, and a blank page comes instead.
+    @Test func aBlankPageDoesNotPassForTheOneTheOwnerAskedFor() async throws {
+        let shown = try await open()
+        shown.reader.stopAsking()
+        shown.countAsTap("Other.html")
+        try await shown.run("other.click(); out.click(); setTimeout(() => { location = 'about:blank' }, 1)")
+        try await shown.wait("the blank page comes") { shown.reader.page.url?.scheme == "about" }
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(shown.reader.navigation.isSilent && shown.asked.isEmpty)
+    }
+
     @Test func eachOfTheOwnersTapsEndsTheSilenceOnce() async throws {
         let shown = try await open()
         shown.reader.stopAsking()

@@ -68,7 +68,7 @@ public final class Reader {
 
     /// A reader for a file another app shared, which loads nothing but that file: no file next to
     /// it, by the page or by a link, and so nothing out of reach and no folder to offer (VIEW-11.1,
-    /// VIEW-12.1).
+    /// VIEW-12.2).
     public convenience init(sharedFile: URL) {
         self.init(documentURL: sharedFile, grants: .none, onlyTheDocument: true)
     }
@@ -203,7 +203,8 @@ public final class Reader {
     /// `news` are WebKit's: the load's own for one the app begins, and none come if that goes back to another place on
     /// the page shown; for a tapped link, whose load WebKit begins, the page's from the tap on. Both can turn into the
     /// news of a load that overtakes this one, so `isAskedFor` says whether this is still the last to have begun. The
-    /// wait ends with the load, so no page that comes instead ends the silence.
+    /// wait ends with the load, but WebKit says nothing of one stopped before it starts. That wait goes on to the next
+    /// page, which `isAskedFor` refuses.
     private func endSilence(
         onArrivalOf news: some AsyncSequence<WebPage.NavigationEvent, any Error>,
         if isAskedFor: @escaping (Navigation.Load) -> Bool
@@ -496,6 +497,11 @@ final class Navigation {
     /// Called with it if the owner's tap on a link has begun it.
     var onTappedLoad: ((Load) -> Void)?
 
+    /// Notes that the page has begun to load `url`.
+    func noteLoad(of url: URL) {
+        lastLoad = Load(number: lastLoad.number + 1, url: url)
+    }
+
     init(documentURL: URL, grants: FolderGrants, messages: MessagePages, onlyTheDocument: Bool = false) {
         self.documentURL = documentURL
         self.grants = grants
@@ -548,7 +554,7 @@ final class Navigation {
 /// (LINKS-19.1); a frame stays in the page (LINKS-2.1); a tapped link to a folder goes to the document
 /// browser (LINKS-23.1); a link to a file loads in the page, with scripts as its kind of page runs them
 /// (LINKS-3.1, LINKS-5.1), unless the reader shows only its document, which a link to a file or a folder
-/// then leaves in place (VIEW-12.1).
+/// then leaves in place (VIEW-12.2).
 struct LinkDecider: WebPage.NavigationDeciding {
     let navigation: Navigation
 
@@ -564,7 +570,11 @@ struct LinkDecider: WebPage.NavigationDeciding {
             return isThePages && !navigation.messages.hasShown(ReaderScheme.file(for: url)) ? .cancel : .allow
         }
         guard url.scheme == ReaderScheme.name else {
-            if url.scheme == "about" { return .allow }
+            if url.scheme == "about" {
+                // A blank page takes the place of the one on its way as any other does.
+                if action.target != nil { navigation.noteLoad(of: url) }
+                return .allow
+            }
             await leave(for: url, by: action)
             return .cancel
         }
@@ -592,7 +602,7 @@ struct LinkDecider: WebPage.NavigationDeciding {
             return .cancel
         }
         navigation.tappedForNewWindow = nil
-        navigation.lastLoad = Navigation.Load(number: navigation.lastLoad.number + 1, url: url)
+        navigation.noteLoad(of: url)
         if url.host() == ReaderScheme.fileHost {
             let file = ReaderScheme.file(for: url)
             let isDocument = file.standardizedFileURL == navigation.documentURL.standardizedFileURL
@@ -622,6 +632,11 @@ struct LinkDecider: WebPage.NavigationDeciding {
         if ["blob", "data", "file"].contains(url.scheme) { return }
         if navigation.isOwnersTap(action) {
             navigation.openExternally?(url)
+        } else if action.target == nil, navigation.isSilent {
+            // A try for a new window, unlike any other, seldom stops a load that has started, so it could outlast its
+            // page (``Navigation/ask(toOpen:)``). The page the owner asked for makes none before the news that it is
+            // here: on iOS such a try only comes of a tap (LINKS-22.1).
+            return
         } else if ![.formSubmitted, .formResubmitted].contains(action.navigationType) {
             await navigation.ask(toOpen: url)
         }
