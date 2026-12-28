@@ -167,11 +167,12 @@ struct DocumentView: View {
         }
     }
 
-    /// Ends the page, as the document has closed for good (DOCUMENTS-17.1), and any question of its.
+    /// Ends the page, as the document has closed for good (DOCUMENTS-17.1), and what the app shows with it.
     private func close() {
         reader?.close()
         reader = nil
         closeQuestion()
+        BrowserBar.of(place.window)?.isHidden = true
     }
 
     /// The button for the files the page shown can't load, but not while the find bar shows, which would
@@ -375,7 +376,8 @@ private final class DocumentPlace {
     }
 }
 
-/// Tells `place` a view controller the document shows in, and its window.
+/// Tells `place` a view controller the document shows in, and its window, whose bar shows from then on
+/// (``BrowserBar``).
 private struct DocumentPlaceView: UIViewControllerRepresentable {
     let place: DocumentPlace
 
@@ -402,6 +404,7 @@ private struct DocumentPlaceView: UIViewControllerRepresentable {
             super.viewIsAppearing(animated)
             place.window = view.window
             place.scene = view.window?.windowScene
+            BrowserBar.of(view.window)?.isHidden = false
         }
     }
 }

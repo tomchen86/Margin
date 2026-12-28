@@ -2,13 +2,14 @@ import SwiftUI
 
 @main
 struct MarginApp: App {
-    #if DEBUG
-        init() {
+    init() {
+        BrowserBar.hideInNewWindows()
+        #if DEBUG
             LaunchDocument.openIfAsked()
             LaunchDocument.shareCopyIfAsked()
             LaunchDocument.appearanceIfAsked()
-        }
-    #endif
+        #endif
+    }
 
     var body: some Scene {
         DocumentGroup(viewing: ViewerDocument.self) { file in
