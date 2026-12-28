@@ -40,7 +40,7 @@ IF the owner shares something other than a file, such as selected text or a web 
 
 ### Requirement: VIEW-4.1 Shown as the reader shows it
 
-WHEN the owner chooses `View in Margin`, the extension SHALL show the shared file in a sheet over the app that shared it, titled with the file's name without its extension, as the reader shows that kind of document: a Markdown document rendered as the markdown capability describes, an HTML document as its author wrote it (HTML-1.1), and any other document as its text (DOCUMENTS-6.3), each decoded as DOCUMENTS-8.1–11.1 describe.
+WHEN the owner chooses `View in Margin`, the extension SHALL show the shared file in a sheet over the app that shared it, titled with the file's name without its extension, as the reader shows that kind of document: a Markdown document rendered as the markdown capability describes, an HTML document as its author wrote it (HTML-1.2), and any other document as its text (DOCUMENTS-6.3), each decoded as DOCUMENTS-8.1–11.1 describe.
 
 #### Scenario: Markdown
 
@@ -264,11 +264,11 @@ IF the share sheet hands over a file that exists and can't be read, THEN the she
 
 ### Requirement: VIEW-20.1 A closed sheet stops
 
-WHEN the sheet closes, as after `Done` or, on an iPad, after a tap beside it, the extension SHALL end the page it showed at once, loaded or still loading, as the app ends that of a closed document (DOCUMENTS-17.1), and whatever in the extension still waits for the page or for its file: no script of the page runs on, no sound of it plays on, and it loads nothing more; going to the Home Screen doesn't close the sheet, and neither does what only covers it, such as `Contents` or a video in full screen.
+WHEN the sheet closes, as after `Done` or, on an iPad, after a tap beside it, the extension SHALL end the page it showed at once, loaded or still loading, as the app ends that of a closed document and with the same exception (DOCUMENTS-17.1), and whatever in the extension still waits for the page or for its file: no script of the page runs on, no sound of it plays on, and it loads nothing more; going to the Home Screen doesn't close the sheet, and neither does what only covers it, such as `Contents` or a video in full screen.
 
 #### Scenario: a page that would go on
 
-- **WHEN** the owner views `Page.html`, whose script tells a server four times a second that it runs, and never comes to an end once the page is told that it goes, taps the page's `Play`, which plays a sound over and over, and then `Done`, or, on an iPad, beside the sheet
+- **WHEN** the owner views `Page.html`, whose script asks for the owner's location (HTML-8.1), tells a server four times a second that it runs, and never comes to an end once the page is told that it goes, taps the page's `Play`, which plays a sound over and over, and then `Done`, or, on an iPad, beside the sheet
 - **THEN** from 2 seconds after the sheet has closed, the server hears nothing more from the page
 
 #### Scenario: still loading, after Try Again
@@ -283,7 +283,7 @@ WHEN the sheet closes, as after `Done` or, on an iPad, after a tap beside it, th
 
 ### Requirement: VIEW-21.1 (manual) The sound of a closed sheet, and a video in full screen
 
-WHEN the sheet closes while its page plays a sound, after `Done` or, on an iPad, after a tap beside it, the extension SHALL end the sound at once, with the page (VIEW-20.1); a video of the page that the owner plays in full screen and closes again closes nothing else.
+WHEN the sheet closes while its page plays a sound, after `Done` or, on an iPad, after a tap beside it, the extension SHALL end the sound at once, with the page and with the same exception (VIEW-20.1); a video of the page that the owner plays in full screen and closes again closes nothing else.
 
 #### Scenario: Done, and a tap beside the sheet
 
