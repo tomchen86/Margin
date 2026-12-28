@@ -274,6 +274,11 @@ WHEN a document closes, as when the owner goes back to the document browser or t
 - **WHEN** `Trips/Notes/Page.html`, whose script does the same with `note.txt`, also shows `../Shared/photo.png`, which iOS keeps out of reach, and a picture from that server, the owner taps `Allow Access` and chooses `Trips`, the page loads again but never to its end, as the server now sends the picture a byte at a time, the owner goes back to the document browser, and `note.txt` changes after that
 - **THEN** from 2 seconds after the document has closed, the server hears nothing more from the page, and it never gets the new text of `note.txt`
 
+#### Scenario: a script that never ends
+
+- **WHEN** as soon as `Page.html` has loaded, its script begins a loop that never ends, in which it reads `note.txt` beside it and sends its text to a server four times a second, the owner goes back to the document browser, and `note.txt` changes after that
+- **THEN** from 2 seconds after the document has closed, the server hears nothing more from the page, and it never gets the new text of `note.txt`
+
 #### Scenario: to the Home Screen and back, then the share sheet
 
 - **WHEN** the owner goes to the Home Screen while `Page.html` is open, comes back to Margin, and opens the share sheet from the `More` menu and closes it

@@ -1,10 +1,14 @@
 import Foundation
 import MarginReader
+import SwiftUI
 import Testing
 import UIKit
 import WebKit
 
-/// docs/specs/documents/spec.md, through the reader: a `Reader` showing a file in a window.
+@testable import Margin
+
+/// docs/specs/documents/spec.md, through the reader: a `Reader` showing a file in a window, or, for what ends as a
+/// document closes, the app's own view of the document.
 @MainActor
 @Suite(.serialized)
 struct DocumentsTests {
@@ -189,5 +193,105 @@ struct DocumentsTests {
         let message = "Margin can’t find “Notes.md”."
         #expect(await shown.lines(once: message) == [message], "the page says that, and nothing else")
         #expect(shown.reader.shownFile == nil, "with no file to share")
+    }
+
+    // MARK: A closed document
+
+    /// Once a page has loaded, WebKit holds it until it has drawn once more, whatever the app has let go of by then, and
+    /// a script that never ends never lets it draw. Not a UI test: XCUITest stands still for a minute or two with such a
+    /// page.
+    @Test("[DOCUMENTS-17.1] ends a page whose script never ends from its load on")
+    func endsAPageWhoseScriptNeverEnds() async throws {
+        let server = try await LoopbackServer.start()
+        defer { server.stop() }
+        let (window, note) = try await openPageThatNeverEnds(telling: server)
+        close(window)
+        let heard = try await heard(by: server, changing: note)
+        #expect(heard == [], "the closed page's script runs no more, and never reads what note.txt says now")
+    }
+
+    /// What holds a closed page can change with iOS, so here the test does.
+    @Test("[DOCUMENTS-17.1] reads nothing more for a closed page, whatever still holds it")
+    func readsNothingForAClosedPageThatIsHeld() async throws {
+        let server = try await LoopbackServer.start()
+        defer { server.stop() }
+        let (window, note) = try await openPageThatNeverEnds(telling: server)
+        let held = try #require(window.rootViewController.flatMap { webView(in: $0.view) }, "the document shows a page")
+        close(window)
+        let heard = try await heard(by: server, changing: note)
+        #expect(!heard.contains("/after"), "the closed page never reads what note.txt says now: \(heard)")
+        withExtendedLifetime(held) {}
+    }
+
+    /// Opens, in a window of its own, a page whose script never ends once the page has loaded: four times a second it
+    /// reads `note.txt` beside the page and tells `server` what that says, or `nothing` if it can't read it. Returns the
+    /// window and `note.txt` once the server has heard `before`.
+    private func openPageThatNeverEnds(telling server: LoopbackServer) async throws -> (UIWindow, note: URL) {
+        let page = """
+            <!doctype html><title>Kumquats</title><p>Kumquat orchard</p>
+            <script>
+            const start = new MessageChannel();
+            start.port1.onmessage = () => {
+              for (let times = 1; ; times += 1) {
+                let note = "nothing";
+                try {
+                  const request = new XMLHttpRequest();
+                  request.open("GET", "note.txt?" + times, false);
+                  request.send();
+                  note = request.responseText;
+                } catch {}
+                navigator.sendBeacon(`http://127.0.0.1:\(server.port)/${note}`);
+                const next = performance.now() + 250;
+                while (performance.now() < next);
+              }
+            };
+            // A message comes before the page draws again; a timer can come after that.
+            addEventListener("load", () => start.port2.postMessage(""));
+            </script>
+            """
+        let folder = FileManager.default.temporaryDirectory.appending(
+            path: UUID().uuidString, directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let file = folder.appending(path: "Page.html")
+        let note = folder.appending(path: "note.txt")
+        try Data(page.utf8).write(to: file)
+        try Data("before".utf8).write(to: note)
+        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        window.rootViewController = UIHostingController(rootView: DocumentView(fileURL: file))
+        window.makeKeyAndVisible()
+        for _ in 0..<150 where !paths(heardBy: server).contains("/before") {
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        try #require(paths(heardBy: server).contains("/before"), "its script reads note.txt and tells the server")
+        try await Task.sleep(for: .seconds(1))
+        return (window, note)
+    }
+
+    /// Takes the document off the screen for good, as its closing does.
+    private func close(_ window: UIWindow) {
+        window.isHidden = true
+        window.rootViewController = nil
+    }
+
+    /// What a page closed just now tells `server` from 2 s on, for 4 s, with `note` reading `after` by then.
+    private func heard(by server: LoopbackServer, changing note: URL) async throws -> [String] {
+        try await Task.sleep(for: .seconds(2))
+        try Data("after".utf8).write(to: note)
+        let before = server.received.count
+        try await Task.sleep(for: .seconds(4))
+        return Array(paths(heardBy: server).dropFirst(before))
+    }
+
+    /// The paths `server` was asked for, in order, such as `/before`.
+    private func paths(heardBy server: LoopbackServer) -> [String] {
+        server.received.map { request in
+            let words = request.split(separator: " ", maxSplits: 2)
+            return words.count > 1 ? String(words[1]) : ""
+        }
+    }
+
+    private func webView(in view: UIView) -> WKWebView? {
+        (view as? WKWebView) ?? view.subviews.lazy.compactMap(webView).first
     }
 }
