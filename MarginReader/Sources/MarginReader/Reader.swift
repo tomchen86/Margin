@@ -66,8 +66,10 @@ public final class Reader {
     let navigation: Navigation
     /// The waits for the pages the owner asked for, in turn (``endSilence(onArrivalOf:if:)``).
     @ObservationIgnored private var arrivals: [Task<Void, any Error>] = []
-    /// The address of the message at each place in the history, by the number of pages before it.
-    @ObservationIgnored private var messagePlaces: [Int: URL] = [:]
+    /// The places in the history whose page is a message. A document, or a heading of one, can come to have a message's
+    /// file, address, and number of pages before it, but never its place. They are WebKit's own items: on iOS 26
+    /// `WebPage` gives one of its items a new ID each time it is asked.
+    @ObservationIgnored private let messages = NSHashTable<WKBackForwardListItem>.weakObjects()
 
     public convenience init(documentURL: URL) {
         self.init(documentURL: documentURL, grants: .shared)
@@ -121,6 +123,7 @@ public final class Reader {
                 source: Self.locationScript, injectionTime: .atDocumentStart, forMainFrameOnly: false, in: .page))
         pageDelegate.attach(to: configuration.userContentController)
         page = WebPage(configuration: configuration, navigationDecider: LinkDecider(navigation: navigation))
+        pageDelegate.onPage = { [weak self] in self?.noteMessage() }
         navigation.onPageStart = { [weak outOfReach] page in outOfReach?.files[page] = nil }
         navigation.onOutOfReach = { [weak self] file, page, asPage in
             self?.note(file, outOfReachFor: page, asPage: asPage)
@@ -489,12 +492,9 @@ public final class Reader {
         else { return }
         let file = ReaderScheme.file(for: url)
         let isDocument = isPage(file)
-        // Not by its file: WebKit brings a page back as it was, also when a later link to its file led to a message
-        // (LINKS-11.2).
-        let place = page.backForwardList.backList.count
-        if let isMessage = navigation.isMessage { messagePlaces[place] = isMessage ? url : nil }
         let shown = Shown(
-            page: url, file: isDocument ? documentURL : file, isMessage: messagePlaces[place] == url,
+            page: url, file: isDocument ? documentURL : file,
+            isMessage: messages.contains(pageDelegate.webView?.backForwardList.currentItem),
             isSource: url.query() == ReaderScheme.sourceQuery)
         if shown != self.shown { self.shown = shown }
         let canGoBack = !page.backForwardList.backList.isEmpty
@@ -507,6 +507,15 @@ public final class Reader {
             return
         }
         readHeadings(of: url)
+    }
+
+    /// Notes whether the page that has just taken the place of the one before it is a message, at its place in the
+    /// history, unless WebKit has brought it back as it was, which it does without asking the reader.
+    private func noteMessage() {
+        guard let isMessage = navigation.isMessage, let place = pageDelegate.webView?.backForwardList.currentItem else {
+            return
+        }
+        if isMessage { messages.add(place) } else { messages.remove(place) }
     }
 
     /// The elements the table of contents lists: a Markdown page's headings, all rendered into its
