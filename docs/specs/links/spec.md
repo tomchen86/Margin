@@ -60,6 +60,11 @@ WHEN the owner taps a link to a file DOCUMENTS-1.2 opens as Markdown or HTML, th
 - **WHEN** the owner opens `Page.html`, which shows no `Go Back`, taps its `<a href="Other.md">`, then taps `Go Back`
 - **THEN** the reader shows `Other.md` with the title `Other`, then `Page.html` again, with no `Go Back`
 
+#### Scenario: after going back within the page
+
+- **WHEN** the owner taps a link to a heading of `Notes.md` in it, taps `Go Back`, and taps a link to `Other.md`
+- **THEN** the reader shows `Other.md` with the title `Other`
+
 ### Requirement: LINKS-4.1 Links to headings
 
 WHEN the owner taps a link to a heading's id, on the same page (`#later`) or in another document (`Other.md#deep`), the reader SHALL scroll so that the heading is at the top of the page, below the toolbar.

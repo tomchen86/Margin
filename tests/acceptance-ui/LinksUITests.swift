@@ -112,6 +112,20 @@ final class LinksUITests: XCTestCase {
         assertNoGoBack(in: browser)
     }
 
+    func test_LINKS_3_1_followsALinkAfterGoingBackWithinThePage() throws {
+        let browser = try openNotes([
+            "Notes.md": "# Notes\n\nLychee orchard: [the end](#end), [the other one](Other.md)\n\n## End\n",
+            "Other.md": "# Other\n\nMango orchard\n",
+        ])
+        tapLink("the end", in: browser)
+        XCTAssertTrue(goBack(in: browser).waitForExistence(timeout: 10), "Go Back appears")
+        goBack(in: browser).tap()
+        assertNoGoBack(in: browser)
+        tapLink("the other one", in: browser)
+        XCTAssertTrue(browser.readerShows("Mango orchard"), "one tap on the link shows Other.md")
+        assertTitle("Other", in: browser)
+    }
+
     // MARK: Headings
 
     func test_LINKS_4_1_scrollsToAHeadingOnThePage() throws {
