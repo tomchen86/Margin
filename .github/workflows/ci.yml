@@ -20,11 +20,10 @@ env:
 
 jobs:
   # What scripts/check.sh runs, split over jobs that run at the same time, each on its own runner:
-  # lint with the unit and hosted tests, and the UI tests in two parts. scripts/ui_test_split.py
-  # deals the UI tests out to the two parts one test at a time, so they stay about equal as suites
-  # are added. A run takes three of the 5 macOS jobs the account runs at a time, which leaves two
-  # for another pull request's run; a further part would leave it one. The `check` job below joins
-  # their results.
+  # lint with the unit and hosted tests, and the UI tests in three parts. scripts/ui_test_split.py
+  # deals the UI tests out to the three parts one test at a time, so they stay about equal as
+  # suites are added. A run takes four of the 5 macOS jobs the account runs at a time, which leaves
+  # one for another pull request's run. The `check` job below joins their results.
   tests:
     name: ${{ matrix.name }}
     # A template repository has no project to check yet.
@@ -42,6 +41,8 @@ jobs:
             part: ui-1
           - name: UI tests 2
             part: ui-2
+          - name: UI tests 3
+            part: ui-3
     steps:
       - uses: actions/checkout@v7
       - name: Select Xcode
@@ -81,7 +82,7 @@ jobs:
           case "$PART" in
             unit) tests=(-skip-testing:MarginAcceptanceUITests) ;;
             ui-*)
-              split=$(python3 scripts/ui_test_split.py "${PART#ui-}" 2)
+              split=$(python3 scripts/ui_test_split.py "${PART#ui-}" 3)
               echo "$split"
               read -r -d '' -a tests <<< "$split" || true ;;
           esac
