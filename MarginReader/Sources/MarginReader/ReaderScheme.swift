@@ -7,8 +7,9 @@ import WebKit
 ///
 /// - `margin://file/<absolute path>`: the document's page, rendered Markdown, the HTML as written,
 ///   or the text as written; with the query `source`, its source; a file a link leads to, as a
-///   page of its own (LINKS-3.1, LINKS-5.2, LINKS-6.1), or with the query `unshowable`, the page that
-///   says the reader can't show it; or a file next to it that the page loads, as it is on disk.
+///   page of its own (LINKS-3.1, LINKS-5.2, LINKS-6.1), or with the query `margin-cannot-show`, which
+///   nobody would write in a link, the page that says the reader can't show it; or a file next to it that
+///   the page loads, as it is on disk.
 /// - `margin://app/<name>`: a file bundled in `Web/`, such as a stylesheet or the Markdown renderer.
 enum ReaderScheme {
     static let name = "margin"
@@ -16,7 +17,7 @@ enum ReaderScheme {
     static let appHost = "app"
 
     static let sourceQuery = "source"
-    static let unshowableQuery = "unshowable"
+    static let unshowableQuery = "margin-cannot-show"
 
     static func pageURL(for documentURL: URL, showingSource: Bool = false) -> URL {
         pageURL(for: documentURL, query: showingSource ? sourceQuery : nil)
