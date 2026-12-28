@@ -27,6 +27,11 @@ import UIKit
         }
         await wait { bars.map(\.isHidden) == [false, false] }
         #expect(bars.map(\.isHidden) == [false, false], "with a document")
+        for window in windows {
+            window.isHidden = true
+            window.isHidden = false
+        }
+        #expect(bars.map(\.isHidden) == [false, false], "still, once it has been hidden and comes back")
         controllers[0].popViewController(animated: false)
         await wait { bars.map(\.isHidden) == [true, false] }
         #expect(bars.map(\.isHidden) == [true, false], "once it has closed, in its window alone")

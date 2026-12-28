@@ -5,13 +5,21 @@ import UIKit
 /// meant for that (DOCUMENTS-19.1). So each window hides its bar, except while a document shows in it
 /// (``DocumentPlaceView``).
 enum BrowserBar {
-    /// Hides the bar of each window from the start, before a document can show in it.
+    /// The bars hidden from the start.
+    private static let hidden = NSHashTable<UINavigationBar>.weakObjects()
+
+    /// Hides the bar of each window from the start, before a document can show in it. A window that is hidden for a while
+    /// comes back with its document, and so with its bar.
     static func hideInNewWindows() {
         NotificationCenter.default.addObserver(
             forName: UIWindow.didBecomeVisibleNotification, object: nil, queue: .main
         ) { notification in
             nonisolated(unsafe) let window = notification.object as? UIWindow
-            MainActor.assumeIsolated { of(window)?.isHidden = true }
+            MainActor.assumeIsolated {
+                guard let bar = of(window), !hidden.contains(bar) else { return }
+                hidden.add(bar)
+                bar.isHidden = true
+            }
         }
     }
 
