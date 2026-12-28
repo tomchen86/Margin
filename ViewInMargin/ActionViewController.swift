@@ -32,6 +32,15 @@ final class ActionViewController: UIViewController {
         sheet.didMove(toParent: self)
     }
 
+    /// Asks for the file only now that the sheet has its size: at first iOS lays it out as large as the app's window. On
+    /// an iPad with windows, WebKit holds a page whose view changes its size until the page has drawn, and a script that
+    /// never ends never lets it, so the page would live on after the sheet (VIEW-20.1).
+    override func viewWillAppear(_ animated: Bool) {
+        super.viewWillAppear(animated)
+        guard let document, document.reader == nil, document.noFile == nil else { return }
+        Task { await document.open() }
+    }
+
     /// iOS closes the sheet after a tap beside it on an iPad without asking the extension, whose scene then ends. No
     /// other sign is as safe: the extension goes to the background with the Home Screen too, and its view can disappear
     /// under a video in full screen (VIEW-20.1, VIEW-21.1).

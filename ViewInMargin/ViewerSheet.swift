@@ -66,7 +66,6 @@ struct ViewerSheet: View {
         }
         // Once the file comes, what the find bar found is on the page before.
         .onChange(of: reader == nil) { isFinding = false }
-        .task { if reader == nil, document.noFile == nil { await document.open() } }
     }
 
     /// Shows the source of the page, or its rendered page, from the top. The find bar closes, as
