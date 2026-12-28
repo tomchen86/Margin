@@ -12,8 +12,8 @@ final class SharedDocument {
 
     private let items: [NSExtensionItem]
     private let copies: KeptCopies
-    /// Whether the share sheet has been asked for the file and hasn't answered yet.
-    private var isAsking = false
+    /// What waits for the share sheet to hand over the file, and then for the page to show it.
+    private var opening: Task<Void, Never>?
     private var isClosed = false
 
     init(items: [NSExtensionItem], keepingCopiesIn copies: KeptCopies) {
@@ -23,29 +23,35 @@ final class SharedDocument {
 
     /// Asks for the shared file and shows it, or the page that says why none came, whose `Try Again`
     /// does this once more (VIEW-18.1), but not while the share sheet is still being asked.
-    func open() async {
-        guard !isAsking, !isClosed else { return }
-        isAsking = true
-        defer { isAsking = false }
+    func open() {
+        guard opening == nil, !isClosed else { return }
+        opening = Task {
+            await show()
+            opening = nil
+        }
+    }
+
+    private func show() async {
         do {
             let file = try await SharedFile.url(in: items, keepingCopiesIn: copies)
-            // The share sheet can take its time, whether or not anybody still waits for the file.
-            guard !isClosed else { return copies.removeOwn() }
+            try Task.checkCancellation()
             let reader = Reader(sharedFile: file)
             self.reader = reader
             noFile = nil
             try? await reader.load()
         } catch {
-            guard !isClosed else { return }
-            let noFile = noFile ?? NoFilePage { [weak self] in Task { await self?.open() } }
+            // Whatever has come of the file by then, be it a part of a copy, goes too.
+            guard !isClosed else { return copies.removeOwn() }
+            let noFile = noFile ?? NoFilePage { [weak self] in self?.open() }
             self.noFile = noFile
             noFile.show(because: error)
         }
     }
 
-    /// Ends the page, as the sheet has closed for good.
+    /// Ends the page, and the wait for the file, as the sheet has closed for good.
     func close() {
         isClosed = true
+        opening?.cancel()
         reader?.close()
         reader = nil
         noFile = nil

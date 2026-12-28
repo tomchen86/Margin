@@ -38,7 +38,7 @@ final class ActionViewController: UIViewController {
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
         guard let document, document.reader == nil, document.noFile == nil else { return }
-        Task { await document.open() }
+        document.open()
     }
 
     /// iOS closes the sheet after a tap beside it on an iPad without asking the extension, whose scene then ends. No
@@ -49,11 +49,13 @@ final class ActionViewController: UIViewController {
         guard scene == nil, let scene = view.window?.windowScene else { return }
         self.scene = scene
         NotificationCenter.default.addObserver(
-            self, selector: #selector(close), name: UIScene.didDisconnectNotification, object: scene)
+            self, selector: #selector(sceneDidDisconnect), name: UIScene.didDisconnectNotification, object: scene)
     }
 
+    @objc private func sceneDidDisconnect(_ notification: Notification) { close() }
+
     /// Ends the page the sheet showed, and the extension's work. A picture of the sheet stays, which iOS slides away.
-    @objc private func close() {
+    private func close() {
         guard let document else { return }
         self.document = nil
         if let picture = view.snapshotView(afterScreenUpdates: false) { view.addSubview(picture) }
