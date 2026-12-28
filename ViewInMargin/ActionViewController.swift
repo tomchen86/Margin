@@ -52,10 +52,11 @@ final class ActionViewController: UIViewController {
             self, selector: #selector(close), name: UIScene.didDisconnectNotification, object: scene)
     }
 
-    /// Ends the page the sheet showed, and the extension's work.
+    /// Ends the page the sheet showed, and the extension's work. A picture of the sheet stays, which iOS slides away.
     @objc private func close() {
         guard let document else { return }
         self.document = nil
+        if let picture = view.snapshotView(afterScreenUpdates: false) { view.addSubview(picture) }
         document.close()
         extensionContext?.completeRequest(returningItems: nil)
     }
