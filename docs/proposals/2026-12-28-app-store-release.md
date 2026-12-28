@@ -7,20 +7,20 @@ Merging this file accepts it as a whole: everything outside "Open questions" is 
 
 ## Summary
 
-Margin 1.0 on the App Store, so that anyone can install the reader its owner uses (#169). The app gains what Apple and the bundled libraries' licenses ask for, and one decision about safety; otherwise it reads as before. Whether it owes an age check is an open question.
+Margin 1.0 on the App Store, so that anyone can install the reader its owner uses (#169). The app gains what Apple and the bundled libraries' licenses ask for, and a limit on what scripts in HTML documents can read; otherwise it reads as before. Whether it owes an age check is an open question.
 
-In the app, each an issue of its own:
+In the app, each an issue of its own, and the release waits for all four:
 
 - **An icon** (#165) for the Home Screen and Settings, in every look iOS gives it (light, dark, tinted, and clear), and one for `View in Margin` in the share sheet.
 - **Privacy manifests** (#166): the app and the extension each declare what they use of the interfaces on Apple's list, and why, and say that Margin collects nothing and tracks nobody.
 - **The privacy policy and the third-party notices** (#167), in one place that is reachable without a document open.
-- **What scripts in an HTML document may do** (#168), an open question below. The answer goes into the HTML spec, its reasons into a decision record (ADR).
+- **What scripts in an HTML document may do** (#168, its reasons in a decision record, an ADR): they run and use the web, and a page still shows the files beside it, but its script can't read another file, parts of a page such as styles aside; without this limit, a stranger's page could take files out of every folder granted to Margin, without a sign. Margin stops the reading and not the sending, because reading goes through one place in Margin, while there are dozens of ways to send, and new ones come. The one real loss: a page that reads its numbers from a file beside it stays without them. What a page stores, such as a checklist's ticks, Margin keeps after closing, for that document alone.
 
 For the release:
 
 - **The build**: version 1.0 of the app and the extension, for iOS and iPadOS 26 or later. It declares that Margin uses no encryption but iOS's own, which answers Apple's [export question](https://developer.apple.com/documentation/security/complying-with-encryption-export-regulations). The version for the store is built differently from the one the tests use, so it is made and tried early.
 - **Public pages** without a login: the privacy policy, and a support page with a way to reach the owner.
-- **The policy's content**: what Margin keeps on the device, and how to remove it. By the code, that is the files people put into Margin's own folder (On My iPhone › Margin), which go when the app is deleted; access to the folders granted to it; what a document's web content leaves in WebKit's storage, such as cookies; and the copies `View in Margin` is handed, which it removes at `Done`, or on a later use after a day. Margin sends nothing itself. A document's web content talks to its own servers, and today a script in an HTML document can also send them files from the folders Margin has access to. What the policy says about that follows from #168.
+- **The policy's content**: what Margin keeps on the device, and how to remove it. That is the files people put into Margin's own folder (On My iPhone › Margin), which go when the app is deleted; access to the folders granted to it; what a document's page stores, such as a checklist's ticks; and the copies `View in Margin` is handed, which it removes at `Done`, or on a later use after a day. Margin sends nothing itself. A document's web content talks to its own servers: a script can tell them that the document was opened, its own text, what the reader types into it, and whether a file of a guessed name exists, but not what is in other files, parts of a page such as styles aside. It can also reach devices on the home network. The policy tells what the version in the store does, so this holds only with #168 built.
 - **The listing**: the texts, category, and copyright, the answers on privacy, age rating, and content rights, and screenshots for each kind of device.
 - **Notes for App Review**: how to open a document, starting in Margin's document browser or with `View in Margin`, since a tap on a `.md` file in the Files app shows iOS's own plain-text preview; which files open; why Margin is more than a web page in an app; and why documents may load web content without encryption, which Apple wants [justified](https://developer.apple.com/documentation/security/preventing-insecure-network-connections).
 - **Checks on real devices**: every requirement marked `(manual)`, and the main ways to open and read a document, on the iOS version Apple ships then, as guideline 2.5.1 asks. This is the owner's own work: 13 requirements today, two of them on an iPad too. CI covers only an iPhone simulator.
@@ -39,7 +39,7 @@ Has someone the owner knows of, other than the owner, installed Margin from the 
 The daily reader's principles still hold. From this phase on, also:
 
 - Margin collects nothing about the people who read with it, and tracks nobody: no account, analytics, or crash reporter of its own.
-- What Margin says about data is true of every version it ships. A change to what the app reads, keeps, or sends brings the privacy manifests, the policy, and the store's privacy answers along.
+- What Margin says about data is true of every version it ships. A change to what the app, or a script in a document, can read, keep, or send brings the privacy manifests, the policy, and the store's privacy answers along.
 - The app and the extension each declare what they use, the shared reader's code included.
 - A bundled library ships with its notice, and a test fails when one is missing (#167).
 - Test hooks, such as launch arguments, never reach the version for the store.
@@ -74,14 +74,8 @@ Answer the first five now, and say so now if the app should sell anything inside
 
 ### Can wait, each until the step it names
 
-- **Scripts in HTML documents**, before the specs of #168 and #167: today they run, and a script can read files in every folder granted to Margin and in Margin's own, and send them to any web address, without asking. That was accepted for the owner's own files; a stranger's file could do it on purpose.
-  - Options (#168): as now, which breaks the principle that Margin keeps the user's files out of reach; scripts run, but a page can't reach both the web and other files; scripts run once the user allows them for that document; or no scripts.
-  - A trial on the simulator showed what that means: a page that looked like a recipe took a diary, notes, and photos out of a folder chosen for another document, within three seconds and without a sign. Reading files goes through one place in Margin, but there are dozens of ways to send them out, and no single lock closed them all.
-  - Suggested: the second, by stopping the reading. Scripts run and use the web, and a page still shows the files beside it, but its script can't read another file (parts of a page, such as styles, aside), as in a browser that opens a page from disk. Stopping the sending instead would mean closing every way out, and new ones come.
-  - The one real loss: a page that reads its numbers from a file beside it stays without them. A checklist keeps its ticks after closing only if Margin saves them for it, a small addition.
-  - The policy and the next question depend on the answer.
 - **Taking back access to a folder**, before the spec of #167: Margin offers no way of its own. iOS has a [switch for each app](https://developer.apple.com/documentation/uikit/providing-access-to-directories), in Settings under Privacy & Security › Files & Folders. Whether it ends the access Margin has saved is to be tried on the owner's iPhone.
-  - Options: name that switch in the policy; or list the granted folders in Margin, with a way to remove each. Suggested: the first, if the iPhone bears it out.
+  - Options: name that switch in the policy; or list the granted folders in Margin, with a way to remove each. Suggested: the first, if the iPhone bears it out; with #168, a document's script can't read the documents in those folders anyway.
 - **The icon's design**, before #165: the owner chooses from drafts.
 - **Where the policy and the notices show**, before the spec of #167: behind the document browser, in its bar, or on Margin's page in iOS Settings. Apple wants the policy [within the app](https://developer.apple.com/app-store/review/guidelines/#data-collection-and-storage), and `More` shows only with a document open.
   - Suggested: [behind the browser](https://developer.apple.com/documentation/swiftui/documentgrouplaunchscene), if a trial shows that it is easy to find.
@@ -103,7 +97,7 @@ Answer the first five now, and say so now if the app should sell anything inside
 - **Known faults**, before the submission: which open bugs must be mended first. Suggested: every one a new reader meets in the first minutes, among them that `Choose Folder` often opens in another folder (#161).
 - **The price**, before the submission: free, paid once, or free with a purchase inside. A price needs a further agreement with Apple, and speaks for being a trader in the EU (below). A purchase inside is a feature to build, so wanting one has to be said at the start.
   - Suggested: free.
-- **The age rating's question on [unrestricted web access](https://developer.apple.com/help/app-store-connect/reference/app-information/age-ratings-values-and-definitions)**, before the submission: yes makes the app 16+. Apple means that "users can navigate to any webpage within the app or freely browse the web". A tapped link opens the browser, but a web page in a frame of a document stays in Margin, and so do the links in it. How far that leads is still to be tried; the trial for #168 didn't. Of six readers of HTML files it looked up on the store, three are rated 16+ for this.
+- **The age rating's question on [unrestricted web access](https://developer.apple.com/help/app-store-connect/reference/app-information/age-ratings-values-and-definitions)**, before the submission: yes makes the app 16+. Apple means that "users can navigate to any webpage within the app or freely browse the web". A tapped link opens the browser, but a web page in a frame of a document stays in Margin, and so do the links in it. How far that leads is to be tried once #168 is built. Of six readers of HTML files looked up on the store, three are rated 16+ for this.
 - **The [accessibility label](https://developer.apple.com/help/app-store-connect/manage-app-accessibility/overview-of-accessibility-nutrition-labels) on the store's page**, before the submission: optional for now, and it may claim only what holds for every common task.
   - Suggested: claim only VoiceOver and dark mode, if the checks on devices bear them out.
 - **Countries, and the EU's trader question**, before the submission: Apple asks every developer whether they are a [trader](https://developer.apple.com/help/app-store-connect/manage-compliance-information/manage-european-union-digital-services-act-trader-requirements), whose contact details show on the store in the EU. For mainland China, some apps need a [filing number](https://developer.apple.com/help/app-store-connect/reference/app-information/app-and-compliance-information).

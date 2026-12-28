@@ -12,7 +12,7 @@ Reading a Markdown or HTML file on an iPhone or iPad should feel like reading it
 
 ## Next
 
-- **App Store release**: what lets anyone install Margin: a name, an icon, privacy manifests, the privacy policy and license notices in the app, a decision on what scripts in HTML files may do, and the store listing. Before the phases below, because the daily reader is of use without them, and they can follow as updates. Proposal: [2026-12-28-app-store-release](proposals/2026-12-28-app-store-release.md)
+- **App Store release**: what lets anyone install Margin: a name, an icon, privacy manifests, the privacy policy and license notices in the app, a limit on what scripts in HTML files can read, and the store listing. Before the phases below, because the daily reader is of use without them, and they can follow as updates. Proposal: [2026-12-28-app-store-release](proposals/2026-12-28-app-store-release.md)
 
 ## Later
 
