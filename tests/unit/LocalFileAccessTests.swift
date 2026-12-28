@@ -176,6 +176,75 @@ import Testing
         #expect(!FileReading.isInLocation(URL(filePath: "/a/Shared/photo.png"), of: elsewhere))
     }
 
+    /// Another app's folder is where iOS keeps it, on a device or on a simulator, and the nearest place that iOS names
+    /// so counts, whatever the owner's own folders are called.
+    @Test(arguments: ["/private/var/mobile", "/Users/owner/Devices/ABC/data", "/a/File Provider Storage/Backup"])
+    func aLocationIsNoMoreOfAnotherAppThanItsFolder(_ root: String) {
+        let apps = root + "/Containers/Data/Application"
+        let app = apps + "/E621E1F8-C36C-495A-93FC-0C247A3E6E5F"
+        func isInLocation(_ path: String, of document: String) -> Bool {
+            FileReading.isInLocation(URL(filePath: path), of: URL(filePath: document))
+        }
+        for document in [app + "/Documents/Trip.md", app + "/Documents/Trips/Documents/Trip.md"] {
+            for path in ["/Documents/photo.png", "/Documents/Trips/Shared/photo.png"] {
+                #expect(isInLocation(app + path, of: document), "\(path)")
+            }
+            for path in [
+                "/Library/photo.png", "/photo.png", "/Documents 2/photo.png", "/../photo.png",
+                "/../0E984725-C51C-4BF4-9960-E1C80E27ABA0/Documents/photo.png", "/Documents/../Library/photo.png",
+            ] {
+                #expect(!isInLocation(app + path, of: document), "\(path)")
+            }
+        }
+        #expect(
+            !isInLocation(app + "/Documents/a.png", of: app + "/Documents/Mobile Documents/Trip.md"),
+            "the nearest place")
+    }
+
+    /// A folder called Documents anywhere but where iOS keeps an app's is the owner's own.
+    @Test(arguments: [
+        "/a/Containers/Data/Application/Trips/Documents", "/a/Containers/Data/Application/Documents",
+        "/a/Data/Application/E621E1F8-C36C-495A-93FC-0C247A3E6E5F/Documents",
+        "/a/Containers/Data/Application/E621E1F8-C36C-495A-93FC-0C247A3E6E5F/Library/Documents",
+    ])
+    func takesNoFolderLikeAnAppsForOne(_ folder: String) {
+        let document = URL(filePath: folder + "/Trip.md")
+        #expect(FileReading.isInLocation(URL(filePath: folder + "/photo.png"), of: document))
+        #expect(!FileReading.isInLocation(URL(filePath: folder + "/../photo.png"), of: document))
+    }
+
+    /// The folder iOS keeps the app from looking at can't be a file if the document lies in it, or its page would have
+    /// the app ask for the folder above it, all that the other app keeps.
+    @Test func offersNoFolderTheDocumentLiesInAsAFile() throws {
+        let app = FileManager.default.temporaryDirectory.appending(
+            path: "\(UUID().uuidString)/Containers/Data/Application/\(UUID().uuidString)", directoryHint: .isDirectory)
+        let document = app.appending(path: "Documents/Trips/Notes/Page.html")
+        try FileManager.default.createDirectory(
+            at: document.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: app.path)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: app.path) }
+        func isOutOfReach(_ path: String) -> Bool {
+            let file = URL(filePath: app.path + path)
+            do {
+                _ = try FileReading.data(of: file, document: document, grants: FolderGrants(defaultsKey: nil))
+                Issue.record("read \(path)")
+                return false
+            } catch {
+                #expect(FileReading.isMissing(error) != FileReading.isOutOfReach(error), "\(path)")
+                return FileReading.isOutOfReach(error)
+            }
+        }
+        for path in ["/Documents/Trips/Shared/photo.png", "/Documents/photo.png", "/Documents/Trips/Not"] {
+            #expect(isOutOfReach(path), "\(path)")
+        }
+        for path in [
+            "/Documents", "/Documents/", "/Documents/Trips/Notes/../..", "/Documents/Trips", "/Documents/Trips/Notes",
+            "/Library/photo.png", "",
+        ] {
+            #expect(!isOutOfReach(path), "\(path)")
+        }
+    }
+
     /// What the app can read of a link counts, whether or not it may look where the link leads.
     @Test func followsEveryLinkOnTheWayAsFarAsTheAppCanSee() throws {
         let outer = FileManager.default.temporaryDirectory.appending(
