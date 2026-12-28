@@ -61,6 +61,8 @@ public final class Reader {
     let navigation: Navigation
     /// Waits for the page the owner asked for last (``endSilence(onArrivalOf:if:)``).
     @ObservationIgnored private var arrival: Task<Void, any Error>?
+    /// The address of the message at each place in the history, by the number of pages before it.
+    @ObservationIgnored private var messagePlaces: [Int: URL] = [:]
 
     public convenience init(documentURL: URL) {
         self.init(documentURL: documentURL, grants: .shared)
@@ -376,9 +378,12 @@ public final class Reader {
         else { return }
         let file = ReaderScheme.file(for: url)
         let isDocument = isPage(file)
+        // Not by its file: WebKit brings a page back as it was, also when a later link to its file led to a message
+        // (LINKS-11.2).
+        let place = page.backForwardList.backList.count
+        if let isMessage = navigation.isMessage { messagePlaces[place] = isMessage ? url : nil }
         let shown = Shown(
-            page: url, file: isDocument ? documentURL : file,
-            isMessage: navigation.messages.contains(file),
+            page: url, file: isDocument ? documentURL : file, isMessage: messagePlaces[place] == url,
             isSource: url.query() == ReaderScheme.sourceQuery)
         if shown != self.shown { self.shown = shown }
         let canGoBack = !page.backForwardList.backList.isEmpty
@@ -494,12 +499,16 @@ final class Navigation {
     /// The last load the page has begun, by whomever, be it to go to a heading of its own. It stops the one before it,
     /// if that is still on its way.
     var lastLoad = Load()
+    /// Whether its page is a message in place of a file, once the reader has answered for it. Nil for a page that
+    /// WebKit brings back as it was, which it doesn't ask for.
+    var isMessage: Bool?
     /// Called with it if the owner's tap on a link has begun it.
     var onTappedLoad: ((Load) -> Void)?
 
     /// Notes that the page has begun to load `url`.
     func noteLoad(of url: URL) {
         lastLoad = Load(number: lastLoad.number + 1, url: url)
+        isMessage = nil
     }
 
     init(documentURL: URL, grants: FolderGrants, messages: MessagePages, onlyTheDocument: Bool = false) {
@@ -621,6 +630,15 @@ struct LinkDecider: WebPage.NavigationDeciding {
             // A link to a heading of the page itself loads nothing.
             if isTap, isNewPage || url.fragment() == nil { navigation.onTappedLoad?(navigation.lastLoad) }
         }
+        return .allow
+    }
+
+    /// Notes whether the page to come is a message in place of a file. What a frame loads is none of the reader's pages.
+    func decidePolicy(for response: WebPage.NavigationResponse) async -> WKNavigationResponsePolicy {
+        guard let url = response.response.url, url.host() == ReaderScheme.fileHost,
+            let load = navigation.lastLoad.url, ReaderScheme.sameResource(load, url)
+        else { return .allow }
+        navigation.isMessage = navigation.messages.contains(ReaderScheme.file(for: url))
         return .allow
     }
 
