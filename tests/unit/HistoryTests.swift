@@ -5,8 +5,8 @@ import WebKit
 @testable import MarginReader
 
 /// What the reader says of a page, new or brought back: that belongs to the page, and not to its file, its address or
-/// the number of pages before it, which another page can share. A script's click stands for a tap, but for the one test
-/// that says so.
+/// the number of pages before it, which another page can share. And what `Try Again` puts in a message's place. A
+/// script's click stands for a tap, but for the one test that says so.
 @MainActor
 @Suite struct HistoryTests {
     let folder = FileManager.default.temporaryDirectory.appending(
@@ -14,13 +14,20 @@ import WebKit
 
     init() throws {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        let links = ["Notes.md", "Other.md", "archive.zip", "#lychees", "#end", "Notes.md#end"].map { "[\($0)](\($0))" }
-            .joined(separator: " ")
+        let links = [
+            "Notes.md", "Other.md", "archive.zip", "#lychees", "#end", "Notes.md#end", "Other.md#end", "Poster.psd",
+            "Clip.ts",
+        ].map { "[\($0)](\($0))" }.joined(separator: " ")
         for name in ["Notes.md", "Other.md"] {
             try Data("# Lychees\n\n\(links)\n\n<p id=\"end\">Kiwi grove</p>\n".utf8).write(
                 to: folder.appending(path: name))
         }
         try Data([0x50, 0x4B, 0x05, 0x06]).write(to: folder.appending(path: "archive.zip"))
+        // Eight packets of a film without a picture. WebKit shows neither that nor a file of Photoshop's.
+        let packet = Data([0x47, 0x1F, 0xFF, 0x10]) + Data(repeating: 0xFF, count: 184)
+        for name in ["Poster.psd", "Clip.ts"] {
+            try Data(repeatElement(packet, count: 8).joined()).write(to: folder.appending(path: name))
+        }
     }
 
     @Test func aHeadingInThePlaceOfAMessageIsNone() async throws {
@@ -89,10 +96,69 @@ import WebKit
         #expect(reader.shownName == "Other")
     }
 
+    /// The app itself loads the file of a tapped link once the owner has granted its folder, and WebKit then turns out not
+    /// to show it.
+    @Test func theMessageForAGrantedFileIsAPageOfItsOwn() async throws {
+        let grants = FolderGrants(defaultsKey: nil)
+        let reader = try await open(grants: grants)
+        try grants.grant(folder)
+        let poster = folder.appending(path: "Poster.psd")
+        let link = Reader.LinkOutOfReach(file: poster, folder: folder, page: ReaderScheme.pageURL(for: poster))
+        try await reader.reload(for: link)
+        try await wait("the message shows") { reader.shownName == "Poster" && reader.shownFile == nil }
+        try await goBack(in: reader)
+        try await expectDocument("Notes", in: reader)
+    }
+
+    // MARK: Try Again
+
+    /// What a tapped link leads to once the file can be read, or that WebKit can't show it, takes the message's place in
+    /// the history, and shows from its top or at the heading the link names, however far down the message was.
+    @Test(arguments: ["Other.md", "Other.md#end", "Poster.psd", "Clip.ts"])
+    func tryAgainPutsTheFileInTheMessagesPlace(_ address: String) async throws {
+        let grants = FolderGrants(defaultsKey: nil)
+        let reader = try await open(grants: grants)
+        // No folder is left to ask for then.
+        try grants.grant(folder)
+        let name = address.replacing("#end", with: "")
+        let file = folder.appending(path: name)
+        if name == "Other.md" {
+            let text = String(repeating: "Kumquat orchard\n\n", count: 300)
+            try Data("# Lychees\n\n\(text)<p id=\"end\">Kiwi grove</p>\n\n\(text)".utf8).write(to: file)
+        }
+        try lock(name)
+        try await follow(address, in: reader)
+        #expect(reader.shownFile == nil && reader.page.url?.query() == nil, "it can't be opened")
+        _ = try await reader.page.callJavaScript(
+            "document.body.style.height = '5000px'; scrollTo(0, 2000); return true", contentWorld: .defaultClient)
+        try await Task.sleep(for: .milliseconds(200))
+
+        try FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: file.path)
+        _ = try await reader.page.callJavaScript(
+            "document.forms[0].requestSubmit(); return true", contentWorld: .defaultClient)
+        try await wait("Try Again shows what there is") {
+            name == "Other.md" ? reader.shownFile != nil : reader.page.url?.query() == ReaderScheme.unshowableQuery
+        }
+        // Time to go to a place on it.
+        try await Task.sleep(for: .milliseconds(500))
+        let place = try await reader.page.callJavaScript(
+            "return [scrollY, document.getElementById('end')?.getBoundingClientRect().top ?? 0]",
+            contentWorld: .defaultClient)
+        let (scrolled, end) = try #require((place as? [Double]).map { ($0[0], $0[1]) })
+        if address.contains("#") {
+            #expect(scrolled > 0 && abs(end) < 200, "at the heading: \(scrolled), \(end)")
+        } else {
+            #expect(scrolled == 0, "from its top")
+        }
+        #expect(reader.page.backForwardList.backList.count == 1)
+        try await goBack(in: reader)
+        try await expectDocument("Notes", in: reader)
+    }
+
     // MARK: Helpers
 
-    private func open() async throws -> Reader {
-        let reader = Reader(documentURL: folder.appending(path: "Notes.md"), grants: FolderGrants(defaultsKey: nil))
+    private func open(grants: FolderGrants = FolderGrants(defaultsKey: nil)) async throws -> Reader {
+        let reader = Reader(documentURL: folder.appending(path: "Notes.md"), grants: grants)
         try await reader.load()
         return reader
     }

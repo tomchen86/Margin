@@ -133,6 +133,7 @@ public final class Reader {
         navigation.askToOpen = { [weak self] url in self?.askToOpen?(url) }
         navigation.openFolder = { [weak self] url in self?.openFolder(at: url) }
         navigation.loadInPlace = { [weak self] url in self?.page.load(URLRequest(url: url)) }
+        navigation.replacePage = { [weak self] url in self?.replacePage(with: url) }
         navigation.address = { [weak self] in self?.page.url }
         navigation.onTappedLoad = { [weak self] load in
             guard let self else { return }
@@ -265,12 +266,22 @@ public final class Reader {
     public func showSource(_ source: Bool) async throws {
         guard let file = shownFile, hasSource, source != isShowingSource else { return }
         let target = ReaderScheme.pageURL(for: isPage(file) ? documentURL : file, showingSource: source)
-        // A load would add a page to go back to; the page's own location.replace doesn't.
-        run("location.replace(url)", ["url": target.absoluteString])
+        replacePage(with: target)
         for _ in 0..<150 where !isClosed {
             try await Task.sleep(for: .milliseconds(100))
             update()
             if !page.isLoading, shown.isSource == source, ReaderScheme.sameResource(shown.page, target) { return }
+        }
+    }
+
+    /// Loads `address` in place of the page shown, from its top or at the heading it names, so `Go Back` still returns to
+    /// the page before that one.
+    private func replacePage(with address: URL) {
+        if address == page.url {
+            // WebKit adds no page for the address it is at, and `location.replace` would only go to its heading.
+            page.load(URLRequest(url: address))
+        } else {
+            run("location.replace(url)", ["url": address.absoluteString])
         }
     }
 
@@ -379,12 +390,8 @@ public final class Reader {
     /// Reads the file a message page stands for again and shows it, or the page that says why not, in
     /// the message's place, with no page to go back to (DOCUMENTS-15.1).
     private func tryAgain() {
-        guard shown.isMessage else { return }
-        // A reload keeps the place on the page, and a file just opened shows from its top.
-        run("scrollTo(0, 0)") { [weak self] _ in
-            guard let self, !isClosed else { return }
-            page.reload()
-        }
+        // A reload would keep the place on the page, and a file just opened shows from its top.
+        if shown.isMessage { replacePage(with: shown.page) }
     }
 
     /// A link the owner tapped whose file iOS keeps out of the app's reach (LINKS-7.3).
@@ -610,6 +617,8 @@ final class Navigation {
     /// Called with the page of each folder a link the owner tapped leads to.
     var openFolder: ((URL) -> Void)?
     var loadInPlace: ((URL) -> Void)?
+    /// Called with the message for a file whose page would have taken the place of the one shown.
+    var replacePage: ((URL) -> Void)?
     /// The address of the page.
     var address: (() -> URL?)?
 
@@ -625,8 +634,8 @@ final class Navigation {
     var onTappedLoad: ((Load) -> Void)?
 
     /// Notes that the page has begun to load `url`.
-    func noteLoad(of url: URL) {
-        lastLoad = Load(number: lastLoad.number + 1, url: url)
+    func noteLoad(of url: URL, isNewPage: Bool = true) {
+        lastLoad = Load(number: lastLoad.number + 1, url: url, isNewPage: isNewPage)
         isMessage = nil
     }
 
@@ -664,6 +673,8 @@ final class Navigation {
         /// Its place among them all, which tells two of one address apart.
         var number = 0
         var url: URL?
+        /// Whether it is for another page than the one shown, and not for that page again or a heading of it.
+        var isNewPage = true
     }
 
     /// A page on its way.
@@ -730,17 +741,17 @@ struct LinkDecider: WebPage.NavigationDeciding {
             return .cancel
         }
         navigation.tappedForNewWindow = nil
-        navigation.noteLoad(of: url)
+        // The page to leave, also for a link in one of its frames, whose source is the frame. WebKit
+        // names no page for such a link to a heading of the page itself.
+        let left = target.request.url
+        let current = left?.scheme == ReaderScheme.name ? left : navigation.address?()
+        let isNewPage = current.map { !ReaderScheme.sameResource($0, url) } ?? true
+        navigation.noteLoad(of: url, isNewPage: isNewPage)
         if url.host() == ReaderScheme.fileHost {
             let file = ReaderScheme.file(for: url)
             let isDocument = file.standardizedFileURL == navigation.documentURL.standardizedFileURL
             preferences.allowsContentJavaScript =
                 isDocument ? DocumentKind(documentURL: file) != .text : LinkedFile(file).runsScripts
-            // The page to leave, also for a link in one of its frames, whose source is the frame. WebKit
-            // names no page for such a link to a heading of the page itself.
-            let left = target.request.url
-            let current = left?.scheme == ReaderScheme.name ? left : navigation.address?()
-            let isNewPage = current.map { !ReaderScheme.sameResource($0, url) } ?? true
             if isNewPage, action.navigationType != .backForward {
                 navigation.pending = Navigation.Pending(
                     page: url, source: current.map(ReaderScheme.resourceKey), isTap: isTap)
@@ -753,7 +764,8 @@ struct LinkDecider: WebPage.NavigationDeciding {
     }
 
     /// What WebKit can't show, it would show as its bytes read as text, so the page that says so comes in its place
-    /// (LINKS-5.2), as the owner's if they tapped the link. What a frame loads is its page's own affair (HTML-1.1).
+    /// (LINKS-5.2), as the owner's if they tapped the link, and also where the page shown is loaded again, as by `Try
+    /// Again` (DOCUMENTS-15.1). What a frame loads is its page's own affair (HTML-1.1).
     func decidePolicy(for response: WebPage.NavigationResponse) async -> WKNavigationResponsePolicy {
         guard let url = response.response.url, url.host() == ReaderScheme.fileHost,
             let load = navigation.lastLoad.url, ReaderScheme.sameResource(load, url)
@@ -762,8 +774,12 @@ struct LinkDecider: WebPage.NavigationDeciding {
         navigation.isMessage = navigation.messages.contains(file)
         if response.canShowMimeType { return .allow }
         let message = ReaderScheme.pageURL(for: file, query: ReaderScheme.unshowableQuery)
-        navigation.tappedForNewWindow = navigation.pending?.isTap == true ? message : nil
-        navigation.loadInPlace?(message)
+        if navigation.lastLoad.isNewPage {
+            navigation.tappedForNewWindow = navigation.pending?.isTap == true ? message : nil
+            navigation.loadInPlace?(message)
+        } else {
+            navigation.replacePage?(message)
+        }
         return .cancel
     }
 
