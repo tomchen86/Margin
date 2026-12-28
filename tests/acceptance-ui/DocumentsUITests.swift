@@ -253,7 +253,7 @@ final class DocumentsUITests: XCTestCase {
     // MARK: The document browser's arrow
 
     func test_DOCUMENTS_19_1_leadsBackAtFullHeight() throws {
-        try XCTSkipIf(UIDevice.current.userInterfaceIdiom == .pad, "on iPhone, where the browser can be pulled up")
+        try skipOnIPad()
         let browser = try DocumentBrowser.launch(with: ["Trips/Notes/Trip.md": "# Trip\n\nLychee orchard\n"])
         XCTAssertTrue(browser.cell("Trips").waitForExistence(timeout: 30), "the browser lists Trips")
         browser.pullUp()
@@ -266,7 +266,7 @@ final class DocumentsUITests: XCTestCase {
     }
 
     func test_DOCUMENTS_19_1_leadsBackOnceADocumentHasClosed() throws {
-        try XCTSkipIf(UIDevice.current.userInterfaceIdiom == .pad, "on iPhone, where the browser can be pulled up")
+        try skipOnIPad()
         let browser = try DocumentBrowser.launch(with: ["Trips/Notes/Trip.md": "# Trip\n\nLychee orchard\n"])
         XCTAssertTrue(browser.cell("Trips").waitForExistence(timeout: 30), "the browser lists Trips")
         browser.pullUp()
@@ -297,6 +297,15 @@ final class DocumentsUITests: XCTestCase {
         XCTAssertFalse(
             server.paths().contains { $0.hasPrefix("/after") }, "the server never hears what note.txt says now",
             file: file, line: line)
+    }
+
+    /// The arrow has to lead back on an iPad too, where the browser can be pulled up as well. But there the browser lists
+    /// On My iPad in a sidebar, where ``DocumentBrowser/launch(with:arguments:file:line:)`` doesn't look for the test's
+    /// folder, and the arrow has another name, `DOC.navBarButton.backInHistory`.
+    private func skipOnIPad() throws {
+        try XCTSkipIf(
+            UIDevice.current.userInterfaceIdiom == .pad,
+            "an iPad's document browser is laid out differently: check its arrow by hand (DOCUMENTS-20.1)")
     }
 
     /// Shows `files` in the document browser itself, not through `-OpenDocument`, and checks that it

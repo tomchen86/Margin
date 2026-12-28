@@ -242,18 +242,17 @@ struct DocumentBrowser {
         app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: arrow.midX, dy: arrow.midY)).tap()
     }
 
-    /// Pulls the document browser up by its top to its full height, as the owner does on an iPhone, where it opens as
-    /// a sheet below the app's name.
+    /// Pulls the document browser up by its top edge to its full height, as the owner does. It opens as a sheet below
+    /// the app's name. A press on the title in its bar, below that edge, opens a menu on a slow machine instead.
     func pullUp(file: StaticString = #filePath, line: UInt = #line) {
         XCTAssertTrue(backArrow.waitForExistence(timeout: 10), "the browser has an arrow back", file: file, line: line)
-        let top = app.coordinate(withNormalizedOffset: .zero)
-            .withOffset(CGVector(dx: app.frame.midX, dy: backArrow.frame.midY))
-        top.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.05)))
-        let deadline = Date.now.addingTimeInterval(10)
-        while backArrow.frame.maxY > 150, Date.now < deadline { Thread.sleep(forTimeInterval: 0.5) }
-        XCTAssertLessThan(
-            backArrow.frame.maxY, 150, "the browser is at its full height: its arrow is at \(backArrow.frame)",
-            file: file,
-            line: line)
+        let edge = app.coordinate(withNormalizedOffset: .zero)
+            .withOffset(CGVector(dx: app.frame.midX, dy: backArrow.frame.minY - 12))
+        edge.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.05)))
+        // The arrow can be gone while the browser moves. Asked for its frame then, it would fail the test (#128).
+        let bottom = { (try? backArrow.snapshot().frame.maxY) ?? .infinity }
+        let deadline = Date.now.addingTimeInterval(30)
+        while bottom() > 150, Date.now < deadline { Thread.sleep(forTimeInterval: 0.5) }
+        XCTAssertLessThan(bottom(), 150, "the browser is at its full height", file: file, line: line)
     }
 }
