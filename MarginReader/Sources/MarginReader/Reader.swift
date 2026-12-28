@@ -111,7 +111,7 @@ public final class Reader {
         // holds a `<video>` that autoplays and lacks `playsinline`, so inline playback alone would
         // still go full screen on an iPhone. The script reaches only that page, known by the type
         // the scheme handler serves the file with, whatever its extension; every document's page is
-        // `text/html`, and a document's own `<video>` and `<audio>` keep their attributes (HTML-1.1).
+        // `text/html`, and a document's own `<video>` and `<audio>` keep their attributes (HTML-1.2).
         // It runs in the app's own world, so it runs where page scripts are off.
         configuration.mediaPlaybackBehavior = .allowsInlinePlayback
         configuration.userContentController.addUserScript(
@@ -165,10 +165,10 @@ public final class Reader {
         }
         """
 
-    /// Refuses a page, and any frame of one, that asks where the owner is, as a browser does whose owner says no. WebKit
-    /// would pass the question on to iOS, which neither asks the owner nor answers, as Margin has no words for it
-    /// (`NSLocationWhenInUseUsageDescription`), and would hold the web view until iOS does, so for good: the page would
-    /// live on after its document has closed (DOCUMENTS-17.1).
+    /// Refuses a page, and any frame of one, that asks where the owner is, as a browser does whose owner says no
+    /// (HTML-8.1). WebKit would pass the question on to iOS, which neither asks the owner nor answers, as Margin has no
+    /// words for it (`NSLocationWhenInUseUsageDescription`), and would hold the web view until iOS does, so for good: the
+    /// page would live on after its document has closed (DOCUMENTS-17.1).
     ///
     /// WebKit runs no script of the app's in the empty document that a frame has until its own comes, so a question asked
     /// from there gets through; ``close()`` ends such a page. iOS 27 has a better way, for once CI builds with its SDK:
@@ -765,7 +765,7 @@ struct LinkDecider: WebPage.NavigationDeciding {
 
     /// What WebKit can't show, it would show as its bytes read as text, so the page that says so comes in its place
     /// (LINKS-5.2), as the owner's if they tapped the link, and also where the page shown is loaded again, as by `Try
-    /// Again` (DOCUMENTS-15.1). What a frame loads is its page's own affair (HTML-1.1).
+    /// Again` (DOCUMENTS-15.1). What a frame loads is its page's own affair (HTML-1.2).
     func decidePolicy(for response: WebPage.NavigationResponse) async -> WKNavigationResponsePolicy {
         guard let url = response.response.url, url.host() == ReaderScheme.fileHost,
             let load = navigation.lastLoad.url, ReaderScheme.sameResource(load, url)

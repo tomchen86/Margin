@@ -86,7 +86,7 @@ import WebKit
         #expect(texts[0] == texts[1])
     }
 
-    /// As its author wrote it (HTML-1.1), be it the document or a page a link led to (LINKS-3.1).
+    /// As its author wrote it (HTML-1.2), be it the document or a page a link led to (LINKS-3.1).
     @Test func aPageCanFrameItself() async throws {
         let reader = Reader(documentURL: document, grants: grants)
         try await reader.load()
