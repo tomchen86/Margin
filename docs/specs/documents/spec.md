@@ -6,7 +6,7 @@ Which files Margin opens, how they reach the reader, how their bytes become text
 
 ## Requirements
 
-### Requirement: DOCUMENTS-1.2 Opens Markdown, HTML, and text files
+### Requirement: DOCUMENTS-1.2 (ui) Opens Markdown, HTML, and text files
 
 WHEN the owner opens a Markdown file (`.md`, `.markdown`, `.mdown`, `.mkd`, `.mkdn`), an HTML file (`.html`, `.htm`, or `.xhtml`, though the system counts `.xhtml` as XML), a file the system counts as JSON, YAML, or XML (such as `.json`, `.yaml`, `.yml`, and `.xml`, and formats built on them, such as `.svg`, `.rss`, and `.geojson`), or a file the system counts as plain text (such as `.txt`, source code, and logs) from the document browser, the app SHALL show it in the reader as that kind of document.
 
@@ -50,7 +50,7 @@ WHEN the owner opens a Markdown file (`.md`, `.markdown`, `.mdown`, `.mkd`, `.mk
 - **WHEN** the owner opens `Logo.svg` or `Map.geojson`
 - **THEN** the reader shows the words in the file
 
-### Requirement: DOCUMENTS-2.1 Other files stay closed
+### Requirement: DOCUMENTS-2.1 (ui) Other files stay closed
 
 IF a file is of no kind DOCUMENTS-1.2 names, THEN the app SHALL not open it from the document browser.
 
@@ -68,7 +68,7 @@ The app SHALL declare to iOS that it views every kind of document DOCUMENTS-1.2 
 - **WHEN** iOS reads the app's declarations
 - **THEN** they name Markdown (`net.daringfireball.markdown`), HTML (`public.html`), JSON (`public.json`), YAML (`public.yaml`), XML (`public.xml`), and plain text (`public.plain-text`) with the Viewer role, and say that documents open in place
 
-### Requirement: DOCUMENTS-4.1 Never writes
+### Requirement: DOCUMENTS-4.1 (ui) Never writes
 
 The app SHALL never write to an opened document or to any file next to it, other than through a file action the owner chooses in the system's document browser.
 
@@ -77,7 +77,7 @@ The app SHALL never write to an opened document or to any file next to it, other
 - **WHEN** the owner opens `Notes.md` from a folder that also holds `Other.txt` and `images/photo.png`, then goes back to the document browser
 - **THEN** the folder holds the same files, each with the same contents and modification date
 
-### Requirement: DOCUMENTS-5.1 No file actions in the title
+### Requirement: DOCUMENTS-5.1 (ui) No file actions in the title
 
 WHEN the owner taps the title of an open document, the app SHALL offer no way to rename, move, or duplicate the file.
 
@@ -227,7 +227,7 @@ IF a file's contents are not on the device, as iCloud Drive and other providers 
 - **WHEN** `Notes.md` links to `Day 1.md`, which is in a granted folder in iCloud Drive and not downloaded, the phone is in airplane mode, and the owner taps the link
 - **THEN** the page reads `Margin can’t open “Day 1.md”.`, not `Margin can’t find “Day 1.md”.`, with that reason, and once the phone is back online, `Try Again` shows `Day 1.md`
 
-### Requirement: DOCUMENTS-15.1 Try Again
+### Requirement: DOCUMENTS-15.1 (ui) Try Again
 
 WHEN the owner taps `Try Again`, the reader SHALL read the file again and show, in place of the message and without adding a page for `Go Back` to return to, what the owner had asked for, the file or its source, as if it had just been opened, or, if the file still can't be read or is gone, the page that says so.
 
@@ -308,7 +308,7 @@ WHEN a document whose page plays a sound closes, because the owner goes back to 
 - **WHEN** `Page.html`, playing its sound, is open in one of Margin's windows on an iPad and `Other.md` in another, and the owner closes the first in the App Switcher
 - **THEN** the sound ends at once, and the other window still shows `Other.md`
 
-### Requirement: DOCUMENTS-19.1 The arrow back in the document browser
+### Requirement: DOCUMENTS-19.1 (ui) The arrow back in the document browser
 
 WHEN the owner taps the arrow at the top left of the document browser, which leads back to the folder before, the document browser SHALL go back at that one tap, on an iPhone and on an iPad, at its full height as at the height it opens at, and also when a document has just closed, as soon as iOS's own animation of the closing, which takes every tap until then, is over.
 

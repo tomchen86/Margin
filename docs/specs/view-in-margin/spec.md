@@ -6,7 +6,7 @@
 
 ## Requirements
 
-### Requirement: VIEW-1.1 Offered for one document
+### Requirement: VIEW-1.1 (ui) Offered for one document
 
 WHEN the owner shares one file of a kind DOCUMENTS-1.2 opens, the share sheet SHALL offer `View in Margin` among its actions.
 
@@ -20,7 +20,7 @@ WHEN the owner shares one file of a kind DOCUMENTS-1.2 opens, the share sheet SH
 - **WHEN** the owner selects `Notes.md` in the Files app and taps Share
 - **THEN** the share sheet offers `View in Margin`
 
-### Requirement: VIEW-2.1 Not offered for other files
+### Requirement: VIEW-2.1 (ui) Not offered for other files
 
 IF the owner shares a file of no kind DOCUMENTS-1.2 names, THEN the share sheet SHALL not offer `View in Margin`.
 
@@ -38,7 +38,7 @@ IF the owner shares something other than a file, such as selected text or a web 
 - **WHEN** the owner shares a web page from Safari, then text selected on it
 - **THEN** neither share sheet offers `View in Margin`
 
-### Requirement: VIEW-4.1 Shown as the reader shows it
+### Requirement: VIEW-4.1 (ui) Shown as the reader shows it
 
 WHEN the owner chooses `View in Margin`, the extension SHALL show the shared file in a sheet over the app that shared it, titled with the file's name without its extension, as the reader shows that kind of document: a Markdown document rendered as the markdown capability describes, an HTML document as its author wrote it (HTML-1.2), and any other document as its text (DOCUMENTS-6.3), each decoded as DOCUMENTS-8.1–11.1 describe.
 
@@ -71,7 +71,7 @@ WHILE the system is in dark mode, the sheet SHALL show a Markdown document and a
 - **WHEN** the owner views `Notes.md`, `Notes.txt`, and `Page.html` from Files in dark mode
 - **THEN** `Notes.md` and `Notes.txt` are light text on a dark background, and `Page.html` keeps its own colors
 
-### Requirement: VIEW-6.1 Done
+### Requirement: VIEW-6.1 (ui) Done
 
 WHEN the owner taps `Done` in the sheet, the extension SHALL close the sheet, and the app that shared the file SHALL show what it showed before, with the file unchanged.
 
@@ -89,7 +89,7 @@ WHEN the owner chooses Find in the sheet's `More` menu, the sheet SHALL show the
 - **WHEN** the shared document holds `Lychee` three times, and the owner chooses Find and types `Lychee`
 - **THEN** the find bar shows `1 of 3`
 
-### Requirement: VIEW-8.1 View Source
+### Requirement: VIEW-8.1 (ui) View Source
 
 WHEN the owner chooses View Source in the sheet's `More` menu for a Markdown or HTML document, the sheet SHALL show the file's text unrendered, and View Rendered SHALL switch back, as READING-6.1 describes.
 
@@ -98,7 +98,7 @@ WHEN the owner chooses View Source in the sheet's `More` menu for a Markdown or 
 - **WHEN** the owner views `Notes.md`, holding `# Lychee Title` and `**bold**`, and chooses View Source, then View Rendered
 - **THEN** the sheet shows `# Lychee Title` and `**bold**` as typed, then the heading and bold text again
 
-### Requirement: VIEW-9.1 Contents
+### Requirement: VIEW-9.1 (ui) Contents
 
 WHILE the sheet shows a Markdown document with headings, the sheet SHALL offer `Contents`, which lists the headings and goes to the one tapped, as READING-9.2 and READING-10.2 describe, and SHALL offer no `Contents` for any other page, as READING-11.1 describes.
 
@@ -117,7 +117,7 @@ WHILE the sheet shows a Markdown document with headings, the sheet SHALL offer `
 - **WHEN** the owner views `Notes.txt`
 - **THEN** the sheet offers no `Contents`
 
-### Requirement: VIEW-10.1 Nothing that leaves the sheet
+### Requirement: VIEW-10.1 (ui) Nothing that leaves the sheet
 
 The sheet SHALL offer no Share, no `Go Back`, and no folder access, and its `More` menu SHALL offer Find and, for a Markdown or HTML document, View Source or View Rendered.
 
@@ -131,7 +131,7 @@ The sheet SHALL offer no Share, no `Go Back`, and no folder access, and its `Mor
 - **WHEN** the owner views `Notes.txt` and opens the sheet's `More` menu
 - **THEN** it offers Find only
 
-### Requirement: VIEW-11.1 Only the shared file
+### Requirement: VIEW-11.1 (ui) Only the shared file
 
 The extension SHALL load no file but the shared one: no image, stylesheet, script, or frame from a file next to it, and SHALL not offer folder access.
 
@@ -150,7 +150,7 @@ The extension SHALL load no file but the shared one: no image, stylesheet, scrip
 - **WHEN** the owner views `Page.html`, which loads `<script src="extra.js">`, and `extra.js`, next to it, would add `Pomelo` to the page
 - **THEN** the sheet shows the page's text but not `Pomelo`, and no button offers access
 
-### Requirement: VIEW-12.2 Links in the sheet
+### Requirement: VIEW-12.2 (ui) Links in the sheet
 
 WHEN the owner taps a link in the sheet, the sheet SHALL scroll to its heading for a link to a heading on the page, as LINKS-4.1 describes, and for any other link, to a file, a folder, the web, or another app, SHALL stay on the page and open nothing (ADR-0006); a long press on a web link SHALL still show iOS's own menu, whose `Open Link` opens the browser.
 
@@ -169,7 +169,7 @@ WHEN the owner taps a link in the sheet, the sheet SHALL scroll to its heading f
 - **WHEN** the owner taps `[Web](https://margin.invalid/page)`
 - **THEN** the sheet still shows the document, and the browser does not open
 
-### Requirement: VIEW-13.2 A file gone
+### Requirement: VIEW-13.2 (ui) A file gone
 
 IF the share sheet hands over a file that no longer exists, as can happen with one shared in place, THEN the sheet SHALL show a page reading `Margin can’t find “<name>”.`, with `Done`.
 
@@ -201,7 +201,7 @@ WHEN the share sheet offers `View in Margin` for several files shared at once an
 - **WHEN** the owner selects `Notes.md`, then `Other.md`, in the Files app, taps Share, and the share sheet offers `View in Margin`, which the owner chooses
 - **THEN** the sheet shows `Notes.md`, titled `Notes`
 
-### Requirement: VIEW-16.2 No copies left behind
+### Requirement: VIEW-16.2 (ui) No copies left behind
 
 WHEN the share sheet hands the extension a copy of the file rather than the file in place, as Mail and Messages do, the extension SHALL remove the copy it kept once the owner taps `Done`, SHALL remove at its start any copy an earlier run made more than 24 hours before, as its file dates tell, as after a crash or after its sheet closed another way, such as by a tap beside it on iPad, which leaves its copy until then, and SHALL leave everything else in its storage as it was, a newer copy another run kept included, since another sheet may still show it, as two can at once on iPad.
 
@@ -230,7 +230,7 @@ WHEN the share sheet hands the extension a copy of the file rather than the file
 - **WHEN** the extension's temporary folder and its caches folder each hold a file the extension did not make, made more than 24 hours before, and the owner views shared copies, both after an old copy was left and on its own, and taps `Done`
 - **THEN** both files are still there
 
-### Requirement: VIEW-17.1 No file handed over
+### Requirement: VIEW-17.1 (ui) No file handed over
 
 IF the share sheet hands the extension no file, or a copy it can't keep (VIEW-16.2), THEN the sheet SHALL show, with no title, a page with the line `Margin can’t open this file.`, a line with the reason, and a `Try Again` button, looking as LINKS-10.2 describes, with `Done` in the toolbar and Find alone in the `More` menu; the reason is iOS's own description of the file error that kept the app that shared the file from handing it over, its lack of permission included, or the extension from keeping the copy it was handed, except that a failed download reads as in DOCUMENTS-14.1; if iOS names no such error, it is `The app you shared it from didn’t provide it.`
 
@@ -244,7 +244,7 @@ IF the share sheet hands the extension no file, or a copy it can't keep (VIEW-16
 - **WHEN** an app shares `Mailed.md` as a copy, has no permission to read it, and so hands over nothing
 - **THEN** the reason is iOS's own, `The file “Mailed.md” couldn’t be opened because you don’t have permission to view it.`, not that Margin has no permission
 
-### Requirement: VIEW-18.1 Asking for the file again
+### Requirement: VIEW-18.1 (ui) Asking for the file again
 
 WHEN the owner taps `Try Again` on a page reading `Margin can’t open this file.`, the extension SHALL ask the share sheet for the file again, and the sheet SHALL show the file as VIEW-4.1 describes if it is handed over now, or the page with the reason if not.
 
@@ -253,7 +253,7 @@ WHEN the owner taps `Try Again` on a page reading `Margin can’t open this file
 - **WHEN** the owner taps `Try Again` while `Mailed.md` is still gone, then again once it is back
 - **THEN** the sheet still reads `Margin can’t open this file.`, then shows `Mailed.md`, titled `Mailed`
 
-### Requirement: VIEW-19.1 A shared file that can't be read
+### Requirement: VIEW-19.1 (ui) A shared file that can't be read
 
 IF the share sheet hands over a file that exists and can't be read, THEN the sheet, titled with the file's name without its extension, SHALL show the page the app shows for such a document, reading `Margin can’t open “<name>”.` with the reason and a `Try Again` that reads the file again (DOCUMENTS-12.1 to DOCUMENTS-15.1), with `Done`.
 
@@ -262,7 +262,7 @@ IF the share sheet hands over a file that exists and can't be read, THEN the she
 - **WHEN** the owner shares `Notes.md`, which the extension has no permission to read, chooses `View in Margin`, and, once it may be read, taps `Try Again`
 - **THEN** the sheet, titled `Notes`, reads `Margin can’t open “Notes.md”.` and `Margin doesn’t have permission to read it. Open it again from the Files app.`, then shows the document
 
-### Requirement: VIEW-20.1 A closed sheet stops
+### Requirement: VIEW-20.1 (ui) A closed sheet stops
 
 WHEN the sheet closes, as after `Done` or, on an iPad, after a tap beside it, the extension SHALL end the page it showed at once, loaded or still loading, as the app ends that of a closed document and with the same exception (DOCUMENTS-17.1), and whatever in the extension still waits for the page or for its file: no script of the page runs on, no sound of it plays on, and it loads nothing more; going to the Home Screen doesn't close the sheet, and neither does what only covers it, such as `Contents` or a video in full screen.
 

@@ -74,7 +74,7 @@ WHEN a page tries to load, other than through a link the owner taps (LINKS-7.3),
 - **WHEN** `Notes/Page.md` shows `private/photo.png`, a symbolic link to a file outside the document's location, and iOS keeps the app from seeing where the link leads
 - **THEN** the button's alert names `Notes`, for the link's own place; once the owner has chosen `Notes` and the app can follow the link, the image is missing and the button is gone
 
-### Requirement: LOCALFILES-3.1 Granted folders
+### Requirement: LOCALFILES-3.1 (ui) Granted folders
 
 WHEN the owner chooses a folder in the folder picker, the reader SHALL reload the page, and the app SHALL keep the grant for that folder and its subfolders across launches.
 
@@ -93,7 +93,7 @@ WHEN the owner chooses a folder in the folder picker, the reader SHALL reload th
 - **WHEN** the owner has granted `Notes` and opens `Notes/Days/Day 1.md`, which shows `../images/photo.png`
 - **THEN** the reader shows the image without an offer
 
-### Requirement: LOCALFILES-4.1 No offer without a blocked file
+### Requirement: LOCALFILES-4.1 (ui) No offer without a blocked file
 
 WHILE nothing a page tries to load is out of the app's reach, the app SHALL not offer folder access.
 
@@ -230,7 +230,7 @@ WHEN the owner, asked for a folder by the button's alert (LOCALFILES-10.1), choo
 - **WHEN** a script in `Trips/Notes/Page.html` clicks the page's link to `../Days/Day 1.md`, which iOS keeps out of reach, the button's alert names `Trips`, and the owner chooses `Notes`; then the script clicks the link again
 - **THEN** after `Notes` the reader still shows `Page.html`, without the button; after the second click the button is back, and its alert names `Trips` again
 
-### Requirement: LOCALFILES-12.1 No button while finding
+### Requirement: LOCALFILES-12.1 (ui) No button while finding
 
 WHILE the system find bar is shown (READING-5.1), the app SHALL hide the `Allow Access` button, and SHALL show it again once the find bar closes, if a file is still out of reach.
 
@@ -248,7 +248,7 @@ The app SHALL draw the `Allow Access` button in Liquid Glass, the system's style
 - **WHEN** the owner scrolls a long document that shows `Allow Access`, in light mode and in dark mode
 - **THEN** the page's text shows through the button's glass as it passes under it, and `Allow Access` stays readable
 
-### Requirement: LOCALFILES-14.1 The page's last line clears the button
+### Requirement: LOCALFILES-14.1 (ui) The page's last line clears the button
 
 WHILE a page shows the `Allow Access` button, the app SHALL let the owner scroll the page far enough that its last line stands clear of the button, above it.
 

@@ -53,6 +53,7 @@ WHILE a member scrolls a list of 500 expenses on a physical phone, the mobile ap
 - When the meaning changes, bump the version (`LEDGER-2.1` → `LEDGER-2.2`) and update every test that cites it. Passing tests still citing `LEDGER-2.1` fail the trace check. It sees only tests that ran and passed, so also search for `LEDGER-2.1` and `LEDGER_2_1` to find skipped, failing, or commented-out ones.
 - Wording and typo fixes keep the version.
 - `(manual)` right after the ID marks a requirement no automated test can check. The trace check lists these as the pre-release manual checklist.
+- `(ui)` in the same place marks a requirement that only UI tests prove: at least one test cites it, and all that do are in `tests/acceptance-ui`. CI runs those after the merge (ADR-0008), so for a pull request the trace check lists these and passes, and on main it fails if one has no passing test. A requirement that another test cites too has no mark, and the trace check fails where one is left. The mark says how it is tested, so adding or removing it keeps the version.
 - A heading that looks like a requirement (any level, any case, singular or plural) but is not exactly `### Requirement: <ID>` fails the trace check instead of being skipped.
 
 ## Sentences (EARS)

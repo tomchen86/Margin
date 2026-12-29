@@ -8,7 +8,7 @@ Here and in the other capabilities, the owner taps a link when they open it them
 
 ## Requirements
 
-### Requirement: LINKS-1.1 Links that leave Margin
+### Requirement: LINKS-1.1 (ui) Links that leave Margin
 
 WHEN the owner taps a link to a web address, or to an address another app handles such as `sms:`, the app SHALL hand it to the system, which opens the default browser or that app, and the reader SHALL stay on the page.
 
@@ -41,7 +41,7 @@ WHEN a page loads a frame from the web that its kind of document lets load, an `
 - **WHEN** the owner opens an HTML document holding frames from `https://margin.invalid/embed` and `http://margin.invalid/embed`
 - **THEN** the reader asks for both frames' addresses in the page, and the browser does not open
 
-### Requirement: LINKS-3.1 Links to documents
+### Requirement: LINKS-3.1 (ui) Links to documents
 
 WHEN the owner taps a link to a file DOCUMENTS-1.2 opens as Markdown or HTML, the reader SHALL show that file in place of the page, as it shows that kind of document, and name it in the title, and the app SHALL offer a `Go Back` button in the toolbar that returns to the page before, shown only while there is a page to go back to.
 
@@ -65,7 +65,7 @@ WHEN the owner taps a link to a file DOCUMENTS-1.2 opens as Markdown or HTML, th
 - **WHEN** the owner taps a link to a heading of `Notes.md` in it, taps `Go Back`, and taps a link to `Other.md`
 - **THEN** the reader shows `Other.md` with the title `Other`
 
-### Requirement: LINKS-4.1 Links to headings
+### Requirement: LINKS-4.1 (ui) Links to headings
 
 WHEN the owner taps a link to a heading's id, on the same page (`#later`) or in another document (`Other.md#deep`), the reader SHALL scroll so that the heading is at the top of the page, below the toolbar.
 
@@ -128,7 +128,7 @@ WHEN the owner taps a link to a file that is neither Markdown nor HTML, the read
 - **WHEN** `Broken.mp4` is replaced by a film after that, and the owner taps the link again
 - **THEN** WebKit's player shows the film
 
-### Requirement: LINKS-6.1 Missing files
+### Requirement: LINKS-6.1 (ui) Missing files
 
 IF the owner taps a link to a file that does not exist, THEN the reader SHALL show a page reading `Margin can’t find “<name>”.`, with `Go Back`.
 
@@ -137,7 +137,7 @@ IF the owner taps a link to a file that does not exist, THEN the reader SHALL sh
 - **WHEN** the owner taps a link to `missing.md`, which does not exist
 - **THEN** the reader shows `Margin can’t find “missing.md”.`, and `Go Back` returns to the document
 
-### Requirement: LINKS-7.3 Files out of reach
+### Requirement: LINKS-7.3 (ui) Files out of reach
 
 WHEN the owner taps a link to a regular file in the document's location that iOS keeps out of the app's reach, as LOCALFILES-2.3 describes them, the app SHALL show an alert over the page, titled `Allow access to “<name>”?`, with the message `Next, choose the “<folder>” folder, so its other files open too. A folder that contains it works as well.`, naming the deepest folder that holds both the page shown, be it the document or one a link led to, and the file, or the file's own folder if that page lies outside the document's location, and with the buttons `Cancel` and `Choose Folder`, which opens the folder picker as LOCALFILES-10.1 describes, and once the owner has chosen a folder that holds the file, the reader SHALL show the file, with `Go Back` to the page before.
 
@@ -156,7 +156,7 @@ WHEN the owner taps a link to a regular file in the document's location that iOS
 - **WHEN** `Trip.md` links to `../Days/archive.zip`, iOS keeps it out of reach, and the owner taps the link, then `Choose Folder`, and chooses `Trips`
 - **THEN** the alert asks `Allow access to “archive.zip”?` as for any other file, and once `Trips` is chosen, the reader shows `Margin can’t show “archive.zip”.` (LINKS-5.2)
 
-### Requirement: LINKS-8.2 Commands act on the page shown
+### Requirement: LINKS-8.2 (ui) Commands act on the page shown
 
 WHILE the reader shows a page the owner reached by a link, the commands in the `More` menu SHALL act on that page, as they act on a document opened from the document browser: Share (READING-7.1) and View Source (READING-6.1) on its file, and Find (READING-5.1) on the text it shows, its source's while the source shows.
 
@@ -203,7 +203,7 @@ The reader SHALL show the pages reading `Margin can’t show “<name>”.`, `Ma
 - **WHEN** the reader shows the page reading `Margin can’t open “Locked.md”.` in light mode, in dark mode, and at the largest text size
 - **THEN** both that line and the reason below it look as the other messages do, and the label of `Try Again` is in the same font and as large as they are
 
-### Requirement: LINKS-11.2 Nothing to share on a message
+### Requirement: LINKS-11.2 (ui) Nothing to share on a message
 
 WHILE the reader shows a page reading `Margin can’t show “<name>”.`, `Margin can’t find “<name>”.`, or `Margin can’t open “<name>”.`, the `More` menu SHALL offer no Share, no View Source, and no View Rendered, since the page shows no file, and SHALL still offer Find (READING-5.1).
 
@@ -227,7 +227,7 @@ WHILE the reader shows a page reading `Margin can’t show “<name>”.`, `Marg
 - **WHEN** `Notes.md`, which has a heading, links to `Other.md`, which links back to `Notes.md`, the app loses its permission to read `Notes.md` once the owner has followed the first link, and the owner follows the second, then taps `Go Back` twice
 - **THEN** the page reading `Margin can’t open “Notes.md”.` offers Find alone, and the first page, which still shows the text of `Notes.md`, offers Share, View Source, and `Contents` (READING-9.2) as before
 
-### Requirement: LINKS-12.1 One name in the navigation bar
+### Requirement: LINKS-12.1 (ui) One name in the navigation bar
 
 WHILE the reader shows a page, the navigation bar SHALL name only that page, to VoiceOver as on screen: after a link, nothing in it names the page the owner came from, and after `Go Back`, nothing names the page the owner left.
 
@@ -283,7 +283,7 @@ IF the owner taps a link to a file that exists, is of a kind the reader shows, a
 - **WHEN** a document in Margin's own folder links to `Locked.md`, `Locked.html`, `Locked.txt`, `Locked.png`, `Locked.psd`, and `Locked.zip` beside it, none of which the app has permission to read
 - **THEN** each of the first five links leads to `Margin can’t open “<name>”.`, the last to `Margin can’t show “Locked.zip”.`, and the app asks for no folder
 
-### Requirement: LINKS-16.1 Access not granted
+### Requirement: LINKS-16.1 (ui) Access not granted
 
 IF the owner taps `Cancel` in a link's alert (LINKS-7.3), closes the folder picker without choosing a folder, or chooses a folder that does not hold the file, which stays granted all the same (LOCALFILES-3.1), THEN the reader SHALL stay on the page, with no `Go Back` added and no `Allow Access` button for the link's file, and the app SHALL show the alert again the next time the owner taps the link, and not before.
 
@@ -297,7 +297,7 @@ IF the owner taps `Cancel` in a link's alert (LINKS-7.3), closes the folder pick
 - **WHEN** `Trip.md` shows `images/photo.png`, out of reach too, the alert names `Trips`, and the owner taps `Choose Folder` and chooses `Notes`, inside `Trips`, which holds `Trip.md` and the photo but not `Day 1.md`
 - **THEN** the reader still shows `Trip.md`, now with the photo and no `Allow Access` button, and a tap on the link shows the alert again, naming `Trips`
 
-### Requirement: LINKS-17.1 A link's file and the page's own
+### Requirement: LINKS-17.1 (ui) A link's file and the page's own
 
 WHILE a page shows the `Allow Access` button for files it loads by itself (LOCALFILES-2.3), a link's alert (LINKS-7.3) SHALL leave the button where it is, each of the two alerts SHALL name a folder for its own files alone, and a folder the owner chooses from either SHALL serve both, though one chosen from the button's alert opens no link, not even one whose alert the owner cancelled before.
 
@@ -316,7 +316,7 @@ WHILE a page shows the `Allow Access` button for files it loads by itself (LOCAL
 - **WHEN** the owner taps the link, then `Cancel`, then `Allow Access` and `Choose Folder`, and chooses `Trips`
 - **THEN** the reader still shows `Trip.md`, now with the photo, with no `Go Back` and no `Allow Access` button, and a tap on the link shows `Day 1.md` with no alert
 
-### Requirement: LINKS-18.1 Going back from the source
+### Requirement: LINKS-18.1 (ui) Going back from the source
 
 WHILE the reader shows the source (READING-6.1) of a page the owner reached by a link, `Go Back` (LINKS-3.1) SHALL return to the page before that page, rendered, as it does from the rendered page: switching between the rendered page and its source adds no page to go back to.
 
@@ -325,7 +325,7 @@ WHILE the reader shows the source (READING-6.1) of a page the owner reached by a
 - **WHEN** the owner follows a link from `Notes.md` to `Other.md`, chooses View Source, View Rendered, and View Source again, then taps `Go Back` once
 - **THEN** the reader shows `Notes.md` rendered, with no `Go Back`, and neither `Other.md` nor any source
 
-### Requirement: LINKS-19.1 Asking before a page opens another app
+### Requirement: LINKS-19.1 (ui) Asking before a page opens another app
 
 IF a page would go to an address that leaves Margin (LINKS-1.1) without the owner tapping a link to it, as when its script, or the script of a frame in it, clicks a link or sets the page's location, by itself or for a button the owner taps, or when its `<meta http-equiv="refresh">` sends it there, THEN the app SHALL stay on the page and ask in an alert titled `Open in another app?` that reads `This page wants to open “<address>”.`, with the buttons `Cancel` and `Open`, and SHALL hand the whole address to the system only when the owner taps `Open`; the alert SHALL give the address percent-encoded, as WebKit does, without the user name and password an address can carry between its `//` and the site, and, if it is still longer than 300 characters, cut after 300 and ending in `…`, which leaves the site whole; the sheet `View in Margin` shows SHALL open nothing and not ask, as for a link (VIEW-12.2).
 
@@ -359,7 +359,7 @@ IF a page would go to an address that leaves Margin (LINKS-1.1) without the owne
 - **WHEN** the owner views `Page.html` with `View in Margin`, and its script sets `location` to `sms:5551234` as the page loads
 - **THEN** the sheet shows the page and no alert, and Messages does not open
 
-### Requirement: LINKS-20.1 One question, and no more after Cancel
+### Requirement: LINKS-20.1 (ui) One question, and no more after Cancel
 
 WHILE an alert of the app's (LINKS-19.1, LINKS-7.3, LOCALFILES-10.1), the folder picker, the share sheet, or the table of contents shows, the app SHALL drop every other address leaving Margin (LINKS-1.1) that a page goes to without the owner's tap, and once the owner taps `Cancel` in the alert of LINKS-19.1, the app SHALL neither open nor ask about any more of them until a page the owner asked for takes the place of the one shown: one opened from the document browser, by tapping a link to a file, or with the app's `Go Back`; a page that loads itself again, or goes to another file by itself, by a script, a refresh, or the page history, is not one the owner asked for, and neither is the page a swipe goes back to (LINKS-9.1), so no page can hold the owner in alerts.
 
@@ -393,7 +393,7 @@ WHILE an alert of the app's (LINKS-19.1, LINKS-7.3, LOCALFILES-10.1), the folder
 - **WHEN** the owner taps an HTML document's `<button>` whose script clicks a link to `https://margin.invalid/late` 20 seconds later, then chooses `Share` in the `More` menu, and the share sheet shows by then
 - **THEN** no browser opens, no alert shows, and once the owner has closed the share sheet, no alert asks about `https://margin.invalid/late`
 
-### Requirement: LINKS-21.1 Links that ask for a new window
+### Requirement: LINKS-21.1 (ui) Links that ask for a new window
 
 WHEN the owner taps a link that asks for a new window, such as one with `target="_blank"`, the app SHALL follow it as it follows the same link without it: to a file in place of the page, with `Go Back` (LINKS-3.1), after the alert that asks for a folder if iOS keeps the file out of reach (LINKS-7.3); to a folder in the document browser (LINKS-23.1); to a heading on the page by scrolling to it (LINKS-4.1); and to the web or another app through the system, at once (LINKS-1.1).
 
@@ -417,7 +417,7 @@ WHEN the owner taps a link that asks for a new window, such as one with `target=
 - **WHEN** `Trips/Notes/Page.html` holds `<a href="../Days/Day 1.md" target="_blank">` and `<a href="../Days/" target="_blank">`, iOS keeps both out of reach, and the owner taps the first, then `Cancel`, then the second
 - **THEN** the alert asks `Allow access to “Day 1.md”?`, with no `Allow Access` button, and then the document browser shows `Trips` with `Days` in it
 
-### Requirement: LINKS-22.1 What a page can't open
+### Requirement: LINKS-22.1 (ui) What a page can't open
 
 WHEN a page's script opens a new window (`window.open`) or, other than in answer to a tap, clicks a link that asks for one, when a page sends a form to an address that leaves Margin, for the owner or by its script, when a page goes to an address only the page itself can use, which no app can take, such as the `blob:` or `data:` address of a file it made, or when a frame in a page goes to another app's address without the owner tapping a link to it, the app SHALL stay on the page, open nothing, and not ask, and SHALL still ask about the next address the page goes to that LINKS-19.1 covers, unless LINKS-20.1 keeps it from asking.
 
@@ -436,7 +436,7 @@ WHEN a page's script opens a new window (`window.open`) or, other than in answer
 - **WHEN** an HTML document holds `<iframe src="sms:5551234">` and a frame whose script sets its own `location` to `sms:5555678`, and the owner then taps the document's `Subscribe`
 - **THEN** Messages does not open and no alert names either address; the alert asks about `https://margin.invalid/subscribe`
 
-### Requirement: LINKS-23.1 Links to folders
+### Requirement: LINKS-23.1 (ui) Links to folders
 
 WHEN the owner taps a link to a folder, the app SHALL close the document and show the folder in the document browser, in the folder that holds it, where a tap opens it, and SHALL ask for no folder access; here and in LINKS-24.1, a link leads to a folder if the app can see one at its address or, where iOS keeps the app from looking, if the address ends in `/` or is that of a folder the document lies in; any other folder out of reach can't be told from a file, so the app SHALL ask for access to it as to a file (LINKS-7.3) and, once the owner has chosen a folder that holds it, show it in the document browser in the same way; and a package, a folder iOS shows as one file, such as `Report.pages`, counts as a file (LINKS-5.2).
 
@@ -470,7 +470,7 @@ WHEN the owner taps a link to a folder, the app SHALL close the document and sho
 - **WHEN** the owner taps a link to `Report.pages`, a folder on disk that iOS shows as one file
 - **THEN** the document stays open, and the reader shows `Margin can’t show “Report.pages”.` (LINKS-5.2)
 
-### Requirement: LINKS-24.1 Folders the document browser doesn't show
+### Requirement: LINKS-24.1 (ui) Folders the document browser doesn't show
 
 IF iOS can't show a folder in the document browser, or a page goes to one without the owner tapping a link to it, as when a script sets the page's location or clicks the link, THEN the app SHALL keep the document open and ask for no folder access, and the reader SHALL show a page reading `Margin can’t show “<folder>”.`, with `Go Back`, wherever the folder is, although LOCALFILES-8.1 answers everything else that is neither a regular file nor a package (LINKS-23.1) as if it did not exist.
 

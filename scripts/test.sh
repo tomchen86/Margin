@@ -7,7 +7,7 @@
 #
 # MARGIN_DESTINATION picks the simulator, as an xcodebuild -destination value: a simulator of
 # your own on a shared machine, e.g. MARGIN_DESTINATION=id=<UDID> (AGENTS.md, rule 8). CI sets
-# it in .github/workflows/ci.yml.
+# it in .github/workflows/ci.yml and ui.yml.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 : "${MARGIN_DESTINATION:?set it to your own simulator, e.g. MARGIN_DESTINATION=id=<UDID> (AGENTS.md, rule 8)}"
