@@ -362,8 +362,8 @@ final class LeavingMarginUITests: XCTestCase {
     }
 
     /// A script that clicks the element with `id` every second, but not in the 2 s after a tap on the page. WebKit
-    /// lets a page's next click stop what a tap on its link has begun, whatever the app does, so a click in the first
-    /// milliseconds after the tap would leave the test without the page or the alert the tap leads to.
+    /// lets a page's next click stop what a tap on its link has begun, and Margin doesn't begin it again, so a click in
+    /// the first moments after the tap would leave the test without the page or the alert the tap leads to.
     private static func clickEverySecond(_ id: String) -> String {
         """
         <script>
