@@ -110,7 +110,7 @@ final class LocalFilesUITests: XCTestCase {
         XCTAssertTrue(browser.anyAccessOffer.waitForExistence(timeout: 30), "the page offers access")
         browser.anyAccessOffer.tap()
         browser.tapInAlert("Choose Folder")
-        browser.assertPickerShows("Notes", listing: "images")
+        browser.goInPicker(to: "Notes", listing: "images")
         browser.chooseFolderInPicker()
         XCTAssertTrue(browser.readerShowsImage("photo"), "the page reloads and shows the image")
         XCTAssertFalse(
@@ -188,7 +188,7 @@ final class LocalFilesUITests: XCTestCase {
         browser.anyAccessOffer.tap()
         browser.assertAsksForAccess(to: "Trips", saying: DocumentBrowser.pageMessage(naming: "Trips"))
         browser.tapInAlert("Choose Folder")
-        browser.assertPickerShows("Trips", listing: "Shared")
+        browser.goInPicker(to: "Trips", listing: "Shared")
         // Notes holds the photo and not the map.
         browser.openInPicker("Notes", listing: "images")
         browser.chooseFolderInPicker()
@@ -199,7 +199,7 @@ final class LocalFilesUITests: XCTestCase {
         browser.anyAccessOffer.tap()
         browser.assertAsksForAccess(to: "Trips", saying: DocumentBrowser.pageMessage(naming: "Trips"))
         browser.tapInAlert("Choose Folder")
-        browser.assertPickerShows("Trips", listing: "Shared")
+        browser.goInPicker(to: "Trips", listing: "Shared")
         // The test's own folder contains Trips.
         browser.goUpInPicker(from: "Trips", to: browser.folder.lastPathComponent, listing: "Trips")
         browser.chooseFolderInPicker()

@@ -250,7 +250,7 @@ final class LeavingMarginUITests: XCTestCase {
         browser.app.webViews.links["day one"].firstMatch.tap()
         let tapped = Date.now
         browser.tapInAlert("Choose Folder")
-        browser.assertPickerShows("Trips", listing: "Days")
+        browser.goInPicker(to: "Trips", listing: "Days")
         Thread.sleep(until: tapped.addingTimeInterval(20))
         assertStaysClosed(Self.browserApp, in: browser)
         XCTAssertEqual(browser.app.alerts.count, 0, "no alert shows over the folder picker")

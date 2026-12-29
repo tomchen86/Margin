@@ -220,7 +220,7 @@ final class LinksUITests: XCTestCase {
         browser.assertAsksForAccess(to: "Day 1.md", saying: DocumentBrowser.linkMessage(naming: "Trips"))
         XCTAssertFalse(browser.anyAccessOffer.exists, "the alert asks, not a button")
         browser.tapInAlert("Choose Folder")
-        browser.assertPickerShows("Trips", listing: "Days")
+        browser.goInPicker(to: "Trips", listing: "Days")
         browser.chooseFolderInPicker()
         XCTAssertTrue(browser.readerShows("Mango orchard"), "once granted, the reader shows Day 1.md")
         assertTitle("Day 1", in: browser)
@@ -236,7 +236,7 @@ final class LinksUITests: XCTestCase {
         tapLink("the archive", in: browser)
         browser.assertAsksForAccess(to: "archive.zip", saying: DocumentBrowser.linkMessage(naming: "Trips"))
         browser.tapInAlert("Choose Folder")
-        browser.assertPickerShows("Trips", listing: "Days")
+        browser.goInPicker(to: "Trips", listing: "Days")
         browser.chooseFolderInPicker()
         XCTAssertTrue(browser.readerShows("Margin can’t show “archive.zip”."), "once granted, the reader says so")
         XCTAssertFalse(browser.tryAgain.exists, "with nothing to try again")
@@ -253,7 +253,7 @@ final class LinksUITests: XCTestCase {
         tapLink("day one", in: browser)
         browser.assertAsksForAccess(to: "Day 1.md", saying: DocumentBrowser.linkMessage(naming: "Trips"))
         browser.tapInAlert("Choose Folder")
-        browser.assertPickerShows("Trips", listing: "Days")
+        browser.goInPicker(to: "Trips", listing: "Days")
         browser.swipePickerAway()
         assertStaysOnTrip(in: browser)
 
@@ -266,7 +266,7 @@ final class LinksUITests: XCTestCase {
         tapLink("day one", in: browser)
         browser.assertAsksForAccess(to: "Day 1.md", saying: DocumentBrowser.linkMessage(naming: "Trips"))
         browser.tapInAlert("Choose Folder")
-        browser.assertPickerShows("Trips", listing: "Days")
+        browser.goInPicker(to: "Trips", listing: "Days")
         // Notes holds Trip.md and its photo, and not Day 1.md.
         browser.openInPicker("Notes", listing: "Trip")
         browser.chooseFolderInPicker()
@@ -291,7 +291,7 @@ final class LinksUITests: XCTestCase {
 
         tapLink("day one", in: browser)
         browser.tapInAlert("Choose Folder")
-        browser.assertPickerShows("Trips", listing: "Days")
+        browser.goInPicker(to: "Trips", listing: "Days")
         browser.chooseFolderInPicker()
         XCTAssertTrue(browser.readerShows("Mango orchard"), "once granted, the reader shows Day 1.md")
         goBack(in: browser).tap()
@@ -309,7 +309,7 @@ final class LinksUITests: XCTestCase {
         browser.anyAccessOffer.tap()
         browser.assertAsksForAccess(to: "Notes", saying: DocumentBrowser.pageMessage(naming: "Notes"))
         browser.tapInAlert("Choose Folder")
-        browser.assertPickerShows("Notes", listing: "images")
+        browser.goInPicker(to: "Notes", through: ["Trips"], listing: "images")
         // Trips holds the photo, and Day 1.md too.
         browser.goUpInPicker(from: "Notes", to: "Trips", listing: "Days")
         browser.chooseFolderInPicker()
@@ -327,7 +327,7 @@ final class LinksUITests: XCTestCase {
         try browser.lock("Trips/Days/Packing.txt")
         tapLink("day one", in: browser)
         browser.tapInAlert("Choose Folder")
-        browser.assertPickerShows("Trips", listing: "Days")
+        browser.goInPicker(to: "Trips", listing: "Days")
         browser.chooseFolderInPicker()
         // The folder is granted now, so there is none left to ask for.
         browser.assertCantOpen("Day 1.md", because: DocumentBrowser.noPermission)
@@ -686,7 +686,7 @@ final class LinksUITests: XCTestCase {
         tapLink("across", in: browser)
         browser.assertAsksForAccess(to: "Days", saying: DocumentBrowser.linkMessage(naming: "Trips"))
         browser.tapInAlert("Choose Folder")
-        browser.assertPickerShows("Trips", listing: "Days")
+        browser.goInPicker(to: "Trips", listing: "Days")
         browser.chooseFolderInPicker()
         assertBrowserShows("Days", beside: "Notes", in: browser)
     }

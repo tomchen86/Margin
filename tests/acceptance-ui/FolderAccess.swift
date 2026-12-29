@@ -95,6 +95,30 @@ extension DocumentBrowser {
             "the folder picker lists \(entry)", file: file, line: line)
     }
 
+    /// Goes to the folder `name`, which lists `entry`, once the system folder picker has opened, as an owner does whose
+    /// picker started elsewhere: down through On My iPhone, the test's folder and `parents`, the folders in it that lead
+    /// to `name`; or up with Back; or from Recents to Browse. The app asks for that folder, but iOS may start in another
+    /// (LOCALFILES-10.1): it goes to one of its own choice too, Margin's at first, and on a slow machine that can come
+    /// last. For tests whose requirement is not about where the picker starts.
+    func goInPicker(
+        to name: String, through parents: [String] = [], listing entry: String, file: StaticString = #filePath,
+        line: UInt = #line
+    ) {
+        XCTAssertTrue(pickerBar.waitForExistence(timeout: 30), "the folder picker opens", file: file, line: line)
+        // The deepest folder on the way that the picker lists comes first.
+        let folders = ([folder.lastPathComponent] + parents + [name]).reversed().map { cell($0 + ", Folder") }
+        let location = app.cells.containing(.staticText, identifier: "On My iPhone").firstMatch
+        let steps = folders + [location, pickerBar.system(.browserBackButton)]
+        for _ in 0..<steps.count + 2 where !pickerTitle(name).waitForExistence(timeout: 10) {
+            // The document browser behind has a tab named Browse too.
+            let step =
+                steps.first { $0.exists && $0.isHittable }
+                ?? app.buttons.matching(identifier: "Browse").allElementsBoundByIndex.first { $0.isHittable }
+            step?.tap()
+        }
+        assertPickerShows(name, listing: entry, file: file, line: line)
+    }
+
     /// Whether the system folder picker opens within `timeout` seconds.
     func pickerOpens(timeout: TimeInterval) -> Bool {
         pickerBar.waitForExistence(timeout: timeout)

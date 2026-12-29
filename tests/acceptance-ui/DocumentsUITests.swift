@@ -218,7 +218,7 @@ final class DocumentsUITests: XCTestCase {
         server.holdPictureBack()
         browser.accessOffer.tap()
         browser.tapInAlert("Choose Folder")
-        browser.assertPickerShows("Trips", listing: "Shared")
+        browser.goInPicker(to: "Trips", listing: "Shared")
         let chosen = Date.now
         browser.chooseFolderInPicker()
         XCTAssertTrue(server.hears("/picture", within: 20, since: chosen), "the page loads again, with its picture")
