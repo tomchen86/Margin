@@ -779,7 +779,10 @@ struct LinkDecider: WebPage.NavigationDeciding {
         guard let url = response.response.url, url.host() == ReaderScheme.fileHost,
             let load = navigation.lastLoad.url, ReaderScheme.sameResource(load, url)
         else { return .allow }
-        navigation.isMessage = ReaderSchemeHandler.Resource.isMessage(response.response)
+        // WebKit asks about the answer to a frame at that address too, and doesn't say whose it is. A message stays one.
+        if navigation.isMessage != true {
+            navigation.isMessage = ReaderSchemeHandler.Resource.isMessage(response.response)
+        }
         if response.canShowMimeType { return .allow }
         let message = ReaderScheme.pageURL(for: ReaderScheme.file(for: url), query: ReaderScheme.unshowableQuery)
         if navigation.lastLoad.isNewPage {

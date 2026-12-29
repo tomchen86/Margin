@@ -124,6 +124,65 @@ import WebKit
         }
     }
 
+    /// The page shown can change its address by itself in that moment, and the place is still not its own.
+    @Test func aPageThatChangesItsAddressMarksNoPlaceButItsOwn() async throws {
+        let reader = try await open()
+        try await follow("archive.zip", in: reader)
+        try await goBack(in: reader)
+        _ = try await reader.page.callJavaScript(
+            """
+            const turns = new MessageChannel();
+            let turn = 0;
+            turns.port1.onmessage = () => {
+              if (turn++ === 60) return;
+              history.replaceState(null, "", `#${turn}`);
+              turns.port2.postMessage(null);
+            };
+            history.forward();
+            turns.port2.postMessage(null);
+            return true;
+            """)
+        try await wait("the message is back") { reader.shownName == "archive" && !reader.page.isLoading }
+        try await expectMessage(in: reader)
+    }
+
+    /// WebKit asks about a frame's answer as about the page's, and doesn't say whose it is. It shows a stylesheet in a
+    /// frame, where a link to one leads to a message.
+    @Test func aFramesAnswerIsNotThePages() async throws {
+        let page = folder.appending(path: "Page.html")
+        let style = ReaderScheme.pageURL(for: folder.appending(path: "Style.css"))
+        try Data("p { color: red }".utf8).write(to: folder.appending(path: "Style.css"))
+        try Data("<!doctype html><iframe src=\"Style.css\"></iframe>".utf8).write(to: page)
+        let grants = FolderGrants(defaultsKey: nil)
+        var configuration = WebPage.Configuration()
+        configuration.urlSchemeHandlers[try #require(URLScheme(ReaderScheme.name))] = ReaderSchemeHandler(
+            documentURL: page, grants: grants, onlyTheDocument: false, messages: MessagePages(), gate: Gate(),
+            outOfReach: { _, _, _ in })
+        let listener = Listener()
+        let asked = WebPage(configuration: configuration, navigationDecider: listener)
+        for address in [style, ReaderScheme.pageURL(for: page)] {
+            asked.load(URLRequest(url: address))
+            try await wait("\(address) has come") { asked.url == address && !asked.isLoading }
+        }
+        let answers = listener.answers.filter { $0.response.url == style }
+        try #require(answers.map { ReaderSchemeHandler.Resource.isMessage($0.response) } == [true, false])
+
+        let navigation = Navigation(documentURL: page, grants: grants, messages: MessagePages())
+        navigation.noteLoad(of: style)
+        for answer in answers { _ = await LinkDecider(navigation: navigation).decidePolicy(for: answer) }
+        #expect(navigation.isMessage == true)
+    }
+
+    /// Lets a page go anywhere, and keeps what WebKit asks about.
+    private final class Listener: WebPage.NavigationDeciding {
+        var answers: [WebPage.NavigationResponse] = []
+
+        func decidePolicy(for response: WebPage.NavigationResponse) async -> WKNavigationResponsePolicy {
+            answers.append(response)
+            return .allow
+        }
+    }
+
     /// By then the reader's last answer for the file is a message, in place of its source, or for its page at a heading.
     /// WebKit on iOS 26 still shows the document, by the answer it has kept for that address, and doesn't ask for the
     /// file again. On macOS 27 it does.
