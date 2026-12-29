@@ -22,6 +22,8 @@ import WebKit
             try Data("# Lychees\n\n\(links)\n\n<p id=\"end\">Kiwi grove</p>\n".utf8).write(
                 to: folder.appending(path: name))
         }
+        try Data("<!doctype html><a href=\"#end\">end</a><p id=\"end\">Kiwi grove</p>\n".utf8).write(
+            to: folder.appending(path: "Page.html"))
         try Data([0x50, 0x4B, 0x05, 0x06]).write(to: folder.appending(path: "archive.zip"))
         // Eight packets of a film without a picture. WebKit shows neither that nor a file of Photoshop's.
         let packet = Data([0x47, 0x1F, 0xFF, 0x10]) + Data(repeating: 0xFF, count: 184)
@@ -99,6 +101,22 @@ import WebKit
         reader.page.load(try #require(reader.page.backForwardList.forwardList.first))
         try await wait("the page is at its end again") { reader.canGoBack && !reader.page.isLoading }
         try await expectDocument("Notes", in: reader)
+    }
+
+    /// By then the reader's last answer for the file is the message in place of its source. WebKit on iOS 26 still shows
+    /// the document, as it has kept it: it asks about that answer, but not for the file. On macOS 27 it asks for the file.
+    @Test func aDocumentStaysOneOnceItsSourceIsAMessage() async throws {
+        let reader = try await open("Page.html")
+        try await follow("#end", in: reader)
+        try lock("Page.html")
+        try await reader.showSource(true)
+        try await expectMessage(in: reader)
+        try await goBack(in: reader)
+        if try await showsMessage(in: reader) {
+            try await expectMessage(in: reader)
+        } else {
+            try await expectDocument("Page", headings: [], in: reader)
+        }
     }
 
     /// The page shown can stop the load of another, or of itself, once the reader has answered that with a message. An
@@ -199,8 +217,10 @@ import WebKit
 
     // MARK: Helpers
 
-    private func open(grants: FolderGrants = FolderGrants(defaultsKey: nil)) async throws -> Reader {
-        let reader = Reader(documentURL: folder.appending(path: "Notes.md"), grants: grants)
+    private func open(_ name: String = "Notes.md", grants: FolderGrants = FolderGrants(defaultsKey: nil)) async throws
+        -> Reader
+    {
+        let reader = Reader(documentURL: folder.appending(path: name), grants: grants)
         try await reader.load()
         return reader
     }
@@ -238,11 +258,13 @@ import WebKit
             "document.forms[0].requestSubmit(); return true", contentWorld: .defaultClient)
     }
 
-    private func expectDocument(_ name: String, in reader: Reader) async throws {
+    private func expectDocument(_ name: String, headings: [String] = ["Lychees"], in reader: Reader) async throws {
         #expect(try await !showsMessage(in: reader), "\(name) shows")
         #expect(reader.shownName == name && reader.shownFile != nil && reader.hasSource, "\(name) is a document")
-        for _ in 0..<50 where reader.headings.isEmpty { try await Task.sleep(for: .milliseconds(100)) }
-        #expect(reader.headings.map(\.text) == ["Lychees"], "with its heading")
+        for _ in 0..<50 where reader.headings.count < headings.count {
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        #expect(reader.headings.map(\.text) == headings, "with its headings")
     }
 
     private func expectMessage(in reader: Reader) async throws {

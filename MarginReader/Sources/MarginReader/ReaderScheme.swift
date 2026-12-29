@@ -111,7 +111,7 @@ struct ReaderSchemeHandler: URLSchemeHandler {
                         throw error
                     }
                     if asPage, url.host() == ReaderScheme.fileHost {
-                        messages.record(ReaderScheme.file(for: url), isMessage: resource.isMessage)
+                        messages.record(url, isMessage: resource.isMessage)
                     }
                     let response = URLResponse(
                         url: url, mimeType: resource.mimeType, expectedContentLength: resource.data.count,
@@ -301,23 +301,25 @@ final class Gate: Sendable {
     func close() { closed.withLock { $0 = true } }
 }
 
-/// Whether the page of each file, the last time a link led to it, was a message in place of the file.
+/// Whether each page, the last time the reader answered for it, was a message in place of its file. It goes by the
+/// address, as a document and its source can have had different answers.
 final class MessagePages: Sendable {
-    private let files = Mutex<[URL: Bool]>([:])
+    /// By the file, then by the page's ``ReaderScheme/resourceKey(_:)``.
+    private let answers = Mutex<[URL: [String: Bool]]>([:])
 
-    func record(_ file: URL, isMessage: Bool) {
-        let file = file.standardizedFileURL
-        files.withLock { $0[file] = isMessage }
+    func record(_ page: URL, isMessage: Bool) {
+        answers.withLock { $0[Self.file(of: page), default: [:]][ReaderScheme.resourceKey(page)] = isMessage }
     }
 
-    func contains(_ file: URL) -> Bool {
-        let file = file.standardizedFileURL
-        return files.withLock { $0[file] == true }
+    func contains(_ page: URL) -> Bool {
+        answers.withLock { $0[Self.file(of: page)]?[ReaderScheme.resourceKey(page)] == true }
     }
 
-    /// Whether the page of `file` was the file, and not a message or no page at all.
-    func hasShown(_ file: URL) -> Bool {
-        let file = file.standardizedFileURL
-        return files.withLock { $0[file] == false }
+    /// Whether a page of the file `page` names was the file, and not a message or no page at all. A script can give its
+    /// page an address the reader has never answered for, such as one with a query.
+    func hasShownFile(of page: URL) -> Bool {
+        answers.withLock { $0[Self.file(of: page)]?.values.contains(false) == true }
     }
+
+    private static func file(of page: URL) -> URL { ReaderScheme.file(for: page).standardizedFileURL }
 }

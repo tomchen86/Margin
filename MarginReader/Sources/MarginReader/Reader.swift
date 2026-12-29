@@ -711,7 +711,7 @@ struct LinkDecider: WebPage.NavigationDeciding {
         // whether the folder exists (LOCALFILES-8.1). A page that frames itself is a file the reader has shown.
         if let target = action.target, !target.isMainFrame {
             let isThePages = action.request.mainDocumentURL.map { ReaderScheme.sameResource($0, url) } ?? false
-            return isThePages && !navigation.messages.hasShown(ReaderScheme.file(for: url)) ? .cancel : .allow
+            return isThePages && !navigation.messages.hasShownFile(of: url) ? .cancel : .allow
         }
         guard url.scheme == ReaderScheme.name else {
             if url.scheme == "about" {
@@ -775,10 +775,9 @@ struct LinkDecider: WebPage.NavigationDeciding {
         guard let url = response.response.url, url.host() == ReaderScheme.fileHost,
             let load = navigation.lastLoad.url, ReaderScheme.sameResource(load, url)
         else { return .allow }
-        let file = ReaderScheme.file(for: url)
-        navigation.isMessage = navigation.messages.contains(file)
+        navigation.isMessage = navigation.messages.contains(url)
         if response.canShowMimeType { return .allow }
-        let message = ReaderScheme.pageURL(for: file, query: ReaderScheme.unshowableQuery)
+        let message = ReaderScheme.pageURL(for: ReaderScheme.file(for: url), query: ReaderScheme.unshowableQuery)
         if navigation.lastLoad.isNewPage {
             navigation.tappedForNewWindow = navigation.pending?.isTap == true ? message : nil
             navigation.loadInPlace?(message)
