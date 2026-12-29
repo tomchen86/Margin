@@ -187,7 +187,14 @@ struct DocumentView: View {
     /// Asks the owner for a folder in an alert, whose `Choose Folder` opens the folder picker.
     private func ask(_ request: FolderRequest) {
         folderRequest = request
-        isAskingForFolder = true
+        // SwiftUI drops an alert that meets something else coming up, and shows none until this has been false again.
+        // After a tap on the button it sees that; after one on a link it mostly doesn't, and the alert still stays away.
+        if isAskingForFolder, !place.isCovered {
+            isAskingForFolder = false
+            Task { isAskingForFolder = true }
+        } else {
+            isAskingForFolder = true
+        }
     }
 
     /// Whether the alert for a folder shows. One asked for just as a page's question comes up waits for the
@@ -316,6 +323,9 @@ private final class DocumentPlace {
 
     /// Whether the share sheet shows, or comes or goes, which `ShareLink` doesn't say.
     var isSharing: Bool { controller?.presentedViewController is UIActivityViewController }
+
+    /// Whether anything shows over the document in its window: an alert, a sheet, or a menu.
+    var isCovered: Bool { controller?.presentedViewController != nil }
 
     /// The window ``show(_:)`` shows an alert in.
     private var alertWindow: UIWindow?
