@@ -33,7 +33,7 @@ import WebKit
     @Test func aHeadingInThePlaceOfAMessageIsNone() async throws {
         let reader = try await open()
         try await follow("archive.zip", in: reader)
-        #expect(reader.shownFile == nil && !reader.hasSource && reader.headings.isEmpty, "a message")
+        try await expectMessage(in: reader)
         try await goBack(in: reader)
         try await expectDocument("Notes", in: reader)
         // It adds a page to go back to, in the place the message had.
@@ -56,6 +56,49 @@ import WebKit
             try await follow(heading, in: reader)
             try await expectDocument("Notes", in: reader)
         }
+    }
+
+    /// `Notes.md` and `Notes.md#end` are two places on one page. WebKit goes from one to the other without a new page,
+    /// also once the page has been read anew at one of them.
+    @Test func aMessageIsOneWhereverOnItsPageTheOwnerIs() async throws {
+        let reader = try await open()
+        try await follow("#end", in: reader)
+        try await follow("Other.md", in: reader)
+        try await goBack(in: reader)
+        try lock("Notes.md")
+        // As WebKit does when it has let go of the page by the time the owner is back.
+        try await reader.reload()
+        try await expectMessage(in: reader)
+        try await goBack(in: reader)
+        try await expectMessage(in: reader)
+        // WebKit brings the page back at its top, where it hadn't come.
+        for (item, name) in [(reader.page.backForwardList.forwardList.last, "Other"), (nil, "Notes")] {
+            reader.page.load(try #require(item ?? reader.page.backForwardList.backList.first))
+            try await wait("\(name) is back") { reader.shownName == name && !reader.page.isLoading }
+        }
+        try await expectMessage(in: reader)
+
+        try unlock("Notes.md")
+        try await tryAgain(in: reader)
+        try await wait("Try Again shows what there is") { reader.shownFile != nil }
+        try await expectDocument("Notes", in: reader)
+        try await follow("Other.md", in: reader)
+        try await goBack(in: reader)
+        try await expectDocument("Notes", in: reader)
+    }
+
+    @Test func aDocumentIsOneWhereverOnItsPageTheOwnerIs() async throws {
+        let reader = try await open()
+        try await follow("#end", in: reader)
+        try lock("Notes.md")
+        try await reader.reload()
+        try await goBack(in: reader)
+        try unlock("Notes.md")
+        try await reader.reload()
+        try await expectDocument("Notes", in: reader)
+        reader.page.load(try #require(reader.page.backForwardList.forwardList.first))
+        try await wait("the page is at its end again") { reader.canGoBack && !reader.page.isLoading }
+        try await expectDocument("Notes", in: reader)
     }
 
     /// The page shown can stop the load of another, or of itself, once the reader has answered that with a message. An
@@ -133,9 +176,8 @@ import WebKit
             "document.body.style.height = '5000px'; scrollTo(0, 2000); return true", contentWorld: .defaultClient)
         try await Task.sleep(for: .milliseconds(200))
 
-        try FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: file.path)
-        _ = try await reader.page.callJavaScript(
-            "document.forms[0].requestSubmit(); return true", contentWorld: .defaultClient)
+        try unlock(name)
+        try await tryAgain(in: reader)
         try await wait("Try Again shows what there is") {
             name == "Other.md" ? reader.shownFile != nil : reader.page.url?.query() == ReaderScheme.unshowableQuery
         }
@@ -168,6 +210,11 @@ import WebKit
         try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: folder.appending(path: name).path)
     }
 
+    private func unlock(_ name: String) throws {
+        try FileManager.default.setAttributes(
+            [.posixPermissions: 0o644], ofItemAtPath: folder.appending(path: name).path)
+    }
+
     /// Clicks the page's link to `address`, and waits for the page it leads to.
     private func follow(_ address: String, in reader: Reader) async throws {
         let pages = reader.page.backForwardList.backList.count
@@ -186,10 +233,26 @@ import WebKit
         }
     }
 
+    private func tryAgain(in reader: Reader) async throws {
+        _ = try await reader.page.callJavaScript(
+            "document.forms[0].requestSubmit(); return true", contentWorld: .defaultClient)
+    }
+
     private func expectDocument(_ name: String, in reader: Reader) async throws {
+        #expect(try await !showsMessage(in: reader), "\(name) shows")
         #expect(reader.shownName == name && reader.shownFile != nil && reader.hasSource, "\(name) is a document")
         for _ in 0..<50 where reader.headings.isEmpty { try await Task.sleep(for: .milliseconds(100)) }
         #expect(reader.headings.map(\.text) == ["Lychees"], "with its heading")
+    }
+
+    private func expectMessage(in reader: Reader) async throws {
+        #expect(try await showsMessage(in: reader), "a message shows")
+        #expect(reader.shownFile == nil && !reader.hasSource && reader.headings.isEmpty, "a message has no commands")
+    }
+
+    private func showsMessage(in reader: Reader) async throws -> Bool {
+        try await reader.page.callJavaScript(
+            "return document.querySelector('p.message') !== null", contentWorld: .defaultClient) as? Bool ?? false
     }
 
     /// Waits up to 10 s for `condition`, and for the reader to take note.

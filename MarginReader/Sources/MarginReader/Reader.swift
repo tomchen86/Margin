@@ -66,9 +66,10 @@ public final class Reader {
     let navigation: Navigation
     /// The waits for the pages the owner asked for, in turn (``endSilence(onArrivalOf:if:)``).
     @ObservationIgnored private var arrivals: [Task<Void, any Error>] = []
-    /// The places in the history whose page is a message. A document, or a heading of one, can come to have a message's
-    /// file, address, and number of pages before it, but never its place. They are WebKit's own items: on iOS 26
-    /// `WebPage` gives one of its items a new ID each time it is asked.
+    /// Whether the page is a message, wherever on it the owner goes: that changes only as a page comes.
+    @ObservationIgnored private var isMessage = false
+    /// The places in the history whose page is a message, for a page that WebKit brings back without asking the reader.
+    /// They are WebKit's own items: on iOS 26 `WebPage` gives one of its items a new ID each time it is asked.
     @ObservationIgnored private let messages = NSHashTable<WKBackForwardListItem>.weakObjects()
 
     public convenience init(documentURL: URL) {
@@ -499,9 +500,9 @@ public final class Reader {
         else { return }
         let file = ReaderScheme.file(for: url)
         let isDocument = isPage(file)
+        notePlace()
         let shown = Shown(
-            page: url, file: isDocument ? documentURL : file,
-            isMessage: messages.contains(pageDelegate.webView?.backForwardList.currentItem),
+            page: url, file: isDocument ? documentURL : file, isMessage: isMessage,
             isSource: url.query() == ReaderScheme.sourceQuery)
         if shown != self.shown { self.shown = shown }
         let canGoBack = !page.backForwardList.backList.isEmpty
@@ -516,12 +517,16 @@ public final class Reader {
         readHeadings(of: url)
     }
 
-    /// Notes whether the page that has just taken the place of the one before it is a message, at its place in the
-    /// history, unless WebKit has brought it back as it was, which it does without asking the reader.
+    /// Notes whether the page that has just taken the place of the one before it is a message: by the reader's answer, or
+    /// by its place in the history if WebKit has brought it back as it was, which it does without asking the reader.
     private func noteMessage() {
-        guard let isMessage = navigation.isMessage, let place = pageDelegate.webView?.backForwardList.currentItem else {
-            return
-        }
+        isMessage = navigation.isMessage ?? messages.contains(pageDelegate.webView?.backForwardList.currentItem)
+        notePlace()
+    }
+
+    /// Notes the place in the history the owner is at, which can be another one on the same page, such as a heading.
+    private func notePlace() {
+        guard let place = pageDelegate.webView?.backForwardList.currentItem else { return }
         if isMessage { messages.add(place) } else { messages.remove(place) }
     }
 
