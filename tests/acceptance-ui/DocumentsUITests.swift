@@ -91,7 +91,7 @@ final class DocumentsUITests: XCTestCase {
         ])
         for name in ["Settings", "Setup", "Letter"] {
             let cell = browser.cell(name)
-            XCTAssertTrue(cell.waitForExistence(timeout: 30))
+            XCTAssertTrue(cell.appears(within: 30))
             XCTAssertFalse(cell.isEnabled, "the browser shows \(name) as unavailable")
         }
         browser.cell("Settings").tap()
@@ -109,11 +109,11 @@ final class DocumentsUITests: XCTestCase {
         XCTAssertEqual(before.count, 4, "two files, a folder, and the image in it")
         browser.open("Notes")
         XCTAssertTrue(browser.readerShows("Olive orchard"))
-        browser.close()
+        browser.closeToTheBrowser()
         browser.open("Other")
         XCTAssertTrue(browser.readerShows("Papaya orchard"))
-        browser.close()
-        XCTAssertTrue(browser.cell("Notes").waitForExistence(timeout: 30), "back in the document browser")
+        browser.closeToTheBrowser()
+        XCTAssertTrue(browser.cell("Notes").appears(within: 30), "back in the document browser")
         XCTAssertEqual(try browser.snapshot(), before, "same files, contents, and modification dates")
     }
 
@@ -123,12 +123,12 @@ final class DocumentsUITests: XCTestCase {
         XCTAssertTrue(browser.readerShows("Quince orchard"))
         let title = browser.app.navigationBars.descendants(matching: .any)
             .matching(NSPredicate(format: "label BEGINSWITH 'Notes'")).firstMatch
-        XCTAssertTrue(title.waitForExistence(timeout: 5), "the title names the file")
+        XCTAssertTrue(title.appears(within: 5), "the title names the file")
         title.tap()
         let fileAction = browser.app.descendants(matching: .any)
             .matching(NSPredicate(format: "label IN %@", ["Rename", "Move", "Duplicate"])).firstMatch
         XCTAssertFalse(
-            fileAction.waitForExistence(timeout: 3),
+            fileAction.appears(within: 3),
             "the title offers no Rename, Move, or Duplicate, but shows \(fileAction.label)")
     }
 
@@ -140,15 +140,18 @@ final class DocumentsUITests: XCTestCase {
         let browser = try DocumentBrowser.files(["Locked.md": "# Locked\n\nLychee orchard\n"])
         browser.launchOpening("Locked.md")
         XCTAssertTrue(browser.readerShows("Lychee orchard"), "the reader shows Locked.md")
+        let contents = browser.app.buttons["Contents"].firstMatch
+        XCTAssertTrue(contents.appears(within: 10), "with Contents for its heading")
         browser.choose("View Source")
         XCTAssertTrue(browser.readerShows("# Locked"), "then its source")
+        XCTAssertTrue(contents.disappears(within: 10), "which has none")
         try browser.lock("Locked.md")
         browser.choose("View Rendered")
         browser.assertCantOpen("Locked.md", because: DocumentBrowser.noPermission)
         XCTAssertTrue(
             browser.app.navigationBars.staticTexts["Locked"].firstMatch.exists, "under the document's title")
         XCTAssertFalse(
-            browser.anyAccessOffer.waitForExistence(timeout: 3), "and offers no folder access, which would not help")
+            browser.anyAccessOffer.appears(within: 3), "and offers no folder access, which would not help")
 
         browser.tryAgain.tap()
         Thread.sleep(forTimeInterval: 3)
@@ -159,12 +162,11 @@ final class DocumentsUITests: XCTestCase {
         XCTAssertTrue(browser.readerShows("Lychee orchard"), "Try Again shows the document, which can be read now")
         XCTAssertFalse(browser.readerShows("can’t open", timeout: 1), "in place of the message")
         XCTAssertFalse(browser.readerShows("# Locked", timeout: 1), "rendered, as the owner chose")
-        XCTAssertTrue(
-            browser.app.buttons["Contents"].firstMatch.waitForExistence(timeout: 10), "with Contents for its heading")
+        XCTAssertTrue(contents.appears(within: 10), "with Contents for its heading")
         XCTAssertFalse(browser.app.buttons["Go Back"].exists, "and no Go Back to the message")
         browser.app.buttons["More"].firstMatch.tap()
         let share = browser.app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Share'")).firstMatch
-        XCTAssertTrue(share.waitForExistence(timeout: 5), "with Share")
+        XCTAssertTrue(share.appears(within: 5), "with Share")
         let source = browser.app.buttons["View Source"].firstMatch
         XCTAssertTrue(source.exists, "and View Source")
 
@@ -214,7 +216,7 @@ final class DocumentsUITests: XCTestCase {
             arguments: DocumentBrowser.deviceSandbox)
         browser.launchOpening("Trips/Notes/Page.html")
         XCTAssertTrue(browser.readerShows("Kumquat orchard"), "the reader shows Page.html")
-        XCTAssertTrue(browser.accessOffer.waitForExistence(timeout: 30), "the page offers access")
+        XCTAssertTrue(browser.accessOffer.appears(within: 30), "the page offers access")
         server.holdPictureBack()
         browser.accessOffer.tap()
         browser.tapInAlert("Choose Folder")
@@ -234,19 +236,19 @@ final class DocumentsUITests: XCTestCase {
         ])
         browser.launchOpening("Page.html")
         let loaded = browser.app.timeOfLoading
-        XCTAssertTrue(loaded.waitForExistence(timeout: 30), "the reader shows Page.html")
+        XCTAssertTrue(loaded.appears(within: 30), "the reader shows Page.html")
         let before = loaded.label
         browser.app.visitTheHomeScreen()
-        XCTAssertTrue(loaded.waitForExistence(timeout: 30), "back in Margin, the reader shows the page")
+        XCTAssertTrue(loaded.appears(within: 30), "back in Margin, the reader shows the page")
 
         browser.app.buttons["More"].firstMatch.tap()
         let share = browser.app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Share'")).firstMatch
-        XCTAssertTrue(share.waitForExistence(timeout: 5), "the More menu offers Share")
+        XCTAssertTrue(share.appears(within: 5), "the More menu offers Share")
         share.tap()
         browser.assertShareSheetOpens()
         browser.closeShareSheet()
-        XCTAssertTrue(loaded.waitForExistence(timeout: 10), "with the share sheet closed, the reader shows the page")
-        XCTAssertEqual(loaded.label, before, "as it was, not loaded anew")
+        XCTAssertTrue(loaded.appears(within: 10), "with the share sheet closed, the reader shows the page")
+        browser.app.assertNotLoadedAnew(before)
         XCTAssertTrue(server.hears("/before/silent", within: 10), "and its script goes on")
     }
 
@@ -255,30 +257,32 @@ final class DocumentsUITests: XCTestCase {
     func test_DOCUMENTS_19_1_leadsBackAtFullHeight() throws {
         try skipOnIPad()
         let browser = try DocumentBrowser.launch(with: ["Trips/Notes/Trip.md": "# Trip\n\nLychee orchard\n"])
-        XCTAssertTrue(browser.cell("Trips").waitForExistence(timeout: 30), "the browser lists Trips")
+        XCTAssertTrue(browser.cell("Trips").appears(within: 30), "the browser lists Trips")
         browser.pullUp()
         for _ in 1...3 {
             browser.cell("Trips").tap()
-            XCTAssertTrue(browser.cell("Notes").waitForExistence(timeout: 10), "Trips opens and lists Notes")
+            XCTAssertTrue(browser.cell("Notes").appears(within: 10), "Trips opens and lists Notes")
+            XCTAssertTrue(browser.cell("Trips").disappears(within: 5), "in place of the folder before")
             browser.tapBackArrow()
-            XCTAssertTrue(browser.cell("Trips").waitForExistence(timeout: 5), "one tap on the arrow leads back")
+            XCTAssertTrue(browser.cell("Trips").appears(within: 5), "one tap on the arrow leads back")
+            XCTAssertTrue(browser.cell("Notes").disappears(within: 5), "in place of Trips")
         }
     }
 
     func test_DOCUMENTS_19_1_leadsBackOnceADocumentHasClosed() throws {
         try skipOnIPad()
         let browser = try DocumentBrowser.launch(with: ["Trips/Notes/Trip.md": "# Trip\n\nLychee orchard\n"])
-        XCTAssertTrue(browser.cell("Trips").waitForExistence(timeout: 30), "the browser lists Trips")
+        XCTAssertTrue(browser.cell("Trips").appears(within: 30), "the browser lists Trips")
         browser.pullUp()
         browser.cell("Trips").tap()
-        XCTAssertTrue(browser.cell("Notes").waitForExistence(timeout: 10), "Trips opens and lists Notes")
+        XCTAssertTrue(browser.cell("Notes").appears(within: 10), "Trips opens and lists Notes")
+        XCTAssertTrue(browser.cell("Trips").disappears(within: 5), "in place of the folder before")
         browser.cell("Notes").tap()
         browser.open("Trip")
         XCTAssertTrue(browser.readerShows("Lychee orchard"), "the reader shows Trip.md")
-        browser.close()
-        XCTAssertTrue(browser.app.webViews.firstMatch.waitForNonExistence(timeout: 10), "the document closes")
+        browser.closeToTheBrowser()
         browser.tapBackArrow()
-        XCTAssertTrue(browser.cell("Notes").waitForExistence(timeout: 5), "one tap on the arrow leads back to Trips")
+        XCTAssertTrue(browser.cell("Notes").appears(within: 5), "one tap on the arrow leads back to Trips")
     }
 
     /// Goes back to the document browser, changes the file at `path`, which the page has read, and checks that the page
@@ -289,7 +293,7 @@ final class DocumentsUITests: XCTestCase {
     ) throws {
         browser.close(file: file, line: line)
         XCTAssertTrue(
-            browser.app.webViews.firstMatch.waitForNonExistence(timeout: 10), "the document closes", file: file,
+            browser.app.webViews.firstMatch.disappears(within: 10), "the document closes", file: file,
             line: line)
         try Data("after".utf8).write(to: browser.folder.appending(path: path))
         continueAfterFailure = true
@@ -318,7 +322,7 @@ final class DocumentsUITests: XCTestCase {
         let browser = try DocumentBrowser.launch(with: files)
         for path in files.keys.sorted() {
             let cell = browser.cell(String(path.prefix { $0 != "." }))
-            XCTAssertTrue(cell.waitForExistence(timeout: 30), "the browser lists \(path)", file: file, line: line)
+            XCTAssertTrue(cell.appears(within: 30), "the browser lists \(path)", file: file, line: line)
             XCTAssertTrue(cell.isEnabled, "the browser offers \(path)", file: file, line: line)
         }
         browser.open(name, file: file, line: line)

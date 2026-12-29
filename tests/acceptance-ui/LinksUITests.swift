@@ -69,11 +69,11 @@ final class LinksUITests: XCTestCase {
             "Notes.md": "# Notes\n\nLychee orchard: [the other one](Other.md)\n",
             "Other.md": "# Other\n\nMango orchard\n",
         ])
-        XCTAssertFalse(goBack(in: browser).exists, "no Go Back on the first page")
+        XCTAssertFalse(goBack(in: browser).appears(within: 1), "no Go Back on the first page")
         tapLink("the other one", in: browser)
         XCTAssertTrue(browser.readerShows("Mango orchard"), "the reader shows Other.md")
         assertTitle("Other", in: browser)
-        XCTAssertTrue(goBack(in: browser).waitForExistence(timeout: 10), "Go Back appears")
+        XCTAssertTrue(goBack(in: browser).appears(within: 10), "Go Back appears")
         goBack(in: browser).tap()
         XCTAssertTrue(browser.readerShows("Lychee orchard"), "back on Notes.md")
         assertTitle("Notes", notNaming: "Other", in: browser)
@@ -90,7 +90,7 @@ final class LinksUITests: XCTestCase {
         XCTAssertTrue(browser.readerShows("Kumquat orchard"), "the reader shows Page.html")
         XCTAssertTrue(browser.readerShows("Pomelo"), "as an HTML document, whose script runs")
         assertTitle("Page", in: browser)
-        XCTAssertTrue(goBack(in: browser).waitForExistence(timeout: 10), "Go Back appears")
+        XCTAssertTrue(goBack(in: browser).appears(within: 10), "Go Back appears")
         goBack(in: browser).tap()
         XCTAssertTrue(browser.readerShows("Lychee orchard"), "back on Notes.md")
         assertTitle("Notes", notNaming: "Page", in: browser)
@@ -101,11 +101,11 @@ final class LinksUITests: XCTestCase {
         let browser = try openPage(
             #"<p>Kumquat orchard: <a href="Other.md">the other one</a></p>"#,
             with: ["Other.md": "# Other\n\nMango orchard\n"])
-        XCTAssertFalse(goBack(in: browser).exists, "no Go Back on the first page")
+        XCTAssertFalse(goBack(in: browser).appears(within: 1), "no Go Back on the first page")
         tapLink("the other one", in: browser)
         XCTAssertTrue(browser.readerShows("Mango orchard"), "the reader shows Other.md")
         assertTitle("Other", in: browser)
-        XCTAssertTrue(goBack(in: browser).waitForExistence(timeout: 10), "Go Back appears")
+        XCTAssertTrue(goBack(in: browser).appears(within: 10), "Go Back appears")
         goBack(in: browser).tap()
         XCTAssertTrue(browser.readerShows("Kumquat orchard"), "back on Page.html")
         assertTitle("Page", notNaming: "Other", in: browser)
@@ -118,7 +118,7 @@ final class LinksUITests: XCTestCase {
             "Other.md": "# Other\n\nMango orchard\n",
         ])
         tapLink("the end", in: browser)
-        XCTAssertTrue(goBack(in: browser).waitForExistence(timeout: 10), "Go Back appears")
+        XCTAssertTrue(goBack(in: browser).appears(within: 10), "Go Back appears")
         goBack(in: browser).tap()
         assertNoGoBack(in: browser)
         tapLink("the other one", in: browser)
@@ -174,9 +174,11 @@ final class LinksUITests: XCTestCase {
         XCTAssertTrue(browser.readerShows("Lychee orchard"))
         tapLink("the text", in: browser)
         XCTAssertTrue(browser.readerShows("Plain papaya notes"), "a text file shows as its text")
+        assertTitle("notes", in: browser)
         goBack(in: browser).tap()
         tapLink("the data", in: browser)
         XCTAssertTrue(browser.readerShows(#""fruit": "Guava grove""#), "a JSON file shows as its text")
+        assertTitle("data", in: browser)
         goBack(in: browser).tap()
         tapLink("the photo", in: browser)
         let image = browser.app.webViews.images.firstMatch
@@ -184,10 +186,11 @@ final class LinksUITests: XCTestCase {
         XCTAssertEqual(
             XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: shown, object: nil)], timeout: 30), .completed,
             "an image shows as WebKit shows it")
+        assertTitle("photo", in: browser)
         goBack(in: browser).tap()
         tapLink("the archive", in: browser)
         XCTAssertTrue(browser.readerShows("Margin can’t show “archive.zip”."), "any other file gets a message")
-        XCTAssertTrue(goBack(in: browser).waitForExistence(timeout: 10), "with Go Back")
+        XCTAssertTrue(goBack(in: browser).appears(within: 10), "with Go Back")
     }
 
     func test_LINKS_5_2_showsALinkedSVGAsAnImage() throws {
@@ -200,7 +203,7 @@ final class LinksUITests: XCTestCase {
         // Without a viewport tag of its own, WebKit lays the drawing out at a desktop width and scales
         // it down to the page, so it is narrower than its 200 points.
         let image = browser.app.webViews.images["diagram"].firstMatch
-        XCTAssertTrue(image.waitForExistence(timeout: 30), "the SVG file shows as an image")
+        XCTAssertTrue(image.appears(within: 30), "the SVG file shows as an image")
         XCTAssertFalse(browser.readerShows("<svg", timeout: 1), "not as its XML")
     }
 
@@ -208,6 +211,7 @@ final class LinksUITests: XCTestCase {
         let browser = try openNotes(["Notes.md": "# Notes\n\nLychee orchard: [nothing](missing.md)\n"])
         tapLink("nothing", in: browser)
         XCTAssertTrue(browser.readerShows("Margin can’t find “missing.md”."), "the reader says the file is missing")
+        XCTAssertTrue(goBack(in: browser).appears(within: 10), "with Go Back")
         goBack(in: browser).tap()
         XCTAssertTrue(browser.readerShows("Lychee orchard"), "Go Back returns to the document")
     }
@@ -218,14 +222,14 @@ final class LinksUITests: XCTestCase {
         let browser = try openTrip()
         tapLink("day one", in: browser)
         browser.assertAsksForAccess(to: "Day 1.md", saying: DocumentBrowser.linkMessage(naming: "Trips"))
-        XCTAssertFalse(browser.anyAccessOffer.exists, "the alert asks, not a button")
+        XCTAssertFalse(browser.anyAccessOffer.appears(within: 1), "the alert asks, not a button")
         browser.tapInAlert("Choose Folder")
         browser.goInPicker(to: "Trips", listing: "Days")
         browser.chooseFolderInPicker()
         XCTAssertTrue(browser.readerShows("Mango orchard"), "once granted, the reader shows Day 1.md")
         assertTitle("Day 1", in: browser)
-        XCTAssertFalse(browser.anyAccessOffer.exists, "with nothing more to ask for")
-        XCTAssertTrue(goBack(in: browser).waitForExistence(timeout: 10), "with Go Back")
+        XCTAssertFalse(browser.anyAccessOffer.appears(within: 1), "with nothing more to ask for")
+        XCTAssertTrue(goBack(in: browser).appears(within: 10), "with Go Back")
         goBack(in: browser).tap()
         XCTAssertTrue(browser.readerShows("Lychee orchard"), "Go Back returns to Trip.md")
         assertNoGoBack(in: browser)
@@ -279,11 +283,11 @@ final class LinksUITests: XCTestCase {
 
     func test_LINKS_17_1_keepsALinksAlertApartFromThePagesButton() throws {
         let browser = try openTrip(showing: "![photo](images/photo.png)")
-        XCTAssertTrue(browser.anyAccessOffer.waitForExistence(timeout: 30), "the page offers access for its photo")
+        XCTAssertTrue(browser.anyAccessOffer.appears(within: 30), "the page offers access for its photo")
         tapLink("day one", in: browser)
         browser.assertAsksForAccess(to: "Day 1.md", saying: DocumentBrowser.linkMessage(naming: "Trips"))
         browser.tapInAlert("Cancel")
-        XCTAssertTrue(browser.anyAccessOffer.waitForExistence(timeout: 10), "the button is still there")
+        XCTAssertTrue(browser.anyAccessOffer.appears(within: 10), "the button is still there")
         browser.anyAccessOffer.tap()
         // Notes holds Trip.md and the photo. Trips, which the link needs, is not the page's to ask for.
         browser.assertAsksForAccess(to: "Notes", saying: DocumentBrowser.pageMessage(naming: "Notes"))
@@ -294,15 +298,16 @@ final class LinksUITests: XCTestCase {
         browser.goInPicker(to: "Trips", listing: "Days")
         browser.chooseFolderInPicker()
         XCTAssertTrue(browser.readerShows("Mango orchard"), "once granted, the reader shows Day 1.md")
+        XCTAssertTrue(goBack(in: browser).appears(within: 10), "with Go Back")
         goBack(in: browser).tap()
         XCTAssertTrue(browser.readerShows("Lychee orchard"), "Go Back returns to Trip.md")
         XCTAssertTrue(browser.readerShowsImage("photo"), "which shows its photo now, as Trips holds that too")
-        XCTAssertFalse(browser.anyAccessOffer.waitForExistence(timeout: 5), "with nothing more to ask for")
+        XCTAssertTrue(browser.anyAccessOffer.staysAway(for: 5), "with nothing more to ask for")
     }
 
     func test_LINKS_17_1_aFolderFromTheButtonServesACancelledLinkAndOpensNothing() throws {
         let browser = try openTrip(showing: "![photo](images/photo.png)")
-        XCTAssertTrue(browser.anyAccessOffer.waitForExistence(timeout: 30), "the page offers access for its photo")
+        XCTAssertTrue(browser.anyAccessOffer.appears(within: 30), "the page offers access for its photo")
         tapLink("day one", in: browser)
         browser.assertAsksForAccess(to: "Day 1.md", saying: DocumentBrowser.linkMessage(naming: "Trips"))
         browser.tapInAlert("Cancel")
@@ -332,14 +337,14 @@ final class LinksUITests: XCTestCase {
         // The folder is granted now, so there is none left to ask for.
         browser.assertCantOpen("Day 1.md", because: DocumentBrowser.noPermission)
         assertTitle("Day 1", in: browser)
-        XCTAssertFalse(browser.anyAccessOffer.exists, "no button offers access")
+        XCTAssertFalse(browser.anyAccessOffer.appears(within: 1), "no button offers access")
         XCTAssertFalse(browser.app.alerts.firstMatch.exists, "nor does an alert ask for it")
         try browser.unlock("Trips/Days/Day 1.md")
         browser.tryAgain.tap()
         XCTAssertTrue(browser.readerShows("Mango orchard"), "Try Again shows Day 1.md, which can be read now")
         XCTAssertFalse(browser.readerShows("can’t open", timeout: 1), "in place of the message")
         XCTAssertTrue(
-            browser.app.buttons["Contents"].firstMatch.waitForExistence(timeout: 10), "with Contents for its heading")
+            browser.app.buttons["Contents"].firstMatch.appears(within: 10), "with Contents for its heading")
         goBack(in: browser).tap()
         XCTAssertTrue(browser.readerShows("Lychee orchard"), "one Go Back returns to Trip.md")
         assertNoGoBack(in: browser)
@@ -382,7 +387,7 @@ final class LinksUITests: XCTestCase {
         XCTAssertTrue(browser.readerShows("Lychee orchard"), "the reader still shows Trip.md", file: file, line: line)
         assertTitle("Trip", in: browser, file: file, line: line)
         XCTAssertFalse(
-            browser.anyAccessOffer.waitForExistence(timeout: 5), "no button offers access", file: file, line: line)
+            browser.anyAccessOffer.appears(within: 5), "no button offers access", file: file, line: line)
         XCTAssertFalse(
             browser.app.alerts.firstMatch.exists, "no alert asks before the next tap", file: file, line: line)
         XCTAssertFalse(goBack(in: browser).exists, "there is no Go Back", file: file, line: line)
@@ -410,7 +415,11 @@ final class LinksUITests: XCTestCase {
             "Other.md": "# Other\n\nMango **orchard**\n",
         ])
         tapLink("the other one", in: browser)
+        // The title can change first, and Find would then look through Notes.md.
+        XCTAssertTrue(
+            browser.app.webViews.links["the other one"].firstMatch.disappears(within: 30), "Notes.md gives way")
         assertTitle("Other", in: browser)
+        XCTAssertTrue(browser.readerShows("Mango"), "the reader shows Other.md")
         browser.chooseFind()
         browser.assertFinds("Mango", count: "1 of 1")
     }
@@ -429,18 +438,23 @@ final class LinksUITests: XCTestCase {
             "Other.md": "# Other\n\nMango **orchard**\n",
         ])
         tapLink("the other one", in: browser)
+        XCTAssertTrue(browser.readerShows("Mango"), "the reader shows Other.md")
         assertTitle("Other", in: browser)
+        let contents = browser.app.buttons["Contents"].firstMatch
+        XCTAssertTrue(contents.appears(within: 10), "Other.md has Contents for its heading")
         choose("View Source", in: browser)
         XCTAssertTrue(browser.readerShows("Mango **orchard**"), "the source shows")
+        XCTAssertTrue(contents.disappears(within: 10), "the source has none")
         choose("View Rendered", in: browser)
         let source = browser.app.webViews.staticTexts.matching(NSPredicate(format: "label CONTAINS '**'")).firstMatch
-        XCTAssertTrue(source.waitForNonExistence(timeout: 30), "the rendered page is back")
+        XCTAssertTrue(source.disappears(within: 30), "the source goes")
+        XCTAssertTrue(contents.appears(within: 30), "the rendered page is back")
         choose("View Source", in: browser)
         XCTAssertTrue(browser.readerShows("Mango **orchard**"), "the source shows again")
         goBack(in: browser).tap()
         // The link, not only its words, which the source of Notes.md would show too.
         XCTAssertTrue(
-            browser.app.webViews.links["the other one"].firstMatch.waitForExistence(timeout: 30),
+            browser.app.webViews.links["the other one"].firstMatch.appears(within: 30),
             "one Go Back returns to Notes.md, rendered")
         XCTAssertFalse(source.exists, "no source shows")
         assertTitle("Notes", notNaming: "Other", in: browser)
@@ -470,10 +484,7 @@ final class LinksUITests: XCTestCase {
         browser.assertCantOpen("x.md", because: DocumentBrowser.noPermission)
         XCUIDevice.shared.orientation = .landscapeLeft
         let page = browser.app.webViews.firstMatch
-        let sideways = NSPredicate { _, _ in page.frame.width > page.frame.height }
-        XCTAssertEqual(
-            XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: sideways, object: nil)], timeout: 10), .completed,
-            "the page turns with the phone")
+        assertSideways(page)
         // Its lines break anew once it has turned.
         Thread.sleep(forTimeInterval: 1)
         let title = browser.app.webViews.staticTexts["Margin can’t open “x.md”."].firstMatch.frame.height
@@ -502,6 +513,7 @@ final class LinksUITests: XCTestCase {
         XCTAssertTrue(browser.readerShows("Lychee orchard"), "the reader shows Notes.md")
         tapLink("the archive", in: browser)
         XCTAssertTrue(browser.readerShows("Margin can’t show “archive.zip”."), "the reader can't show the archive")
+        XCTAssertTrue(goBack(in: browser).appears(within: 10), "with Go Back")
         assertMoreOffersOnlyFind(in: browser)
     }
 
@@ -509,14 +521,18 @@ final class LinksUITests: XCTestCase {
         let browser = try openNotes(["Notes.md": "# Notes\n\nLychee orchard: [nothing](missing.md)\n"])
         tapLink("nothing", in: browser)
         XCTAssertTrue(browser.readerShows("Margin can’t find “missing.md”."), "the reader says the file is missing")
+        XCTAssertTrue(goBack(in: browser).appears(within: 10), "with Go Back")
         assertMoreOffersOnlyFind(in: browser)
     }
 
     func test_LINKS_11_2_offersNoShareOrSourceOnACantOpenPage() throws {
         let browser = try openNotes(["Notes.md": "# Notes\n\nLychee orchard\n"])
+        let contents = browser.app.buttons["Contents"].firstMatch
+        XCTAssertTrue(contents.appears(within: 10), "Notes.md has Contents for its heading")
         try browser.lock("Notes.md")
         choose("View Source", in: browser)
         browser.assertCantOpen("Notes.md", because: DocumentBrowser.noPermission)
+        XCTAssertTrue(contents.disappears(within: 10), "the message has none")
         assertMoreOffersOnlyFind(in: browser)
     }
 
@@ -532,21 +548,23 @@ final class LinksUITests: XCTestCase {
         try browser.lock("Notes.md")
         tapLink("back to the notes", in: browser)
         browser.assertCantOpen("Notes.md", because: DocumentBrowser.noPermission)
+        assertTitle("Notes", notNaming: "Other", in: browser)
         assertMoreOffersOnlyFind(in: browser)
         // A tap below the menu closes it.
         browser.app.webViews.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-        XCTAssertTrue(browser.app.buttons["Find"].waitForNonExistence(timeout: 5), "the menu closes")
+        XCTAssertTrue(browser.app.buttons["Find"].disappears(within: 5), "the menu closes")
 
         goBack(in: browser).tap()
         XCTAssertTrue(browser.readerShows("Mango orchard"), "Go Back returns to Other.md")
+        assertTitle("Other", in: browser)
         goBack(in: browser).tap()
         XCTAssertTrue(browser.readerShows("Lychee orchard"), "and then to Notes.md, as it was read before")
         assertNoGoBack(in: browser)
         XCTAssertTrue(
-            browser.app.buttons["Contents"].firstMatch.waitForExistence(timeout: 10), "with Contents for its heading")
+            browser.app.buttons["Contents"].firstMatch.appears(within: 10), "with Contents for its heading")
         browser.app.buttons["More"].firstMatch.tap()
         let share = browser.app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Share'")).firstMatch
-        XCTAssertTrue(share.waitForExistence(timeout: 5), "with Share")
+        XCTAssertTrue(share.appears(within: 5), "with Share")
         XCTAssertTrue(browser.app.buttons["View Source"].exists, "and View Source")
     }
 
@@ -555,10 +573,10 @@ final class LinksUITests: XCTestCase {
         in browser: DocumentBrowser, file: StaticString = #filePath, line: UInt = #line
     ) {
         let more = browser.app.buttons["More"].firstMatch
-        XCTAssertTrue(more.waitForExistence(timeout: 10), "the toolbar has a More menu", file: file, line: line)
+        XCTAssertTrue(more.appears(within: 10), "the toolbar has a More menu", file: file, line: line)
         more.tap()
         XCTAssertTrue(
-            browser.app.buttons["Find"].waitForExistence(timeout: 5), "the More menu offers Find", file: file,
+            browser.app.buttons["Find"].appears(within: 5), "the More menu offers Find", file: file,
             line: line)
         let share = browser.app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Share'")).firstMatch
         XCTAssertFalse(share.exists, "no Share, since the page shows no file", file: file, line: line)
@@ -578,8 +596,17 @@ final class LinksUITests: XCTestCase {
         let message = browser.app.webViews.staticTexts.matching(
             NSPredicate(format: "label CONTAINS %@", "can’t find")
         ).firstMatch
-        XCTAssertTrue(message.waitForExistence(timeout: 30), "the reader says the file is missing")
+        XCTAssertTrue(message.appears(within: 30), "the reader says the file is missing")
+        assertSideways(browser.app.webViews.firstMatch)
         return message.frame.height
+    }
+
+    /// Checks that `page` lies on its side within 10 s, once the phone has turned.
+    private func assertSideways(_ page: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
+        let sideways = NSPredicate { _, _ in page.frame.width > page.frame.height }
+        XCTAssertEqual(
+            XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: sideways, object: nil)], timeout: 10), .completed,
+            "the page turns with the phone", file: file, line: line)
     }
 
     /// Opens Notes.md and follows its link to Other.md, which holds `other`.
@@ -591,6 +618,7 @@ final class LinksUITests: XCTestCase {
             line: line)
         tapLink("the other one", in: browser, file: file, line: line)
         XCTAssertTrue(browser.readerShows("Mango"), "the reader shows Other.md", file: file, line: line)
+        assertTitle("Other", in: browser, file: file, line: line)
         return browser
     }
 
@@ -603,7 +631,7 @@ final class LinksUITests: XCTestCase {
         tapLink("the other one", in: browser)
         XCTAssertTrue(browser.readerShows("Mango orchard"), "the reader shows Other.md")
         assertTitle("Other", in: browser)
-        XCTAssertTrue(goBack(in: browser).waitForExistence(timeout: 10), "Go Back appears")
+        XCTAssertTrue(goBack(in: browser).appears(within: 10), "Go Back appears")
         goBack(in: browser).tap()
         XCTAssertTrue(browser.readerShows("Kumquat orchard"), "back on Page.html")
         assertTitle("Page", notNaming: "Other", in: browser)
@@ -643,7 +671,7 @@ final class LinksUITests: XCTestCase {
         XCTAssertTrue(browser.readerShows("Kumquat orchard"), "the reader shows Page.html")
         tapLink("day one", in: browser)
         browser.assertAsksForAccess(to: "Day 1.md", saying: DocumentBrowser.linkMessage(naming: "Trips"))
-        XCTAssertFalse(browser.anyAccessOffer.exists, "the alert asks, not a button")
+        XCTAssertFalse(browser.anyAccessOffer.appears(within: 1), "the alert asks, not a button")
         browser.tapInAlert("Cancel")
         tapLink("all days", in: browser)
         assertBrowserShows("Days", beside: "Notes", in: browser)
@@ -783,10 +811,10 @@ final class LinksUITests: XCTestCase {
         let folder = browser.cell(name)
         for _ in 1...3 where folder.exists && folder.isHittable {
             folder.tap()
-            if browser.cell(entry).waitForExistence(timeout: 10) { return }
+            if browser.cell(entry).appears(within: 10) { return }
         }
         XCTAssertTrue(
-            browser.cell(entry).waitForExistence(timeout: 30), "\(name) opens and lists \(entry)", file: file,
+            browser.cell(entry).appears(within: 30), "\(name) opens and lists \(entry)", file: file,
             line: line)
     }
 
@@ -796,7 +824,7 @@ final class LinksUITests: XCTestCase {
     ) {
         XCTAssertTrue(
             browser.readerShows("Margin can’t show “\(folder)”."), "the reader says so", file: file, line: line)
-        XCTAssertTrue(goBack(in: browser).waitForExistence(timeout: 10), "with Go Back", file: file, line: line)
+        XCTAssertTrue(goBack(in: browser).appears(within: 10), "with Go Back", file: file, line: line)
         assertAsksForNoAccess(in: browser, file: file, line: line)
     }
 
@@ -820,7 +848,8 @@ final class LinksUITests: XCTestCase {
     private func assertAsksForNoAccess(
         in browser: DocumentBrowser, file: StaticString = #filePath, line: UInt = #line
     ) {
-        XCTAssertFalse(browser.anyAccessOffer.exists, "no button offers access", file: file, line: line)
+        XCTAssertFalse(
+            browser.anyAccessOffer.appears(within: 1), "no button offers access", file: file, line: line)
         XCTAssertFalse(browser.app.alerts.firstMatch.exists, "no alert asks for access", file: file, line: line)
     }
 
@@ -836,7 +865,7 @@ final class LinksUITests: XCTestCase {
         assertTitle("Other", in: browser)
         assertNavigationBar(names: "Other", notNaming: "Notes", in: browser)
         try assertNavigationBarDraws("Other", notDrawing: "Notes", in: browser)
-        XCTAssertTrue(goBack(in: browser).waitForExistence(timeout: 10), "Go Back appears")
+        XCTAssertTrue(goBack(in: browser).appears(within: 10), "Go Back appears")
         goBack(in: browser).tap()
         XCTAssertTrue(browser.readerShows("Lychee orchard"), "back on Notes.md")
         assertTitle("Notes", in: browser)
@@ -915,7 +944,7 @@ final class LinksUITests: XCTestCase {
         // The full-screen player is iOS's, and a tap brings up its buttons, or takes them away.
         for _ in 1...3 where !browser.app.system(.fullScreenClose).exists {
             browser.app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7)).tap()
-            _ = browser.app.system(.fullScreenClose).waitForExistence(timeout: 2)
+            _ = browser.app.system(.fullScreenClose).appears(within: 2)
         }
         browser.app.assertSystem(.fullScreenClose, "the clip in full screen can be closed", timeout: 5).tap()
         let back = NSPredicate { _, _ in more.isHittable }
@@ -1018,7 +1047,7 @@ final class LinksUITests: XCTestCase {
         _ text: String, in browser: DocumentBrowser, file: StaticString = #filePath, line: UInt = #line
     ) {
         let link = browser.app.webViews.links[text].firstMatch
-        XCTAssertTrue(link.waitForExistence(timeout: 30), "the page has the link \(text)", file: file, line: line)
+        XCTAssertTrue(link.appears(within: 30), "the page has the link \(text)", file: file, line: line)
         link.tap()
     }
 
@@ -1134,7 +1163,7 @@ final class LinksUITests: XCTestCase {
     ) {
         let title = browser.app.navigationBars.descendants(matching: .any)
             .matching(NSPredicate(format: "label == %@", name)).firstMatch
-        XCTAssertTrue(title.waitForExistence(timeout: 10), "the title names \(name)", file: file, line: line)
+        XCTAssertTrue(title.appears(within: 10), "the title names \(name)", file: file, line: line)
         if let left { assertNavigationBar(names: name, notNaming: left, in: browser, file: file, line: line) }
     }
 
@@ -1155,7 +1184,7 @@ final class LinksUITests: XCTestCase {
         _ heading: String, in browser: DocumentBrowser, file: StaticString = #filePath, line: UInt = #line
     ) throws {
         let element = browser.app.webViews.staticTexts[heading].firstMatch
-        XCTAssertTrue(element.waitForExistence(timeout: 30), "the page shows \(heading)", file: file, line: line)
+        XCTAssertTrue(element.appears(within: 30), "the page shows \(heading)", file: file, line: line)
         let toolbar = browser.app.navigationBars.firstMatch
         let placed = NSPredicate { _, _ in
             element.frame.minY >= toolbar.frame.maxY - 1 && element.frame.minY <= toolbar.frame.maxY + 100
@@ -1168,10 +1197,10 @@ final class LinksUITests: XCTestCase {
     private func choose(_ item: String, in browser: DocumentBrowser, file: StaticString = #filePath, line: UInt = #line)
     {
         let more = browser.app.buttons["More"].firstMatch
-        XCTAssertTrue(more.waitForExistence(timeout: 10), "the toolbar has a More menu", file: file, line: line)
+        XCTAssertTrue(more.appears(within: 10), "the toolbar has a More menu", file: file, line: line)
         more.tap()
         let button = browser.app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", item)).firstMatch
-        XCTAssertTrue(button.waitForExistence(timeout: 5), "the More menu offers \(item)", file: file, line: line)
+        XCTAssertTrue(button.appears(within: 5), "the More menu offers \(item)", file: file, line: line)
         button.tap()
     }
 }

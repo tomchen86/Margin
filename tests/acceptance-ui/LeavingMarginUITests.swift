@@ -142,7 +142,7 @@ final class LeavingMarginUITests: XCTestCase {
         assertStaysClosed(Self.browserApp, in: browser)
 
         let web = browser.app.webViews.links.matching(NSPredicate(format: "label BEGINSWITH 'the web'")).firstMatch
-        XCTAssertTrue(web.waitForExistence(timeout: 10), "the page has the link to the web")
+        XCTAssertTrue(web.appears(within: 10), "the page has the link to the web")
         web.tap()
         assertOpens(Self.browserApp, thenBackTo: browser)
         assertAsksNoMore(in: browser)
@@ -153,7 +153,7 @@ final class LeavingMarginUITests: XCTestCase {
         browser.tapInAlert("Cancel")
         XCTAssertTrue(browser.readerShows("Pomelo grove"), "the reader shows Second.html")
         let goBack = browser.app.buttons["Go Back"].firstMatch
-        XCTAssertTrue(goBack.waitForExistence(timeout: 10), "Go Back appears")
+        XCTAssertTrue(goBack.appears(within: 10), "Go Back appears")
         goBack.tap()
         assertAsks(about: "https://margin.invalid/again", in: browser)
         XCTAssertTrue(browser.readerShows("Kumquat orchard"), "back on Page.html")
@@ -197,7 +197,7 @@ final class LeavingMarginUITests: XCTestCase {
                 "Refresh.html": #"<!doctype html><meta http-equiv="refresh" content="1; url=Click.html">"#,
             ])
         let start = browser.app.webViews.links["start"].firstMatch
-        XCTAssertTrue(start.waitForExistence(timeout: 30), "the reader shows Start.html")
+        XCTAssertTrue(start.appears(within: 30), "the reader shows Start.html")
         start.tap()
         for address in ["reload", "history", "click"] {
             assertAsks(about: "https://margin.invalid/\(address)", in: browser)
@@ -273,7 +273,7 @@ final class LeavingMarginUITests: XCTestCase {
         let tapped = Date.now
         browser.app.buttons["More"].firstMatch.tap()
         let share = browser.app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Share'")).firstMatch
-        XCTAssertTrue(share.waitForExistence(timeout: 5), "the More menu offers Share")
+        XCTAssertTrue(share.appears(within: 5), "the More menu offers Share")
         share.tap()
         browser.assertShareSheetOpens()
         Thread.sleep(until: tapped.addingTimeInterval(20))
@@ -431,7 +431,7 @@ final class LeavingMarginUITests: XCTestCase {
     ) -> XCUIElement {
         let alert = browser.app.alerts["Open in another app?"].firstMatch
         XCTAssertTrue(
-            alert.waitForExistence(timeout: 30), "the app asks before the page opens \(address)", file: file,
+            alert.appears(within: 30), "the app asks before the page opens \(address)", file: file,
             line: line)
         let message = "This page wants to open “\(address)”."
         let texts = alert.staticTexts.allElementsBoundByIndex.map(\.label)
@@ -442,7 +442,7 @@ final class LeavingMarginUITests: XCTestCase {
     /// Checks that no alert shows for 5 s.
     private func assertAsksNoMore(in browser: DocumentBrowser, file: StaticString = #filePath, line: UInt = #line) {
         XCTAssertFalse(
-            browser.app.alerts.firstMatch.waitForExistence(timeout: 5), "no alert asks again", file: file, line: line)
+            browser.app.alerts.firstMatch.appears(within: 5), "no alert asks again", file: file, line: line)
     }
 
     /// Waits until the page says it has shown more than `times` times, checks that no alert shows

@@ -29,7 +29,7 @@ extension DocumentBrowser {
         viewInMarginAction.tap()
         let sheet = MarginSheet(app: app, title: title)
         XCTAssertTrue(
-            sheet.toolbar.waitForExistence(timeout: 30), "the sheet opens, titled \(title), with Done", file: file,
+            sheet.toolbar.appears(within: 30), "the sheet opens, titled \(title), with Done", file: file,
             line: line)
         return sheet
     }

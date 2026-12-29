@@ -63,7 +63,7 @@ final class LocalFilesUITests: XCTestCase {
         XCTAssertTrue(browser.readerShows("Kumquat orchard"), "the reader shows Page.html")
         assertOffersAccessAtTheBottom(in: browser)
         XCTAssertFalse(
-            browser.app.alerts.firstMatch.waitForExistence(timeout: 3), "no alert asks, as the owner tapped no link")
+            browser.app.alerts.firstMatch.appears(within: 3), "no alert asks, as the owner tapped no link")
         XCTAssertTrue(browser.readerShows("Kumquat orchard", timeout: 1), "the reader still shows Page.html")
         browser.accessOffer.tap()
         browser.assertAsksForAccess(to: "Trips", saying: DocumentBrowser.pageMessage(naming: "Trips"))
@@ -84,12 +84,12 @@ final class LocalFilesUITests: XCTestCase {
             arguments: DocumentBrowser.deviceSandbox)
         browser.launchOpening("Trips/Notes/Page.html")
         XCTAssertTrue(browser.readerShows("Papaya orchard"), "the reader shows Page.html")
-        XCTAssertFalse(browser.anyAccessOffer.exists, "nothing is out of reach before the tap")
+        XCTAssertFalse(browser.anyAccessOffer.appears(within: 1), "nothing is out of reach before the tap")
         let submit = browser.app.webViews.buttons["Open day one"].firstMatch
-        XCTAssertTrue(submit.waitForExistence(timeout: 10), "the page shows the form's button")
+        XCTAssertTrue(submit.appears(within: 10), "the page shows the form's button")
         submit.tap()
         XCTAssertFalse(
-            browser.app.alerts.firstMatch.waitForExistence(timeout: 3), "no alert asks, as the owner tapped no link")
+            browser.app.alerts.firstMatch.appears(within: 3), "no alert asks, as the owner tapped no link")
         assertOffersAccessAtTheBottom(in: browser)
         XCTAssertTrue(browser.readerShows("Papaya orchard", timeout: 1), "the reader still shows Page.html")
         browser.accessOffer.tap()
@@ -107,23 +107,22 @@ final class LocalFilesUITests: XCTestCase {
             ],
             arguments: DocumentBrowser.deviceSandbox)
         browser.launchOpening("Notes/Trip.md")
-        XCTAssertTrue(browser.anyAccessOffer.waitForExistence(timeout: 30), "the page offers access")
+        XCTAssertTrue(browser.anyAccessOffer.appears(within: 30), "the page offers access")
         browser.anyAccessOffer.tap()
         browser.tapInAlert("Choose Folder")
         browser.goInPicker(to: "Notes", listing: "images")
         browser.chooseFolderInPicker()
         XCTAssertTrue(browser.readerShowsImage("photo"), "the page reloads and shows the image")
-        XCTAssertFalse(
-            browser.anyAccessOffer.waitForExistence(timeout: 10),
-            "the offer is gone, though images/missing.png does not exist")
+        XCTAssertTrue(
+            browser.anyAccessOffer.staysAway(for: 10), "the offer is gone, though images/missing.png does not exist")
 
         browser.launchOpening("Notes/Trip.md", "Notes/Days/Day 1.md")
         XCTAssertTrue(browser.readerShowsImage("photo"), "the grant lasts across launches")
-        XCTAssertFalse(browser.anyAccessOffer.waitForExistence(timeout: 10), "no offer after relaunching")
+        XCTAssertFalse(browser.anyAccessOffer.appears(within: 10), "no offer after relaunching")
         browser.close()
 
         XCTAssertTrue(browser.readerShowsImage("day"), "the grant covers another document in the folder")
-        XCTAssertFalse(browser.anyAccessOffer.waitForExistence(timeout: 10), "no offer for it")
+        XCTAssertFalse(browser.anyAccessOffer.appears(within: 10), "no offer for it")
     }
 
     func test_LOCALFILES_4_1_offersNothingWhenNothingIsOutOfReach() throws {
@@ -134,7 +133,7 @@ final class LocalFilesUITests: XCTestCase {
         ])
         readable.launchOpening("Readable.md")
         XCTAssertTrue(readable.readerShowsImage("photo"), "the reader shows the image")
-        XCTAssertFalse(readable.anyAccessOffer.waitForExistence(timeout: 10), "no offer when the image is readable")
+        XCTAssertFalse(readable.anyAccessOffer.appears(within: 10), "no offer when the image is readable")
         readable.app.terminate()
 
         let plain = try DocumentBrowser.files(
@@ -142,7 +141,7 @@ final class LocalFilesUITests: XCTestCase {
             arguments: DocumentBrowser.deviceSandbox)
         plain.launchOpening("Plain.md")
         XCTAssertTrue(plain.readerShows("Quince orchard"))
-        XCTAssertFalse(plain.anyAccessOffer.waitForExistence(timeout: 10), "no offer when nothing is referenced")
+        XCTAssertFalse(plain.anyAccessOffer.appears(within: 10), "no offer when nothing is referenced")
     }
 
     func test_LOCALFILES_8_1_offersOnlyTheFolderTheOwnerCouldGrant() throws {
@@ -166,7 +165,7 @@ final class LocalFilesUITests: XCTestCase {
             arguments: DocumentBrowser.deviceSandbox)
         browser.launchOpening("Notes/Trip.md")
         XCTAssertTrue(browser.readerShows("Fig orchard"))
-        XCTAssertTrue(browser.anyAccessOffer.waitForExistence(timeout: 30), "the page offers access for the photo")
+        XCTAssertTrue(browser.anyAccessOffer.appears(within: 30), "the page offers access for the photo")
         // Once the page has settled, Notes, which holds the document and the photo, is the folder asked for.
         Thread.sleep(forTimeInterval: 5)
         browser.anyAccessOffer.tap()
@@ -184,7 +183,7 @@ final class LocalFilesUITests: XCTestCase {
             arguments: DocumentBrowser.deviceSandbox)
         browser.launchOpening("Trips/Notes/Trip.md")
         XCTAssertTrue(browser.readerShows("Plum orchard"))
-        XCTAssertTrue(browser.anyAccessOffer.waitForExistence(timeout: 30), "the page offers access")
+        XCTAssertTrue(browser.anyAccessOffer.appears(within: 30), "the page offers access")
         browser.anyAccessOffer.tap()
         browser.assertAsksForAccess(to: "Trips", saying: DocumentBrowser.pageMessage(naming: "Trips"))
         browser.tapInAlert("Choose Folder")
@@ -194,7 +193,7 @@ final class LocalFilesUITests: XCTestCase {
         browser.chooseFolderInPicker()
         XCTAssertTrue(browser.readerShowsImage("photo"), "the photo in Notes shows: the grant is kept")
         XCTAssertFalse(browser.readerShowsImage("map", timeout: 1), "the map, in Shared, doesn't")
-        XCTAssertTrue(browser.anyAccessOffer.waitForExistence(timeout: 10), "the button stays, for the map")
+        XCTAssertTrue(browser.anyAccessOffer.appears(within: 10), "the button stays, for the map")
         XCTAssertFalse(browser.app.alerts.firstMatch.exists, "and asks nothing until it is tapped")
         browser.anyAccessOffer.tap()
         browser.assertAsksForAccess(to: "Trips", saying: DocumentBrowser.pageMessage(naming: "Trips"))
@@ -205,7 +204,7 @@ final class LocalFilesUITests: XCTestCase {
         browser.chooseFolderInPicker()
         XCTAssertTrue(browser.readerShowsImage("map"), "a folder that contains the one named serves the map")
         XCTAssertTrue(browser.readerShowsImage("photo", timeout: 5), "and the photo")
-        XCTAssertFalse(browser.anyAccessOffer.waitForExistence(timeout: 5), "and the button is gone")
+        XCTAssertTrue(browser.anyAccessOffer.staysAway(for: 5), "and the button is gone")
     }
 
     func test_LOCALFILES_12_1_hidesTheButtonWhileFinding() throws {
@@ -217,14 +216,14 @@ final class LocalFilesUITests: XCTestCase {
             arguments: DocumentBrowser.deviceSandbox)
         browser.launchOpening("Notes/Trip.md")
         XCTAssertTrue(browser.readerShows("Pear orchard"))
-        XCTAssertTrue(browser.anyAccessOffer.waitForExistence(timeout: 30), "the page offers access")
+        XCTAssertTrue(browser.anyAccessOffer.appears(within: 30), "the page offers access")
         browser.chooseFind()
         browser.app.assertSystem(.findField, "the system find bar opens", timeout: 10)
-        XCTAssertTrue(browser.anyAccessOffer.waitForNonExistence(timeout: 5), "the button hides with the find bar")
+        XCTAssertTrue(browser.anyAccessOffer.disappears(within: 5), "the button hides with the find bar")
         browser.assertFinds("Pear", count: "1 of 1")
         XCTAssertFalse(browser.anyAccessOffer.exists, "and stays hidden while the owner finds")
         browser.closeFindBar()
-        XCTAssertTrue(browser.anyAccessOffer.waitForExistence(timeout: 10), "the button is back once the bar closes")
+        XCTAssertTrue(browser.anyAccessOffer.appears(within: 10), "the button is back once the bar closes")
     }
 
     func test_LOCALFILES_14_1_scrollsThePagesLastLineClearOfTheButton() throws {
@@ -238,17 +237,18 @@ final class LocalFilesUITests: XCTestCase {
             arguments: DocumentBrowser.deviceSandbox)
         browser.launchOpening("Notes/Trip.md")
         XCTAssertTrue(browser.readerShows("Paragraph 1 of"))
-        XCTAssertTrue(browser.accessOffer.waitForExistence(timeout: 30), "the page offers access")
+        XCTAssertTrue(browser.accessOffer.appears(within: 30), "the page offers access")
         let last = browser.app.webViews.staticTexts["Pomelo orchard"].firstMatch
-        XCTAssertTrue(last.waitForExistence(timeout: 10), "the page has its last line")
+        XCTAssertTrue(last.appears(within: 10), "the page has its last line")
         XCTAssertGreaterThan(
             last.frame.minY, browser.app.windows.firstMatch.frame.maxY, "the page is longer than the screen")
         assertClearsTheButtonAtTheEnd(last, swipes: 6, in: browser)
 
         browser.chooseFind()
         browser.app.assertSystem(.findField, "the system find bar opens", timeout: 10)
+        XCTAssertTrue(browser.accessOffer.disappears(within: 5), "the button hides with the find bar")
         browser.closeFindBar()
-        XCTAssertTrue(browser.accessOffer.waitForExistence(timeout: 10), "the button is back once the bar closes")
+        XCTAssertTrue(browser.accessOffer.appears(within: 10), "the button is back once the bar closes")
         assertClearsTheButtonAtTheEnd(last, swipes: 2, in: browser)
     }
 
@@ -277,7 +277,7 @@ final class LocalFilesUITests: XCTestCase {
         browser.assertAsksForAccess(to: "Trips", saying: DocumentBrowser.pageMessage(naming: "Trips"))
         browser.tapInAlert("Cancel")
         let link = browser.app.webViews.links["day one"].firstMatch
-        XCTAssertTrue(link.waitForExistence(timeout: 10), "the page links to Day 1.md")
+        XCTAssertTrue(link.appears(within: 10), "the page links to Day 1.md")
         link.tap()
         browser.assertAsksForAccess(to: "Day 1.md", saying: DocumentBrowser.linkMessage(naming: "Trips"))
     }
@@ -308,9 +308,9 @@ final class LocalFilesUITests: XCTestCase {
     ) {
         let offer = browser.accessOffer
         XCTAssertTrue(
-            offer.waitForExistence(timeout: 30),
+            offer.appears(within: 30),
             "a button reads Allow Access, and nothing more: \(browser.accessOfferLabels)", file: file, line: line)
-        XCTAssertEqual(browser.app.alerts.count, 0, "no alert", file: file, line: line)
+        XCTAssertFalse(browser.app.alerts.firstMatch.appears(within: 1), "no alert", file: file, line: line)
         XCTAssertEqual(browser.app.sheets.count, 0, "no sheet, such as a confirmation dialog", file: file, line: line)
         let window = browser.app.windows.firstMatch.frame
         XCTAssertGreaterThan(offer.frame.minY, window.midY, "in the lower half: \(offer.frame)", file: file, line: line)

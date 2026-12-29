@@ -149,9 +149,10 @@ final class TableOfContentsUITests: XCTestCase {
         notes[0].tap()
         assertClosed(notes[0], in: browser)
         let link = browser.app.webViews.links["the other one"].firstMatch
-        XCTAssertTrue(link.waitForExistence(timeout: 10), "Notes.md links to Other.md")
+        XCTAssertTrue(link.appears(within: 10), "Notes.md links to Other.md")
         link.tap()
         XCTAssertTrue(browser.readerShows("Mango orchard."), "the reader shows Other.md")
+        XCTAssertTrue(goBack(in: browser).appears(within: 10), "with Go Back")
         openContents(in: browser)
         assertEntries(["Mangoes", "Mango care"], in: browser)
         XCTAssertFalse(entry("Lychees", in: browser).exists, "none of Notes.md's headings")
@@ -187,12 +188,12 @@ final class TableOfContentsUITests: XCTestCase {
         later.tap()
         assertClosed(later, in: browser)
         let heading = browser.app.webViews.staticTexts["Later"].firstMatch
-        XCTAssertTrue(heading.waitForExistence(timeout: 10), "the page shows Later")
+        XCTAssertTrue(heading.appears(within: 10), "the page shows Later")
         let toolbar = browser.app.navigationBars.firstMatch
         assertWithin10Seconds("Later is just below the toolbar: \(heading.frame), toolbar \(toolbar.frame)") {
             heading.frame.minY >= toolbar.frame.maxY - 1 && heading.frame.minY <= toolbar.frame.maxY + 100
         }
-        XCTAssertFalse(goBack(in: browser).waitForExistence(timeout: 3), "no Go Back: no page was added")
+        XCTAssertFalse(goBack(in: browser).appears(within: 3), "no Go Back: no page was added")
     }
 
     func test_READING_10_2_goesToTheHeadingTappedOfTwoAlike() throws {
@@ -269,15 +270,16 @@ final class TableOfContentsUITests: XCTestCase {
     func test_READING_10_2_goBackSkipsTheHeadingGoneTo() throws {
         let browser = try openNotesLinkingToOther()
         let link = browser.app.webViews.links["the other one"].firstMatch
-        XCTAssertTrue(link.waitForExistence(timeout: 10), "Notes.md links to Other.md")
+        XCTAssertTrue(link.appears(within: 10), "Notes.md links to Other.md")
         link.tap()
         XCTAssertTrue(browser.readerShows("Mango orchard."), "the reader shows Other.md")
+        XCTAssertTrue(goBack(in: browser).appears(within: 10), "with Go Back")
         openContents(in: browser)
         let care = assertEntries(["Mangoes", "Mango care"], in: browser)[1]
         care.tap()
         assertClosed(care, in: browser)
         let back = goBack(in: browser)
-        XCTAssertTrue(back.waitForExistence(timeout: 10), "Go Back, to Notes.md")
+        XCTAssertTrue(back.appears(within: 10), "Go Back, to Notes.md")
         back.tap()
         XCTAssertTrue(browser.readerShows("Lychee orchard"), "Go Back returns to Notes.md, not to Other.md's top")
         let gone = NSPredicate(format: "exists == false")
@@ -326,7 +328,7 @@ final class TableOfContentsUITests: XCTestCase {
         inside.tap()
         assertClosed(inside, in: browser)
         XCTAssertTrue(
-            paragraph("Lemon grove.", in: browser).waitForExistence(timeout: 10),
+            paragraph("Lemon grove.", in: browser).appears(within: 10),
             "the details the heading is in, and the one around it, open")
         let heading = browser.app.webViews.staticTexts["Lemons inside"].firstMatch
         let toolbar = browser.app.navigationBars.firstMatch
@@ -335,7 +337,7 @@ final class TableOfContentsUITests: XCTestCase {
                 && heading.frame.minY <= toolbar.frame.maxY + 100
         }
         XCTAssertFalse(paragraph("Longan grove.", in: browser).exists, "the details beside them stays closed")
-        XCTAssertFalse(goBack(in: browser).waitForExistence(timeout: 3), "no Go Back: no page was added")
+        XCTAssertFalse(goBack(in: browser).appears(within: 3), "no Go Back: no page was added")
     }
 
     // MARK: Closing the list
@@ -377,7 +379,7 @@ final class TableOfContentsUITests: XCTestCase {
         XCTAssertTrue(browser.readerShows("Mango grove."), "the reader shows Plain.md")
         assertNoContents(in: browser, "for a Markdown document without headings")
         let link = browser.app.webViews.links["nothing"].firstMatch
-        XCTAssertTrue(link.waitForExistence(timeout: 10), "Plain.md links to missing.md")
+        XCTAssertTrue(link.appears(within: 10), "Plain.md links to missing.md")
         link.tap()
         XCTAssertTrue(browser.readerShows("Margin can’t find “missing.md”."), "the reader says the file is missing")
         assertNoContents(in: browser, "on a message")
@@ -406,12 +408,12 @@ final class TableOfContentsUITests: XCTestCase {
         ])
         browser.launchOpening("Notes.md")
         XCTAssertTrue(browser.readerShows("Lychee orchard"), "the reader shows Notes.md")
-        XCTAssertTrue(contents(in: browser).waitForExistence(timeout: 10), "Notes.md offers Contents")
+        XCTAssertTrue(contents(in: browser).appears(within: 10), "Notes.md offers Contents")
         tapLink("the photo", in: browser)
-        XCTAssertTrue(goBack(in: browser).waitForExistence(timeout: 10), "the reader shows the photo, with Go Back")
+        XCTAssertTrue(goBack(in: browser).appears(within: 10), "the reader shows the photo, with Go Back")
         assertNoContents(in: browser, "for an image")
         goBack(in: browser).tap()
-        XCTAssertTrue(contents(in: browser).waitForExistence(timeout: 10), "Contents is back on Notes.md")
+        XCTAssertTrue(contents(in: browser).appears(within: 10), "Contents is back on Notes.md")
         tapLink("the archive", in: browser)
         XCTAssertTrue(browser.readerShows("Margin can’t show “archive.zip”."), "the reader can't show the archive")
         assertNoContents(in: browser, "on a page that says so")
@@ -426,7 +428,7 @@ final class TableOfContentsUITests: XCTestCase {
         ])
         browser.launchOpening("Notes.md")
         XCTAssertTrue(browser.readerShows("Lychee orchard"), "the reader shows Notes.md")
-        XCTAssertTrue(contents(in: browser).waitForExistence(timeout: 10), "Notes.md offers Contents")
+        XCTAssertTrue(contents(in: browser).appears(within: 10), "Notes.md offers Contents")
         // WebKit's player names its parts in the device's language, and shows its controls only
         // once the file has played, which it no longer does by itself (LINKS-14.1). So the audio
         // page is known by its title and by not being a message; the video page by the page's
@@ -434,15 +436,15 @@ final class TableOfContentsUITests: XCTestCase {
         // 64 points; one that plays the clip at once in full screen over the reader, as before
         // LINKS-14.1, keeps it in the page behind that player. An iPad shows it scaled up.
         tapLink("the birdsong", in: browser)
-        XCTAssertTrue(goBack(in: browser).waitForExistence(timeout: 30), "the reader leaves Notes.md, with Go Back")
+        XCTAssertTrue(goBack(in: browser).appears(within: 30), "the reader leaves Notes.md, with Go Back")
         let title = browser.app.navigationBars.descendants(matching: .any)
             .matching(NSPredicate(format: "label == %@", "Birdsong")).firstMatch
-        XCTAssertTrue(title.waitForExistence(timeout: 10), "the title names Birdsong.wav")
+        XCTAssertTrue(title.appears(within: 10), "the title names Birdsong.wav")
         assertNoContents(in: browser, "for an audio file")
         XCTAssertFalse(
             browser.readerShows("Margin can’t", timeout: 3), "the reader shows Birdsong.wav, not a message about it")
         goBack(in: browser).tap()
-        XCTAssertTrue(contents(in: browser).waitForExistence(timeout: 10), "Contents is back on Notes.md")
+        XCTAssertTrue(contents(in: browser).appears(within: 10), "Contents is back on Notes.md")
         tapLink("the clip", in: browser)
         let picture = NSPredicate { _, _ in browser.pageSquare(atLeast: 64) != nil }
         XCTAssertEqual(
@@ -456,7 +458,7 @@ final class TableOfContentsUITests: XCTestCase {
         browser.launchOpening("Notes.md")
         XCTAssertTrue(browser.readerShows("Lychee"), "the reader shows Notes.md")
         let contents = contents(in: browser)
-        XCTAssertTrue(contents.waitForExistence(timeout: 10), "the toolbar offers Contents on the rendered page")
+        XCTAssertTrue(contents.appears(within: 10), "the toolbar offers Contents on the rendered page")
         choose("View Source", in: browser)
         XCTAssertTrue(browser.readerShows("Lychee **orchard**."), "the source shows")
         let gone = NSPredicate(format: "exists == false")
@@ -464,7 +466,7 @@ final class TableOfContentsUITests: XCTestCase {
             XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: gone, object: contents)], timeout: 10),
             .completed, "no Contents while the source shows")
         choose("View Rendered", in: browser)
-        XCTAssertTrue(contents.waitForExistence(timeout: 10), "Contents is back with the rendered page")
+        XCTAssertTrue(contents.appears(within: 10), "Contents is back with the rendered page")
     }
 
     // MARK: Helpers
@@ -582,7 +584,7 @@ final class TableOfContentsUITests: XCTestCase {
         _ text: String, in browser: DocumentBrowser, file: StaticString = #filePath, line: UInt = #line
     ) {
         let link = browser.app.webViews.links[text].firstMatch
-        XCTAssertTrue(link.waitForExistence(timeout: 30), "the page has the link \(text)", file: file, line: line)
+        XCTAssertTrue(link.appears(within: 30), "the page has the link \(text)", file: file, line: line)
         link.tap()
     }
 
@@ -628,7 +630,7 @@ final class TableOfContentsUITests: XCTestCase {
     /// Taps `Contents` in the toolbar.
     private func openContents(in browser: DocumentBrowser, file: StaticString = #filePath, line: UInt = #line) {
         let contents = contents(in: browser)
-        XCTAssertTrue(contents.waitForExistence(timeout: 10), "the toolbar offers Contents", file: file, line: line)
+        XCTAssertTrue(contents.appears(within: 10), "the toolbar offers Contents", file: file, line: line)
         contents.tap()
     }
 
@@ -641,7 +643,7 @@ final class TableOfContentsUITests: XCTestCase {
         let entries = texts.map { entry($0, in: browser) }
         for (text, entry) in zip(texts, entries) {
             XCTAssertTrue(
-                entry.waitForExistence(timeout: 5), "the table of contents lists \(text)", file: file, line: line)
+                entry.appears(within: 5), "the table of contents lists \(text)", file: file, line: line)
         }
         for index in entries.indices.dropFirst() {
             XCTAssertLessThan(
@@ -736,12 +738,11 @@ final class TableOfContentsUITests: XCTestCase {
             "the table of contents closes", file: file, line: line)
     }
 
-    /// Checks that the toolbar shows no `Contents` within 5 s of the page showing.
+    /// Checks that the toolbar shows no `Contents` within 5 s of the page showing, once that of the page before is gone.
     private func assertNoContents(
         in browser: DocumentBrowser, _ when: String, file: StaticString = #filePath, line: UInt = #line
     ) {
-        XCTAssertFalse(
-            contents(in: browser).waitForExistence(timeout: 5), "no Contents \(when)", file: file, line: line)
+        XCTAssertTrue(contents(in: browser).staysAway(for: 5), "no Contents \(when)", file: file, line: line)
     }
 
     private func assertWithin10Seconds(
@@ -758,10 +759,10 @@ final class TableOfContentsUITests: XCTestCase {
     private func choose(_ item: String, in browser: DocumentBrowser, file: StaticString = #filePath, line: UInt = #line)
     {
         let more = browser.app.buttons["More"].firstMatch
-        XCTAssertTrue(more.waitForExistence(timeout: 10), "the toolbar has a More menu", file: file, line: line)
+        XCTAssertTrue(more.appears(within: 10), "the toolbar has a More menu", file: file, line: line)
         more.tap()
         let button = browser.app.buttons[item].firstMatch
-        XCTAssertTrue(button.waitForExistence(timeout: 5), "the More menu offers \(item)", file: file, line: line)
+        XCTAssertTrue(button.appears(within: 5), "the More menu offers \(item)", file: file, line: line)
         button.tap()
     }
 }

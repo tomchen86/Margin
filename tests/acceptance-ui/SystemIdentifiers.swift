@@ -86,7 +86,7 @@ extension XCUIElement {
     ) -> XCUIElement {
         let element = system(id)
         XCTAssertTrue(
-            element.waitForExistence(timeout: timeout), id.missing(expected, within: timeout), file: file, line: line)
+            element.appears(within: timeout), id.missing(expected, within: timeout), file: file, line: line)
         return element
     }
 }

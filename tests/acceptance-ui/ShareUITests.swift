@@ -44,10 +44,10 @@ final class ShareUITests: XCTestCase {
         browser.launchOpening(name)
         XCTAssertTrue(browser.readerShows(text), "the reader shows \(name)", file: file, line: line)
         let more = browser.app.buttons["More"].firstMatch
-        XCTAssertTrue(more.waitForExistence(timeout: 10), "the toolbar has a More menu", file: file, line: line)
+        XCTAssertTrue(more.appears(within: 10), "the toolbar has a More menu", file: file, line: line)
         more.tap()
         let share = browser.app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Share'")).firstMatch
-        XCTAssertTrue(share.waitForExistence(timeout: 5), "the More menu offers Share", file: file, line: line)
+        XCTAssertTrue(share.appears(within: 5), "the More menu offers Share", file: file, line: line)
         share.tap()
         browser.assertSharing(
             named: String(name.prefix { $0 != "." }), size: Data(contents.utf8).count, file: file, line: line)

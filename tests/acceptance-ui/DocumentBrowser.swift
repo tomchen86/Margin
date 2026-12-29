@@ -116,7 +116,7 @@ struct DocumentBrowser {
     /// bar appears, so a document that is slow to show is not asked for twice (#46).
     func open(_ name: String, file: StaticString = #filePath, line: UInt = #line) {
         let cell = cell(name)
-        XCTAssertTrue(cell.waitForExistence(timeout: 30), "the browser lists \(name)", file: file, line: line)
+        XCTAssertTrue(cell.appears(within: 30), "the browser lists \(name)", file: file, line: line)
         // The reader's Back button is no sign the file opened: it sits behind the launch card
         // while the browser shows.
         let readerText = app.webViews.staticTexts.firstMatch
@@ -143,23 +143,32 @@ struct DocumentBrowser {
     /// runner, where the system document browser can take more than 10 s to open a file.
     func readerShows(_ text: String, timeout: TimeInterval = 30) -> Bool {
         app.webViews.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
-            .waitForExistence(timeout: timeout)
+            .appears(within: timeout)
     }
 
     /// Closes the document and goes back to the browser.
     func close(file: StaticString = #filePath, line: UInt = #line) {
         let back = app.navigationBars.buttons["Back"].firstMatch
-        XCTAssertTrue(back.waitForExistence(timeout: 5), "the reader has a Back button", file: file, line: line)
+        XCTAssertTrue(back.appears(within: 5), "the reader has a Back button", file: file, line: line)
         back.tap()
+    }
+
+    /// Closes the document, and returns once the document browser takes taps. iOS's own animation of the closing takes
+    /// every tap until it is over, which nothing on the screen says: DOCUMENTS-20.1 allows it 2 s from the tap on `Back`.
+    func closeToTheBrowser(file: StaticString = #filePath, line: UInt = #line) {
+        close(file: file, line: line)
+        let closed = Date.now
+        XCTAssertTrue(app.webViews.firstMatch.disappears(within: 10), "the document closes", file: file, line: line)
+        Thread.sleep(until: closed.addingTimeInterval(2))
     }
 
     /// Chooses `item` in the toolbar's `More` menu.
     func choose(_ item: String, file: StaticString = #filePath, line: UInt = #line) {
         let more = app.buttons["More"].firstMatch
-        XCTAssertTrue(more.waitForExistence(timeout: 10), "the toolbar has a More menu", file: file, line: line)
+        XCTAssertTrue(more.appears(within: 10), "the toolbar has a More menu", file: file, line: line)
         more.tap()
         let button = app.buttons[item].firstMatch
-        XCTAssertTrue(button.waitForExistence(timeout: 5), "the More menu offers \(item)", file: file, line: line)
+        XCTAssertTrue(button.appears(within: 5), "the More menu offers \(item)", file: file, line: line)
         button.tap()
     }
 
@@ -212,18 +221,34 @@ struct DocumentBrowser {
     /// Goes to Browse, up to its list of locations, then On My iPhone, then the folder `name`.
     func showFolder(named name: String, file: StaticString, line: UInt) throws {
         let browse = app.buttons["Browse"].firstMatch
-        XCTAssertTrue(browse.waitForExistence(timeout: 30), "the document browser shows", file: file, line: line)
+        XCTAssertTrue(browse.appears(within: 30), "the document browser shows", file: file, line: line)
         browse.tap()
         let onMyIPhone = app.staticTexts["On My iPhone"].firstMatch
         for _ in 0..<6 where !onMyIPhone.isHittable {
-            guard backArrow.waitForExistence(timeout: 2) else { break }
-            backArrow.tap()
+            guard backArrow.appears(within: 2) else { break }
+            // The arrow is named after the folder it leads to, so the next one has another name.
+            let arrow = app.buttons.matching(
+                NSPredicate(
+                    format: "identifier == %@ AND label == %@", SystemID.browserBackButton.rawValue, backArrow.label)
+            ).firstMatch
+            arrow.tap()
+            _ = arrow.disappears(within: 5)
         }
-        XCTAssertTrue(onMyIPhone.waitForExistence(timeout: 5), "the browser lists On My iPhone", file: file, line: line)
-        onMyIPhone.tap()
+        XCTAssertTrue(onMyIPhone.appears(within: 5), "the browser lists On My iPhone", file: file, line: line)
+        // Its cell in the list of locations: once the browser is in that folder, its title reads the same.
+        enter(app.cells.containing(.staticText, identifier: "On My iPhone").firstMatch)
         let folder = cell(name)
-        XCTAssertTrue(folder.waitForExistence(timeout: 30), "On My iPhone lists \(name)", file: file, line: line)
-        folder.tap()
+        XCTAssertTrue(folder.appears(within: 30), "On My iPhone lists \(name)", file: file, line: line)
+        enter(folder)
+    }
+
+    /// Taps `folder`, a location or a folder the document browser lists, and returns once that list is gone. The browser
+    /// can drop a tap, as ``open(_:file:line:)`` says, so it taps up to three times.
+    private func enter(_ folder: XCUIElement) {
+        for _ in 1...3 where folder.exists {
+            folder.tap()
+            if folder.disappears(within: 10) { return }
+        }
     }
 
     /// The arrow at the top left of the document browser that leads back to the folder before, or to the list of
@@ -237,7 +262,7 @@ struct DocumentBrowser {
     /// Taps the middle of ``backArrow`` once, whatever lies there: XCUITest's own tap could look for a spot of the arrow
     /// that nothing covers.
     func tapBackArrow(file: StaticString = #filePath, line: UInt = #line) {
-        XCTAssertTrue(backArrow.waitForExistence(timeout: 10), "the browser has an arrow back", file: file, line: line)
+        XCTAssertTrue(backArrow.appears(within: 10), "the browser has an arrow back", file: file, line: line)
         let arrow = backArrow.frame
         app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: arrow.midX, dy: arrow.midY)).tap()
     }
@@ -245,7 +270,7 @@ struct DocumentBrowser {
     /// Pulls the document browser up by its top edge to its full height, as the owner does. It opens as a sheet below
     /// the app's name. A press on the title in its bar, below that edge, opens a menu on a slow machine instead.
     func pullUp(file: StaticString = #filePath, line: UInt = #line) {
-        XCTAssertTrue(backArrow.waitForExistence(timeout: 10), "the browser has an arrow back", file: file, line: line)
+        XCTAssertTrue(backArrow.appears(within: 10), "the browser has an arrow back", file: file, line: line)
         let edge = app.coordinate(withNormalizedOffset: .zero)
             .withOffset(CGVector(dx: app.frame.midX, dy: backArrow.frame.minY - 12))
         edge.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.05)))

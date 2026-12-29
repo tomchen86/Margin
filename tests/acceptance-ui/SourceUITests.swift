@@ -11,9 +11,11 @@ final class SourceUITests: XCTestCase {
         let browser = try DocumentBrowser.files(["Notes.md": "# Title\n\nSome **bold** words.\n"])
         browser.launchOpening("Notes.md")
         XCTAssertTrue(browser.readerShows("Some"))
+        assertContents(in: browser)
         try choose("View Source", in: browser)
         XCTAssertTrue(browser.readerShows("**bold**"), "the source shows the Markdown as typed")
         XCTAssertTrue(browser.readerShows("# Title"))
+        assertContents(false, in: browser)
         try choose("View Rendered", in: browser)
         let gone = NSPredicate(format: "count == 0")
         let source = browser.app.webViews.staticTexts.matching(NSPredicate(format: "label CONTAINS '**bold**'"))
@@ -39,9 +41,9 @@ final class SourceUITests: XCTestCase {
         browser.launchOpening("Notes.txt")
         XCTAssertTrue(browser.readerShows("Lychee orchard"))
         let more = browser.app.buttons["More"].firstMatch
-        XCTAssertTrue(more.waitForExistence(timeout: 10), "the toolbar has a More menu")
+        XCTAssertTrue(more.appears(within: 10), "the toolbar has a More menu")
         more.tap()
-        XCTAssertTrue(browser.app.buttons["Find"].waitForExistence(timeout: 5), "the More menu is open")
+        XCTAssertTrue(browser.app.buttons["Find"].appears(within: 5), "the More menu is open")
         XCTAssertFalse(browser.app.buttons["View Source"].exists, "no View Source for plain text")
     }
 
@@ -57,6 +59,7 @@ final class SourceUITests: XCTestCase {
         XCTAssertLessThan(first.frame.minY, page.frame.minY, "scrolled far down")
         try choose("View Source", in: browser)
         try assertAtTop("# Long", of: page, in: browser)
+        assertContents(false, in: browser)
         for _ in 0..<6 { page.swipeUp() }
         let source = browser.app.webViews.staticTexts.matching(NSPredicate(format: "label BEGINSWITH '# Long'"))
         XCTAssertLessThan(source.firstMatch.frame.minY, page.frame.minY, "the source scrolled far down")
@@ -96,11 +99,15 @@ final class SourceUITests: XCTestCase {
         let browser = try DocumentBrowser.files(["Notes.md": "# Title\n\nSome **bold** words.\n"])
         browser.launchOpening("Notes.md")
         XCTAssertTrue(browser.readerShows("Some"))
+        assertContents(in: browser)
         try assertMenu(offers: "View Source", not: "View Rendered", in: browser)
         try choose("View Source", in: browser)
         XCTAssertTrue(browser.readerShows("**bold**"), "the source shows")
+        assertContents(false, in: browser)
         try assertMenu(offers: "View Rendered", not: "View Source", in: browser)
         try choose("View Rendered", in: browser)
+        // Not the word Title, which the source shows too.
+        assertContents(in: browser)
         XCTAssertTrue(browser.readerShows("Title"), "the rendered page is back")
         try assertMenu(offers: "View Source", not: "View Rendered", in: browser)
     }
@@ -111,17 +118,28 @@ final class SourceUITests: XCTestCase {
         line: UInt = #line
     ) throws {
         let more = browser.app.buttons["More"].firstMatch
-        XCTAssertTrue(more.waitForExistence(timeout: 10), "the toolbar has a More menu", file: file, line: line)
+        XCTAssertTrue(more.appears(within: 10), "the toolbar has a More menu", file: file, line: line)
         more.tap()
         XCTAssertTrue(
-            browser.app.buttons[offered].firstMatch.waitForExistence(timeout: 5), "the More menu offers \(offered)",
+            browser.app.buttons[offered].firstMatch.appears(within: 5), "the More menu offers \(offered)",
             file: file, line: line)
         XCTAssertFalse(browser.app.buttons[missing].exists, "and not \(missing)", file: file, line: line)
         // A tap outside the menu closes it, above the keyboard iOS may show with an open menu.
         browser.app.webViews.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         XCTAssertTrue(
-            browser.app.buttons[offered].firstMatch.waitForNonExistence(timeout: 5), "the menu closes", file: file,
+            browser.app.buttons[offered].firstMatch.disappears(within: 5), "the menu closes", file: file,
             line: line)
+    }
+
+    /// Waits until the toolbar has `Contents`, as for a rendered page with a heading, or has none, as for its source. The
+    /// toolbar changes a moment after the page, and `More` offers the source or the rendered page by the same change.
+    private func assertContents(
+        _ shows: Bool = true, in browser: DocumentBrowser, file: StaticString = #filePath, line: UInt = #line
+    ) {
+        let contents = browser.app.buttons["Contents"].firstMatch
+        XCTAssertTrue(
+            shows ? contents.appears(within: 30) : contents.disappears(within: 10),
+            shows ? "Contents for the rendered page" : "no Contents for the source", file: file, line: line)
     }
 
     /// Opens a Markdown file's source in a new launch with `arguments`, and measures how tall a line
@@ -144,10 +162,10 @@ final class SourceUITests: XCTestCase {
         throws
     {
         let more = browser.app.buttons["More"].firstMatch
-        XCTAssertTrue(more.waitForExistence(timeout: 10), "the toolbar has a More menu", file: file, line: line)
+        XCTAssertTrue(more.appears(within: 10), "the toolbar has a More menu", file: file, line: line)
         more.tap()
         let button = browser.app.buttons[item].firstMatch
-        XCTAssertTrue(button.waitForExistence(timeout: 5), "the More menu offers \(item)", file: file, line: line)
+        XCTAssertTrue(button.appears(within: 5), "the More menu offers \(item)", file: file, line: line)
         button.tap()
     }
 

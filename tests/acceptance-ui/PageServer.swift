@@ -146,6 +146,16 @@ extension XCUIApplication {
         webViews.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Loaded '")).firstMatch
     }
 
+    /// Checks that a page that keeps busy, which said `before` of its loading, still says so, and not for only as long as
+    /// it would take to load anew.
+    func assertNotLoadedAnew(_ before: String, file: StaticString = #filePath, line: UInt = #line) {
+        let anew = NSPredicate(format: "label BEGINSWITH 'Loaded ' AND label != %@", before)
+        XCTAssertFalse(
+            webViews.staticTexts.matching(anew).firstMatch.appears(within: 1), "not loaded anew", file: file,
+            line: line)
+        XCTAssertEqual(timeOfLoading.label, before, "as it was", file: file, line: line)
+    }
+
     /// Goes to the Home Screen for 3 s, and back to the app.
     func visitTheHomeScreen(file: StaticString = #filePath, line: UInt = #line) {
         XCUIDevice.shared.press(.home)
