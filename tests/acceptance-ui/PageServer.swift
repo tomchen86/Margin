@@ -164,6 +164,6 @@ extension XCUIApplication {
             XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: gone, object: nil)], timeout: 10), .completed,
             "the Home Screen shows", file: file, line: line)
         Thread.sleep(forTimeInterval: 3)
-        activate()
+        comeBack(file: file, line: line)
     }
 }

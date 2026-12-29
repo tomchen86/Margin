@@ -500,7 +500,7 @@ final class LeavingMarginUITests: XCTestCase {
         XCTAssertTrue(
             app.wait(for: .runningForeground, timeout: 30), "\(bundleIdentifier) opens", file: file, line: line)
         app.terminate()
-        browser.app.activate()
+        browser.app.comeBack(file: file, line: line)
     }
 
     /// Quits the app `bundleIdentifier` when the test ends, pass or fail, so that neither the next

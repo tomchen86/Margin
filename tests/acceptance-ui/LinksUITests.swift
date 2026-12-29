@@ -20,7 +20,7 @@ final class LinksUITests: XCTestCase {
         // Safari quits first, so Margin comes back without waiting on Safari's page. Activating Margin
         // straight from Safari once timed out on a CI runner (#128).
         safari.terminate()
-        browser.app.activate()
+        browser.app.comeBack()
         XCTAssertTrue(browser.readerShows("Lychee orchard"), "the reader stays on the document")
     }
 
@@ -40,7 +40,7 @@ final class LinksUITests: XCTestCase {
         let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
         XCTAssertTrue(safari.wait(for: .runningForeground, timeout: 30), "the default browser opens")
         safari.terminate()
-        browser.app.activate()
+        browser.app.comeBack()
         XCTAssertTrue(browser.readerShows("Kumquat orchard"), "the reader stays on the page")
     }
 
@@ -655,7 +655,7 @@ final class LinksUITests: XCTestCase {
         let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
         XCTAssertTrue(safari.wait(for: .runningForeground, timeout: 30), "the default browser opens")
         safari.terminate()
-        browser.app.activate()
+        browser.app.comeBack()
         XCTAssertTrue(browser.readerShows("Kumquat orchard"), "the reader stays on the page")
     }
 
