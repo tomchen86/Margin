@@ -12,13 +12,14 @@ Reading a Markdown or HTML file on an iPhone or iPad should feel like reading it
 
 ## Next
 
+- **App Store release**: what lets anyone install Margin: a name, an icon, privacy manifests, the privacy policy and license notices in the app, a limit on what scripts in HTML files can read, and the store listing. Before the phases below, because the daily reader is of use without them, and they can follow as updates. Proposal: [2026-12-28-app-store-release](proposals/2026-12-28-app-store-release.md)
+
 ## Later
 
 - **iPad multiple windows**: several documents side by side, each window reopening its own document. After the reader works well in one window.
 - **Share text to Margin**: Markdown or HTML that another app shares as text, not a file, and saving a shared attachment into Margin. View in Margin (ADR-0006) already shows shared files without saving them.
 - **Themes**: reading settings beyond the system look, such as typeface, text width, and color themes. After the default look has been used for a while.
 - **iCloud**: Margin's own folder in iCloud Drive, and settings that follow the owner across devices. Reading from iCloud Drive already works through the system document browser.
-- **App Store release**: once the owner relies on the daily reader and the phases above are in. Name check, icon, license notices, privacy policy, localization, and whether scripts in HTML files may run.
 - **Source editing**: the source view becomes editable in the system's native text view, with the reader as its preview, switched on iPhone and side by side on iPad. `DocumentGroup` handles saving, file coordination, and iCloud versions. Last, because it ends the promise that Margin never writes to a file, so the reader proves itself first.
 
 ## Not doing
