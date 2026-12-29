@@ -370,7 +370,7 @@ WHILE an alert of the app's (LINKS-19.1, LINKS-7.3, LOCALFILES-10.1), the folder
 
 #### Scenario: again and again
 
-- **WHEN** an HTML document's script clicks a link to `https://margin.invalid/again` every second, and the owner taps `Open` in the alert, comes back to Margin, and taps `Cancel` when the alert asks again
+- **WHEN** an HTML document's script clicks a link to `https://margin.invalid/again` every second, but not in the 2 seconds after a tap on the page, and the owner taps `Open` in the alert, comes back to Margin, and taps `Cancel` when the alert asks again
 - **THEN** no alert shows after that and no browser opens, while a link the owner taps still opens the browser at once; and once the owner follows a link to `Second.html`, whose script clicks a link to `https://margin.invalid/second` as it loads, the alert asks about that, and after its `Cancel` and `Go Back`, about `https://margin.invalid/again` once more
 
 #### Scenario: a page that loads itself again
@@ -380,7 +380,7 @@ WHILE an alert of the app's (LINKS-19.1, LINKS-7.3, LOCALFILES-10.1), the folder
 
 #### Scenario: beside the alert of a link
 
-- **WHEN** the owner taps `Cancel` in the alert about `https://margin.invalid/again`, which `Trips/Notes/Page.html`'s script clicks a link to every second, then taps the page's link to `../Days/Day 1.md`, which iOS keeps out of reach, and then `Cancel` in the alert that asks for the folder (LINKS-7.3)
+- **WHEN** the owner taps `Cancel` in the alert about `https://margin.invalid/again`, which `Trips/Notes/Page.html`'s script clicks a link to every second, but not in the 2 seconds after a tap on the page, then taps the page's link to `../Days/Day 1.md`, which iOS keeps out of reach, and then `Cancel` in the alert that asks for the folder (LINKS-7.3)
 - **THEN** that alert shows alone, and no alert asks about `https://margin.invalid/again` while it shows or after it
 
 #### Scenario: under the alert of a link, and under the folder picker
