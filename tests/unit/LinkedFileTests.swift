@@ -102,19 +102,24 @@ import Testing
         }
     }
 
-    @Test func remembersWhichPagesAreMessages() throws {
+    @Test func remembersWhichFilesPagesHaveShown() {
         let messages = MessagePages()
-        let file = URL(filePath: "/tmp/Other.md")
-        let page = ReaderScheme.pageURL(for: file)
-        let source = ReaderScheme.pageURL(for: file, showingSource: true)
-        #expect(!messages.contains(page) && !messages.hasShownFile(of: page), "no link has led to it")
-        messages.record(page, isMessage: true)
-        #expect(messages.contains(try #require(URL(string: "\(page)#end"))) && !messages.hasShownFile(of: page))
-        messages.record(page, isMessage: false)
-        messages.record(source, isMessage: true)
-        #expect(!messages.contains(page) && messages.contains(source), "each has its own answer")
-        #expect(messages.hasShownFile(of: try #require(URL(string: "\(page)?step=2"))), "at another address")
-        #expect(!messages.hasShownFile(of: ReaderScheme.pageURL(for: URL(filePath: "/tmp"))), "another file")
+        let file = URL(filePath: "/tmp/missing.md")
+        #expect(!messages.hasShown(file), "no link has led to it")
+        messages.record(file, isMessage: true)
+        #expect(!messages.hasShown(file))
+        messages.record(file, isMessage: false)
+        #expect(messages.hasShown(URL(filePath: "/tmp/./missing.md")))
+    }
+
+    /// Not even an empty file is taken for a message.
+    @Test func aMessageSaysInItsAnswerThatItIsOne() {
+        let url = ReaderScheme.appURL("text.css")
+        for isMessage in [true, false] {
+            let page = ReaderSchemeHandler.Resource(
+                data: Data(), mimeType: "text/html", textEncoding: "utf-8", isMessage: isMessage)
+            #expect(ReaderSchemeHandler.Resource.isMessage(page.response(for: url)) == isMessage)
+        }
     }
 
     @Test func comparesPagesApartFromTheirFragments() throws {

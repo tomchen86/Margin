@@ -16,14 +16,15 @@ import WebKit
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let links = [
             "Notes.md", "Other.md", "archive.zip", "#lychees", "#end", "Notes.md#end", "Other.md#end", "Poster.psd",
-            "Clip.ts",
+            "Clip.ts", "Page.html#end",
         ].map { "[\($0)](\($0))" }.joined(separator: " ")
         for name in ["Notes.md", "Other.md"] {
             try Data("# Lychees\n\n\(links)\n\n<p id=\"end\">Kiwi grove</p>\n".utf8).write(
                 to: folder.appending(path: name))
         }
-        try Data("<!doctype html><a href=\"#end\">end</a><p id=\"end\">Kiwi grove</p>\n".utf8).write(
-            to: folder.appending(path: "Page.html"))
+        let page =
+            "<!doctype html><a href=\"#end\">end</a> <a href=\"Other.md\">other</a><p id=\"end\">Kiwi grove</p>\n"
+        try Data(page.utf8).write(to: folder.appending(path: "Page.html"))
         try Data([0x50, 0x4B, 0x05, 0x06]).write(to: folder.appending(path: "archive.zip"))
         // Eight packets of a film without a picture. WebKit shows neither that nor a file of Photoshop's.
         let packet = Data([0x47, 0x1F, 0xFF, 0x10]) + Data(repeating: 0xFF, count: 184)
@@ -103,15 +104,43 @@ import WebKit
         try await expectDocument("Notes", in: reader)
     }
 
-    /// By then the reader's last answer for the file is the message in place of its source. WebKit on iOS 26 still shows
-    /// the document, as it has kept it: it asks about that answer, but not for the file. On macOS 27 it asks for the file.
-    @Test func aDocumentStaysOneOnceItsSourceIsAMessage() async throws {
+    /// When a script goes through the history, WebKit's list is at the next page before its load has begun, and the
+    /// reader can look at the page shown in between. Here both have one address.
+    @Test func aPageOnItsWayIsNotWhatTheOneShownIs() async throws {
+        let reader = try await open()
+        try await follow("Other.md", in: reader)
+        try lock("Notes.md")
+        try await follow("Notes.md", in: reader)
+        try await expectMessage(in: reader)
+        for steps in [-2, 2] {
+            _ = try await reader.page.callJavaScript("history.go(steps); return true", arguments: ["steps": steps])
+            let start = ContinuousClock.now
+            while start.duration(to: .now) < .milliseconds(500) {
+                reader.update()
+                await Task.yield()
+            }
+            try await wait("the page is back") { reader.canGoBack == (steps > 0) && !reader.page.isLoading }
+            if steps > 0 { try await expectMessage(in: reader) } else { try await expectDocument("Notes", in: reader) }
+        }
+    }
+
+    /// By then the reader's last answer for the file is a message, in place of its source, or for its page at a heading.
+    /// WebKit on iOS 26 still shows the document, by the answer it has kept for that address, and doesn't ask for the
+    /// file again. On macOS 27 it does.
+    @Test(arguments: [true, false])
+    func aDocumentStaysOneOnceALaterAnswerIsAMessage(_ showingSource: Bool) async throws {
         let reader = try await open("Page.html")
         try await follow("#end", in: reader)
+        if !showingSource { try await follow("Other.md", in: reader) }
         try lock("Page.html")
-        try await reader.showSource(true)
+        if showingSource {
+            try await reader.showSource(true)
+        } else {
+            try await follow("Page.html#end", in: reader)
+        }
         try await expectMessage(in: reader)
-        try await goBack(in: reader)
+        reader.page.load(try #require(reader.page.backForwardList.backList.first))
+        try await wait("the page is at its top") { !reader.canGoBack && !reader.page.isLoading }
         if try await showsMessage(in: reader) {
             try await expectMessage(in: reader)
         } else {

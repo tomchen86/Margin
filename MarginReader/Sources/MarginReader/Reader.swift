@@ -494,13 +494,15 @@ public final class Reader {
         }
     }
 
-    private func update() {
+    func update() {
         guard !isClosed, !page.isLoading, let url = page.url, url.scheme == ReaderScheme.name,
             url.host() == ReaderScheme.fileHost
         else { return }
         let file = ReaderScheme.file(for: url)
         let isDocument = isPage(file)
-        notePlace()
+        // At another place on the page now. WebKit's list alone doesn't show that: it can be at the next page already,
+        // before its load has begun.
+        if url != self.shown.page, url == place?.url { notePlace() }
         let shown = Shown(
             page: url, file: isDocument ? documentURL : file, isMessage: isMessage,
             isSource: url.query() == ReaderScheme.sourceQuery)
@@ -520,15 +522,17 @@ public final class Reader {
     /// Notes whether the page that has just taken the place of the one before it is a message: by the reader's answer, or
     /// by its place in the history if WebKit has brought it back as it was, which it does without asking the reader.
     private func noteMessage() {
-        isMessage = navigation.isMessage ?? messages.contains(pageDelegate.webView?.backForwardList.currentItem)
+        isMessage = navigation.isMessage ?? messages.contains(place)
         notePlace()
     }
 
-    /// Notes the place in the history the owner is at, which can be another one on the same page, such as a heading.
+    /// Notes whether the page is a message at the place in the history it is at, which a heading of it has of its own.
     private func notePlace() {
-        guard let place = pageDelegate.webView?.backForwardList.currentItem else { return }
+        guard let place else { return }
         if isMessage { messages.add(place) } else { messages.remove(place) }
     }
+
+    private var place: WKBackForwardListItem? { pageDelegate.webView?.backForwardList.currentItem }
 
     /// The elements the table of contents lists: a Markdown page's headings, all rendered into its
     /// article, raw HTML and block quotes included.
@@ -711,7 +715,7 @@ struct LinkDecider: WebPage.NavigationDeciding {
         // whether the folder exists (LOCALFILES-8.1). A page that frames itself is a file the reader has shown.
         if let target = action.target, !target.isMainFrame {
             let isThePages = action.request.mainDocumentURL.map { ReaderScheme.sameResource($0, url) } ?? false
-            return isThePages && !navigation.messages.hasShownFile(of: url) ? .cancel : .allow
+            return isThePages && !navigation.messages.hasShown(ReaderScheme.file(for: url)) ? .cancel : .allow
         }
         guard url.scheme == ReaderScheme.name else {
             if url.scheme == "about" {
@@ -775,7 +779,7 @@ struct LinkDecider: WebPage.NavigationDeciding {
         guard let url = response.response.url, url.host() == ReaderScheme.fileHost,
             let load = navigation.lastLoad.url, ReaderScheme.sameResource(load, url)
         else { return .allow }
-        navigation.isMessage = navigation.messages.contains(url)
+        navigation.isMessage = ReaderSchemeHandler.Resource.isMessage(response.response)
         if response.canShowMimeType { return .allow }
         let message = ReaderScheme.pageURL(for: ReaderScheme.file(for: url), query: ReaderScheme.unshowableQuery)
         if navigation.lastLoad.isNewPage {
