@@ -127,7 +127,7 @@ final class LeavingMarginUITests: XCTestCase {
                     "Page.html",
                     #"<p>Kumquat orchard</p><p><a href="https://margin.invalid/page">the <b>web</b></a></p>"#
                         + #"<p><a href="Second.html">the second one</a></p>"# + Self.link(to: "again")
-                        + Self.click("again", every: 1000)
+                        + Self.clickEverySecond("again")
                 )
             ],
             with: [
@@ -213,7 +213,7 @@ final class LeavingMarginUITests: XCTestCase {
     func test_LINKS_20_1_asksNothingBesideOrAfterTheAlertOfALink() throws {
         quitAtTheEnd(Self.browserApp)
         let browser = try openPageLinkingOutOfReach(
-            extra: Self.link(to: "again") + Self.click("again", every: 1000))
+            extra: Self.link(to: "again") + Self.clickEverySecond("again"))
         assertAsks(about: "https://margin.invalid/again", in: browser)
         browser.tapInAlert("Cancel")
         assertAsksNoMore(in: browser)
@@ -356,10 +356,24 @@ final class LeavingMarginUITests: XCTestCase {
         #"<p><a id="\#(path)" href="https://margin.invalid/\#(path)" target="\#(target)">a link</a></p>"#
     }
 
-    /// A script that clicks the element with `id` as the page loads, or every `interval` milliseconds.
-    private static func click(_ id: String, every interval: Int? = nil) -> String {
-        let click = #"document.getElementById("\#(id)").click()"#
-        return "<script>\(interval.map { "setInterval(() => \(click), \($0))" } ?? click)</script>"
+    /// A script that clicks the element with `id` as the page loads.
+    private static func click(_ id: String) -> String {
+        #"<script>document.getElementById("\#(id)").click()</script>"#
+    }
+
+    /// A script that clicks the element with `id` every second, but not in the 2 s after a tap on the page. WebKit
+    /// lets a page's next click stop what a tap on its link has begun, whatever the app does, so a click in the first
+    /// milliseconds after the tap would leave the test without the page or the alert the tap leads to.
+    private static func clickEverySecond(_ id: String) -> String {
+        """
+        <script>
+        let tapped = -Infinity;
+        addEventListener("click", (event) => { if (event.isTrusted) tapped = performance.now() }, true);
+        setInterval(() => {
+          if (performance.now() - tapped > 2000) document.getElementById("\(id)").click();
+        }, 1000);
+        </script>
+        """
     }
 
     /// A link to `https://margin.invalid/late` that a script clicks `seconds` after a click on the
