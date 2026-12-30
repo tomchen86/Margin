@@ -132,13 +132,8 @@ struct LocalFilesTests {
 
         _ = try await shown.evaluate(#"document.querySelector('a').click(); return true"#)
         let message = "Margin can’t find “null”."
-        var text = ""
-        for _ in 0..<50 where !text.contains(message) {
-            try await Task.sleep(for: .milliseconds(200))
-            // The page is replaced while the link loads, and asking it then can fail.
-            text = (try? await shown.visibleText()) ?? ""
-        }
-        #expect(text.contains(message), "the link to /dev/null finds nothing: \(text)")
+        let lines = await shown.lines(once: message)
+        #expect(lines.contains(message), "the link to /dev/null finds nothing: \(lines)")
         #expect(await shown.notes { $0.shownFile == nil }, "with no file to share")
         #expect(shown.reader.folderToOffer == nil, "and no folder is offered")
     }
@@ -165,13 +160,8 @@ struct LocalFilesTests {
 
         _ = try await shown.evaluate(#"document.querySelector('a[href="loop.md"]').click(); return true"#)
         let message = "Margin can’t find “loop.md”."
-        var text = ""
-        for _ in 0..<50 where !text.contains(message) {
-            try await Task.sleep(for: .milliseconds(200))
-            // The page is replaced while the link loads, and asking it then can fail.
-            text = (try? await shown.visibleText()) ?? ""
-        }
-        #expect(text.contains(message), "the link leads nowhere, as to a missing file: \(text)")
+        let lines = await shown.lines(once: message)
+        #expect(lines.contains(message), "the link leads nowhere, as to a missing file: \(lines)")
         #expect(await shown.notes { $0.shownFile == nil }, "with no file to share")
         #expect(shown.reader.folderToOffer == nil, "and no folder is offered")
     }
@@ -502,14 +492,9 @@ struct LocalFilesTests {
             try await shown.imageWidths() == ["secret": 0, "encoded": 0], "the image above the folder does not show")
         _ = try await shown.evaluate(#"document.querySelector('a[href="../Secret.md"]').click(); return true"#)
         let message = "Margin can’t find “Secret.md”."
-        var text = ""
-        for _ in 0..<50 where !text.contains(message) && !text.contains("Quince grove") {
-            try await Task.sleep(for: .milliseconds(200))
-            // The page is replaced while the link loads, and asking it then can fail.
-            text = (try? await shown.visibleText()) ?? ""
-        }
-        #expect(text.contains(message), "the link finds nothing: \(text)")
-        #expect(!text.contains("Quince grove"), "Secret.md does not show")
+        let lines = await shown.lines(once: message)
+        #expect(lines.contains(message), "the link finds nothing: \(lines)")
+        #expect(!lines.contains("Quince grove"), "Secret.md does not show")
         #expect(await shown.notes { $0.shownFile == nil }, "with no file to share")
         #expect(shown.reader.folderToOffer == nil, "no folder is offered")
     }
@@ -543,13 +528,8 @@ struct LocalFilesTests {
             opening: "Notes/Trip.md", in: folder)
         defer { shown.close() }
         _ = try await shown.evaluate("document.querySelector('a').click(); return true")
-        var text = ""
-        for _ in 0..<50 where !text.contains("Mango orchard") && !text.contains("can’t find") {
-            try await Task.sleep(for: .milliseconds(200))
-            // The page is replaced while the link loads, and asking it then can fail.
-            text = (try? await shown.visibleText()) ?? ""
-        }
-        #expect(text.contains("Mango orchard"), "the link shows Day 1.md: \(text)")
+        let lines = await shown.lines(once: "Mango orchard")
+        #expect(lines.contains("Mango orchard"), "the link shows Day 1.md: \(lines)")
         #expect(await shown.notes { $0.shownName == "Day 1" }, "under its title")
         #expect(shown.reader.folderToOffer == nil, "no folder is offered")
     }

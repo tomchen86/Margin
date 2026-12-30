@@ -106,13 +106,8 @@ struct ReadingTests {
                 to: folder.appending(path: target))
         }
         _ = try await shown.evaluate("document.querySelector('a').click(); return true")
-        var text = ""
-        for _ in 0..<50 where !text.contains(message) {
-            try await Task.sleep(for: .milliseconds(200))
-            // The page is replaced while the link loads, and asking it then can fail.
-            text = (try? await shown.visibleText()) ?? ""
-        }
-        try #require(text.contains(message), "the reader shows \(message), not: \(text)")
+        let lines = await shown.lines(once: message)
+        try #require(lines.contains(message), "the reader shows \(message), not: \(lines)")
         // Its styles come with the end of its load, not with its text.
         #expect(await shown.notes { $0.shownFile == nil }, "with no file to share")
         try await Self.assertLooksLikeItsOwnPages(
