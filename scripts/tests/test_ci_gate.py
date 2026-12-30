@@ -90,6 +90,14 @@ class CheckTests(GateTests):
     def test_is_red_when_a_requirement_only_a_ui_test_proves_has_no_mark(self):
         self.assert_red("untested:\n  FRUIT-2.1", "check", [HOSTED, UNIT], spec=SPEC.replace("(ui) ", ""))
 
+    def test_is_red_when_no_ui_test_cites_a_marked_requirement(self):
+        spec = SPEC + "### Requirement: FRUIT-4.1 (ui) Grows\n"
+        self.assert_red("FRUIT-4.1: marked (ui), and no UI test cites it", "check", [HOSTED, UNIT], spec=spec)
+
+    def test_is_red_when_a_ui_test_cites_an_unknown_requirement(self):
+        with mock.patch.dict(SOURCES, {"TreeUITests": ["test_FRUIT_4_1_grows"]}):
+            self.assert_red("FRUIT-4.1: a UI test cites it, and no spec declares it", "check", [HOSTED, UNIT])
+
     def test_is_red_when_a_marked_requirement_has_another_test(self):
         hosted = ("MarginAcceptanceTests/Fruit", "[FRUIT-2.1] shows (shows())", None)
         self.assert_red("not only (ui):\n  FRUIT-2.1", "check", [HOSTED, hosted, UNIT])

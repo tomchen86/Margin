@@ -57,10 +57,10 @@ Once per phase:
 
 Once per issue that changes behavior:
 1. Spec author: `skills/write-spec/SKILL.md`. Spec and failing tests first, then a draft PR, which a reviewer reviews right away. The owner approves the spec by publishing it before any implementation starts.
-2. Implementer: `skills/implement/SKILL.md`. Push to the same branch until the tests pass. CI runs no UI tests for the PR, so then run the whole UI target locally, on the exact code of the last commit, and write into the PR's Verification section that commit's SHA, the simulator, and how many tests passed, passed only on a second try, were skipped, and failed. Then mark the PR ready. A later change to the app, the tests, or how they run needs a new run and a new record.
-3. Reviewer: `skills/review-pr/SKILL.md`. Review, and report with the commands the owner runs to merge. Check that the record of the UI tests is there, names a commit whose app and tests are the head's, and shows no failure; without it the PR isn't ready.
+2. Implementer: `skills/implement/SKILL.md`. Push to the same branch until the tests pass. CI runs no UI tests for the PR, so then run the whole UI target locally, on the exact code of the last commit, and write into the PR's Verification section that commit's SHA, the simulator, and how many tests passed, passed only on a second try, were skipped, and failed. Then mark the PR ready. A later change to the app, the tests, or how they run needs a new run and a new record. Bringing the branch up to date with main needs none, unless a file of the app or the tests had a conflict.
+3. Reviewer: `skills/review-pr/SKILL.md`. Review, and report with the commands the owner runs to merge. Check that the record of the UI tests is there, names a commit whose app and tests are the head's, but for what came from main without a conflict, and shows no failure; without it the PR isn't ready.
 
-After each merge that changes more than documents, look at main's `ui` run. While it is red, mend it before the next merge. No build goes to TestFlight or the App Store from a commit whose own `ui` run isn't green; where it has none, start one by hand on a branch or tag at that commit.
+After each merge, look at main's `ui` run. While it is red, mend it before the next merge. No build goes to TestFlight or the App Store from a commit whose own `ui` run isn't green; where it has none, start one by hand on a branch or tag at that commit.
 
 ## PR comments
 

@@ -47,7 +47,7 @@ class SplitTests(unittest.TestCase):
         named = [
             name
             for source in ui_test_split.FOLDER.rglob("*.swift")
-            for name in re.findall(r"\bfunc\s+(test_\w+)\s*\(\s*\)", source.read_text(encoding="utf-8"))
+            for name in re.findall(r"\bfunc\s+(test\w*)\s*\(\s*\)", source.read_text(encoding="utf-8"))
         ]
         self.assertGreater(len(named), 0)
         self.assertEqual(sorted(named), sorted(test.rsplit("/", 1)[1] for test in every()))

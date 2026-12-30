@@ -10,6 +10,7 @@ by hand (docs/adr/0008-run-the-ui-tests-after-the-merge.md). Each reads reports/
   - every test that had to run is in the reports: for `check` some of each test bundle, for `ui` each UI test in the
     sources, whichever part ran it, so that a part that reported nothing shows;
   - no test in the reports failed;
+  - for `check`, UI test names in the sources cite every (ui) requirement and no ID that the specs don't declare;
   - the requirement trace passes (scripts/trace_check.py, --ran no-ui or --ran ui).
 
 It looks at the reports as well as at the jobs' result, so that a job that ran too little doesn't pass for a green one.
@@ -44,12 +45,23 @@ def missing(kind, ran):
     return [f"{test}: not reported" for test in every if test not in tests] if every else ["no UI tests in the sources"]
 
 
+def unproven(specs):
+    """What the UI tests' names already show to be wrong with the (ui) requirements, though no UI test runs here."""
+    declared, _, ui, _, _ = trace_check.read_specs(specs)
+    names = " ".join(test for methods in ui_test_split.tests().values() for test in methods)
+    cited = {f"{d}-{n}.{v}" for d, n, v in trace_check.CITATION.findall(names)}
+    return [f"{rid}: marked (ui), and no UI test cites it" for rid in sorted(ui - cited)] + [
+        f"{rid}: a UI test cites it, and no spec declares it" for rid in sorted(cited - declared)]
+
+
 def green(kind, result, specs, reports):
     """Prints what keeps the run from being green, and returns whether that is nothing."""
     found = list(cases(reports))
     problems = [] if result == "success" else [f"the test jobs: {result or 'no result'}"]
     problems += missing(kind, {(bundle, test) for bundle, test, _ in found})
     problems += [f"{bundle}/{test}: failed" for bundle, test, failed in found if failed]
+    if kind == "check":
+        problems += unproven(specs)
     if problems:
         print("not green:", *problems, sep="\n  ")
     traced = trace_check.trace(specs, reports, "no-ui" if kind == "check" else "ui")

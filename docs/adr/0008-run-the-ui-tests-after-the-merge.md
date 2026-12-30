@@ -25,5 +25,6 @@ shared-expense-tracker, another project of the owner's, runs its end-to-end test
 - A fault that only a UI test finds on CI's machine is found after the merge: main can be broken for as long as it takes to see and mend it.
 - Two merges in a row can hide whose fault it is: the second may be on main before the first's UI run ends, and of several commits that wait for one, GitHub runs only the newest.
 - Before the merge, a fault that UI tests can find rests on a session's own run and its word for it, on one fast machine. The reviewer sees the record, not the run.
+- A branch brought up to date with main without a conflict in the app or the tests keeps its record, so what the two changes do together is first tested on main.
 - Someone has to look at main's run: nothing stops a merge while it is red but the rule.
 - It is no answer to a UI test that fails by chance. Such a test still fails on main, and still has to be understood.
