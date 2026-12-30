@@ -113,6 +113,8 @@ struct ReadingTests {
             text = (try? await shown.visibleText()) ?? ""
         }
         try #require(text.contains(message), "the reader shows \(message), not: \(text)")
+        // Its styles come with the end of its load, not with its text.
+        #expect(await shown.notes { $0.shownFile == nil }, "with no file to share")
         try await Self.assertLooksLikeItsOwnPages(
             target == "missing.md" ? "can’t find" : "can’t show", in: shown, style: style)
     }

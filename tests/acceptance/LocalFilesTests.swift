@@ -139,6 +139,7 @@ struct LocalFilesTests {
             text = (try? await shown.visibleText()) ?? ""
         }
         #expect(text.contains(message), "the link to /dev/null finds nothing: \(text)")
+        #expect(await shown.notes { $0.shownFile == nil }, "with no file to share")
         #expect(shown.reader.folderToOffer == nil, "and no folder is offered")
     }
 
@@ -171,6 +172,7 @@ struct LocalFilesTests {
             text = (try? await shown.visibleText()) ?? ""
         }
         #expect(text.contains(message), "the link leads nowhere, as to a missing file: \(text)")
+        #expect(await shown.notes { $0.shownFile == nil }, "with no file to share")
         #expect(shown.reader.folderToOffer == nil, "and no folder is offered")
     }
 
@@ -215,6 +217,7 @@ struct LocalFilesTests {
         let message = "Margin can’t find “x.md”."
         let lines = await shown.lines(once: message)
         #expect(lines == [message], "the link finds nothing: \(lines)")
+        #expect(await shown.notes { $0.shownFile == nil }, "with no file to share")
         #expect(shown.reader.folderToOffer == nil, "and no folder is offered")
     }
 
@@ -344,6 +347,7 @@ struct LocalFilesTests {
         _ = try await shown.evaluate("document.querySelector('a').click(); return true")
         let lines = await shown.lines(once: "Mango orchard")
         #expect(lines.contains("Mango orchard"), "the link shows Plan.html: \(lines)")
+        #expect(await shown.notes { $0.shownName == "Plan" }, "under its title")
         #expect(try await shown.imageWidths() == ["photo": 0, "map": 0], "neither image shows")
         try await shown.settle()
         #expect(
@@ -410,6 +414,7 @@ struct LocalFilesTests {
         let message = "Margin can’t find “Note.md”."
         let lines = await shown.lines(once: message)
         #expect(lines == [message], "the link finds nothing: \(lines)")
+        #expect(await shown.notes { $0.shownFile == nil }, "with no file to share")
         #expect(shown.reader.folderToOffer == nil, "and no folder is offered")
     }
 
@@ -505,6 +510,7 @@ struct LocalFilesTests {
         }
         #expect(text.contains(message), "the link finds nothing: \(text)")
         #expect(!text.contains("Quince grove"), "Secret.md does not show")
+        #expect(await shown.notes { $0.shownFile == nil }, "with no file to share")
         #expect(shown.reader.folderToOffer == nil, "no folder is offered")
     }
 
@@ -544,6 +550,7 @@ struct LocalFilesTests {
             text = (try? await shown.visibleText()) ?? ""
         }
         #expect(text.contains("Mango orchard"), "the link shows Day 1.md: \(text)")
+        #expect(await shown.notes { $0.shownName == "Day 1" }, "under its title")
         #expect(shown.reader.folderToOffer == nil, "no folder is offered")
     }
 

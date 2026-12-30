@@ -151,7 +151,7 @@ struct LinksTests {
         let message = "Margin can’t show “\(name)”."
         let lines = await shown.lines(once: message)
         #expect(lines == [message], "the reader says so, and shows no text and no player: \(lines)")
-        #expect(shown.reader.shownFile == nil, "with no file to share")
+        #expect(await shown.notes { $0.shownFile == nil }, "with no file to share")
         try #require(shown.reader.canGoBack, "with Go Back")
         shown.reader.goBack()
         for _ in 0..<50 where shown.reader.shownName != "Notes" { try await Task.sleep(for: .milliseconds(200)) }
@@ -268,8 +268,8 @@ struct LinksTests {
         } else {
             #expect(lines == [message], "the reader says that, with no reason and no Try Again: \(lines)")
         }
-        #expect(shown.reader.canGoBack, "with Go Back")
-        #expect(shown.reader.shownFile == nil, "and no file to share")
+        #expect(await shown.notes { $0.shownFile == nil }, "with no file to share")
+        #expect(shown.reader.canGoBack, "and Go Back")
         #expect(shown.reader.folderToOffer == nil, "and no folder to ask for")
     }
 

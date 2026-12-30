@@ -63,6 +63,13 @@ extension ShownDocument {
         return lines
     }
 
+    /// Whether `state` holds of the reader, once it does, or after 10 s. The reader takes note of a page only as its load
+    /// ends, a moment after the page's text shows, so a look at the reader right after `lines(once:)` can come too soon.
+    func notes(_ state: (Reader) -> Bool) async -> Bool {
+        for _ in 0..<50 where !state(reader) { try? await Task.sleep(for: .milliseconds(200)) }
+        return state(reader)
+    }
+
     /// Runs `body` as a JavaScript function in the page and decodes the JSON it returns.
     func json<Value: Decodable>(
         _ type: Value.Type, _ body: String, _ arguments: [String: Any] = [:]
