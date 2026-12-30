@@ -15,4 +15,4 @@ Closes #
 
 ## Verification
 
-<!-- Implementer: CI covers automated tests; list any manual checks you ran. For each check you skipped, say who decided to skip it and on which date. End with "Not verified:" and what nobody checked, or "None". -->
+<!-- Implementer: CI runs the unit and hosted tests, but no UI tests. Record your local run of the whole UI target: the commit, the simulator, and how many tests passed, passed only on a second try, were skipped, and failed; or say why the PR needs none. Then list any manual checks you ran. For each check you skipped, say who decided to skip it and on which date. End with "Not verified:" and what nobody checked, or "None". -->

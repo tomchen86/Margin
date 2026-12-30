@@ -15,7 +15,7 @@ On a draft PR with no `spec/<branch>`, review once, without running tests or wai
 
 ## Checklist
 
-1. The PR is marked ready (not a draft) and up to date with main. If it is behind, run `gh pr update-branch <N>` and refresh this worktree with `gh pr checkout <N> --detach`; send conflicts in specs or acceptance tests to the spec author, and code conflicts to the implementer. Wait for CI on the updated head: `gh pr checks <N> --watch --fail-fast`.
+1. The PR is marked ready (not a draft) and up to date with main. If it is behind, run `gh pr update-branch <N>` and refresh this worktree with `gh pr checkout <N> --detach`; send conflicts in specs or acceptance tests to the spec author, and code conflicts to the implementer. Wait for CI on the updated head: `gh pr checks <N> --watch --fail-fast`. CI runs no UI tests for a PR, so also check that its Verification section has the record of the whole UI target, without a failure, on a commit whose app and tests are the head's, but for what came from main without a conflict (`AGENTS.md`, Workflow). If it is missing, send the PR back to the implementer. A PR that changes neither the app, the tests, nor how they run needs none.
 2. The description has `Closes #<N>` or `No issue: <reason>`, every template section is filled, and it describes the final diff without the template's comments: it becomes the squash commit's message.
 3. The specs and acceptance tests are the ones the owner approved. With Git 2.43+, inside the PR's worktree, run main's copy of the check. Never take the script from the worktree's own files: the PR can edit them.
 
@@ -47,7 +47,7 @@ git log --no-merges --oneline <reviewed SHA>..HEAD ^FETCH_HEAD
 git log --first-parent --merges --remerge-diff --format= <reviewed SHA>..HEAD
 ```
 
-Afterwards, remove the review worktree: `git worktree remove ../review-<N>`. When a PR is closed without merging, give the owner the second line for its spec branch.
+Afterwards, look at main's `ui` run: while it is red, merge only what mends it (`AGENTS.md`, Workflow). Remove the review worktree: `git worktree remove ../review-<N>`. When a PR is closed without merging, give the owner the second line for its spec branch.
 
 ## Dependabot's PRs
 
