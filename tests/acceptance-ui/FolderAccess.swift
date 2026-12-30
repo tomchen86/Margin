@@ -49,7 +49,7 @@ extension DocumentBrowser {
     ) -> XCUIElement {
         let alert = app.alerts.firstMatch
         XCTAssertTrue(
-            alert.waitForExistence(timeout: 30), "an alert asks for access to \(name)", file: file, line: line)
+            alert.appears(within: 30), "an alert asks for access to \(name)", file: file, line: line)
         XCTAssertEqual(alert.label, "Allow access to “\(name)”?", "the alert's title", file: file, line: line)
         let texts = alert.staticTexts.allElementsBoundByIndex.map(\.label)
         XCTAssertTrue(texts.contains(message), "the alert says “\(message)”: \(texts)", file: file, line: line)
@@ -64,9 +64,9 @@ extension DocumentBrowser {
         let alert = app.alerts.firstMatch
         let target = alert.buttons[button].firstMatch
         XCTAssertTrue(
-            target.waitForExistence(timeout: 30), "an alert offers \(button)", file: file, line: line)
+            target.appears(within: 30), "an alert offers \(button)", file: file, line: line)
         target.tap()
-        XCTAssertTrue(alert.waitForNonExistence(timeout: 10), "\(button) closes the alert", file: file, line: line)
+        XCTAssertTrue(alert.disappears(within: 10), "\(button) closes the alert", file: file, line: line)
     }
 
     /// The navigation bar of the system folder picker, the one with an Open button.
@@ -85,9 +85,9 @@ extension DocumentBrowser {
     func assertPickerShows(
         _ name: String, listing entry: String, file: StaticString = #filePath, line: UInt = #line
     ) {
-        XCTAssertTrue(pickerBar.waitForExistence(timeout: 30), "the folder picker opens", file: file, line: line)
+        XCTAssertTrue(pickerBar.appears(within: 30), "the folder picker opens", file: file, line: line)
         XCTAssertTrue(
-            pickerTitle(name).waitForExistence(timeout: 10), "the folder picker shows \(name)", file: file, line: line)
+            pickerTitle(name).appears(within: 10), "the folder picker shows \(name)", file: file, line: line)
         let cell = cell(entry)
         let listed = NSPredicate { _, _ in cell.exists && cell.isHittable }
         XCTAssertEqual(
@@ -95,9 +95,33 @@ extension DocumentBrowser {
             "the folder picker lists \(entry)", file: file, line: line)
     }
 
+    /// Goes to the folder `name`, which lists `entry`, once the system folder picker has opened, as an owner does whose
+    /// picker started elsewhere: down through On My iPhone, the test's folder and `parents`, the folders in it that lead
+    /// to `name`; or up with Back; or from Recents to Browse. The app asks for that folder, but iOS may start in another
+    /// (LOCALFILES-10.1): it goes to one of its own choice too, Margin's at first, and on a slow machine that can come
+    /// last. For tests whose requirement is not about where the picker starts.
+    func goInPicker(
+        to name: String, through parents: [String] = [], listing entry: String, file: StaticString = #filePath,
+        line: UInt = #line
+    ) {
+        XCTAssertTrue(pickerBar.appears(within: 30), "the folder picker opens", file: file, line: line)
+        // The deepest folder on the way that the picker lists comes first.
+        let folders = ([folder.lastPathComponent] + parents + [name]).reversed().map { cell($0 + ", Folder") }
+        let location = app.cells.containing(.staticText, identifier: "On My iPhone").firstMatch
+        let steps = folders + [location, pickerBar.system(.browserBackButton)]
+        for _ in 0..<steps.count + 2 where !pickerTitle(name).appears(within: 10) {
+            // The document browser behind has a tab named Browse too.
+            let step =
+                steps.first { $0.exists && $0.isHittable }
+                ?? app.buttons.matching(identifier: "Browse").allElementsBoundByIndex.first { $0.isHittable }
+            step?.tap()
+        }
+        assertPickerShows(name, listing: entry, file: file, line: line)
+    }
+
     /// Whether the system folder picker opens within `timeout` seconds.
     func pickerOpens(timeout: TimeInterval) -> Bool {
-        pickerBar.waitForExistence(timeout: timeout)
+        pickerBar.appears(within: timeout)
     }
 
     /// Goes from the folder the picker shows into `name`, which it lists; `entry` is in it.
@@ -115,14 +139,14 @@ extension DocumentBrowser {
         from start: String, to name: String, listing entry: String, file: StaticString = #filePath, line: UInt = #line
     ) {
         XCTAssertTrue(
-            pickerTitle(start).waitForExistence(timeout: 10), "the folder picker shows \(start)", file: file,
+            pickerTitle(start).appears(within: 10), "the folder picker shows \(start)", file: file,
             line: line)
         let up = pickerBar.system(.browserBackButton)
         for _ in 1...3 {
             XCTAssertTrue(
-                up.waitForExistence(timeout: 10), "the folder picker goes up a level", file: file, line: line)
+                up.appears(within: 10), "the folder picker goes up a level", file: file, line: line)
             up.tap()
-            if pickerTitle(name).waitForExistence(timeout: 10) { break }
+            if pickerTitle(name).appears(within: 10) { break }
             XCTAssertTrue(
                 pickerTitle(start).exists, "Back leads from \(start) to \(name), or to \(start) again", file: file,
                 line: line)
@@ -133,9 +157,9 @@ extension DocumentBrowser {
     /// Chooses the folder the picker shows, and returns once the picker has closed.
     func chooseFolderInPicker(file: StaticString = #filePath, line: UInt = #line) {
         let open = pickerBar.buttons["Open"].firstMatch
-        XCTAssertTrue(open.waitForExistence(timeout: 30), "the folder picker offers Open", file: file, line: line)
+        XCTAssertTrue(open.appears(within: 30), "the folder picker offers Open", file: file, line: line)
         open.tap()
-        XCTAssertTrue(pickerBar.waitForNonExistence(timeout: 10), "Open closes the picker", file: file, line: line)
+        XCTAssertTrue(pickerBar.disappears(within: 10), "Open closes the picker", file: file, line: line)
     }
 
     /// Closes the picker without choosing a folder. On an iPhone it is a sheet with no Cancel, so the
@@ -145,7 +169,7 @@ extension DocumentBrowser {
         let bottom = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.95))
         top.press(forDuration: 0.05, thenDragTo: bottom)
         XCTAssertTrue(
-            pickerBar.waitForNonExistence(timeout: 10), "a swipe down closes the picker", file: file, line: line)
+            pickerBar.disappears(within: 10), "a swipe down closes the picker", file: file, line: line)
     }
 
     /// Whether the reader shows the image whose alternative text is `alt` at the size of

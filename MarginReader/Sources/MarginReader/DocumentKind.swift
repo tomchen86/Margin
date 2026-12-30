@@ -4,7 +4,7 @@ import Foundation
 enum DocumentKind: Equatable {
     /// Rendered by the page's bundled markdown-it (ADR-0002).
     case markdown
-    /// As its author wrote it, with its own styles and scripts (HTML-1.1).
+    /// As its author wrote it, with its own styles and scripts (HTML-1.2).
     case html
     /// Its text, exactly as written.
     case text

@@ -1,8 +1,8 @@
 import XCTest
 
 /// The private names iOS gives its own interface and storage, which the UI tests have no public way
-/// around (#87, #119): the share sheet, its captions, the system find bar, and the containers on
-/// the simulator. Each is written here once, and every test finds it through here, so an iOS update
+/// around (#87, #119): the share sheet, its captions, the system find bar, the full-screen player,
+/// and the containers on the simulator. Each is written here once, and every test finds it through here, so an iOS update
 /// that renames one fails in one place, with a message that names it.
 enum SystemID: String, CaseIterable {
     /// The system share sheet.
@@ -26,6 +26,8 @@ enum SystemID: String, CaseIterable {
     case findDone = "find.doneButton"
     /// The button that goes up a level in the system document browser.
     case browserBackButton = "BackButton"
+    /// The button that closes the system's full-screen video player.
+    case fullScreenClose = "Close Button"
 
     /// What it is, for a failure message.
     var what: String {
@@ -40,6 +42,7 @@ enum SystemID: String, CaseIterable {
         case .findResult: "the system find bar's count of matches"
         case .findDone: "the system find bar's button that closes it"
         case .browserBackButton: "the document browser's button up a level"
+        case .fullScreenClose: "the full-screen player's button that closes it"
         }
     }
 
@@ -48,7 +51,7 @@ enum SystemID: String, CaseIterable {
         switch self {
         case .shareSheet, .popoverDismissRegion: .other
         case .shareSheetTitle, .shareSheetDetail: .any
-        case .filesMoreMenu, .browserBackButton, .findDone: .button
+        case .filesMoreMenu, .browserBackButton, .findDone, .fullScreenClose: .button
         case .shareSheetAction: .cell
         case .findField: .searchField
         case .findResult: .staticText
@@ -83,7 +86,7 @@ extension XCUIElement {
     ) -> XCUIElement {
         let element = system(id)
         XCTAssertTrue(
-            element.waitForExistence(timeout: timeout), id.missing(expected, within: timeout), file: file, line: line)
+            element.appears(within: timeout), id.missing(expected, within: timeout), file: file, line: line)
         return element
     }
 }

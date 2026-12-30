@@ -32,9 +32,23 @@ struct DocumentBrowser {
     /// ``launch(with:arguments:file:line:)`` does, without launching the app: ``launchOpening(_:)``
     /// launches it, in English with `arguments` added, with one of the files open.
     static func files(_ files: [String: Data], arguments: [String] = []) throws -> DocumentBrowser {
+        try Self.files(files, in: try onMyIPhone(), arguments: arguments)
+    }
+
+    static func files(_ files: [String: String], arguments: [String] = []) throws -> DocumentBrowser {
+        try Self.files(files.mapValues { Data($0.utf8) }, arguments: arguments)
+    }
+
+    /// Puts `files` into a new folder in the test runner's own Documents folder, as ``files(_:arguments:)`` puts them
+    /// into one in On My iPhone. The runner is an app of its own, so to Margin this is another app's folder.
+    static func filesInAnotherAppsFolder(_ files: [String: Data], arguments: [String] = []) throws -> DocumentBrowser {
+        try Self.files(files, in: .documentsDirectory, arguments: arguments)
+    }
+
+    private static func files(_ files: [String: Data], in storage: URL, arguments: [String]) throws -> DocumentBrowser {
+        _ = keyboardIsDetached
         let app = XCUIApplication()
         app.launchArguments += ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"] + arguments
-        let storage = try onMyIPhone()
         // Earlier runs leave their folders behind on a reused simulator.
         for old in try FileManager.default.contentsOfDirectory(at: storage, includingPropertiesForKeys: nil)
         where old.lastPathComponent.hasPrefix(folderPrefix) {
@@ -50,9 +64,16 @@ struct DocumentBrowser {
         return DocumentBrowser(app: app, folder: folder)
     }
 
-    static func files(_ files: [String: String], arguments: [String] = []) throws -> DocumentBrowser {
-        try Self.files(files.mapValues { Data($0.utf8) }, arguments: arguments)
-    }
+    /// Asked for the first time in a run, before the app launches, presses Escape on the Home Screen, where it does
+    /// nothing. A new simulator tells iOS that a hardware keyboard is attached, until XCUITest presses a key: it
+    /// attaches a keyboard of its own for that and detaches it afterwards. While one is attached, iOS brings up its
+    /// on-screen keyboard with an open menu, such as `More`, over the lower part of the page. So what a test saw
+    /// depended on whether a test before it had pressed a key, and so on how CI deals the tests out.
+    private static let keyboardIsDetached: Bool = {
+        XCUIApplication(bundleIdentifier: "com.apple.springboard").typeKey(
+            XCUIKeyboardKey.escape.rawValue, modifierFlags: [])
+        return true
+    }()
 
     /// Launch arguments that run the app in dark mode, whatever mode the simulator is in: every
     /// window of the app takes the dark interface style, from the first one on. A running simulator
@@ -95,7 +116,7 @@ struct DocumentBrowser {
     /// bar appears, so a document that is slow to show is not asked for twice (#46).
     func open(_ name: String, file: StaticString = #filePath, line: UInt = #line) {
         let cell = cell(name)
-        XCTAssertTrue(cell.waitForExistence(timeout: 30), "the browser lists \(name)", file: file, line: line)
+        XCTAssertTrue(cell.appears(within: 30), "the browser lists \(name)", file: file, line: line)
         // The reader's Back button is no sign the file opened: it sits behind the launch card
         // while the browser shows.
         let readerText = app.webViews.staticTexts.firstMatch
@@ -122,23 +143,32 @@ struct DocumentBrowser {
     /// runner, where the system document browser can take more than 10 s to open a file.
     func readerShows(_ text: String, timeout: TimeInterval = 30) -> Bool {
         app.webViews.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
-            .waitForExistence(timeout: timeout)
+            .appears(within: timeout)
     }
 
     /// Closes the document and goes back to the browser.
     func close(file: StaticString = #filePath, line: UInt = #line) {
         let back = app.navigationBars.buttons["Back"].firstMatch
-        XCTAssertTrue(back.waitForExistence(timeout: 5), "the reader has a Back button", file: file, line: line)
+        XCTAssertTrue(back.appears(within: 5), "the reader has a Back button", file: file, line: line)
         back.tap()
+    }
+
+    /// Closes the document, and returns once the document browser takes taps. iOS's own animation of the closing takes
+    /// every tap until it is over, which nothing on the screen says: DOCUMENTS-20.1 allows it 2 s from the tap on `Back`.
+    func closeToTheBrowser(file: StaticString = #filePath, line: UInt = #line) {
+        close(file: file, line: line)
+        let closed = Date.now
+        XCTAssertTrue(app.webViews.firstMatch.disappears(within: 10), "the document closes", file: file, line: line)
+        Thread.sleep(until: closed.addingTimeInterval(2))
     }
 
     /// Chooses `item` in the toolbar's `More` menu.
     func choose(_ item: String, file: StaticString = #filePath, line: UInt = #line) {
         let more = app.buttons["More"].firstMatch
-        XCTAssertTrue(more.waitForExistence(timeout: 10), "the toolbar has a More menu", file: file, line: line)
+        XCTAssertTrue(more.appears(within: 10), "the toolbar has a More menu", file: file, line: line)
         more.tap()
         let button = app.buttons[item].firstMatch
-        XCTAssertTrue(button.waitForExistence(timeout: 5), "the More menu offers \(item)", file: file, line: line)
+        XCTAssertTrue(button.appears(within: 5), "the More menu offers \(item)", file: file, line: line)
         button.tap()
     }
 
@@ -191,20 +221,63 @@ struct DocumentBrowser {
     /// Goes to Browse, up to its list of locations, then On My iPhone, then the folder `name`.
     func showFolder(named name: String, file: StaticString, line: UInt) throws {
         let browse = app.buttons["Browse"].firstMatch
-        XCTAssertTrue(browse.waitForExistence(timeout: 30), "the document browser shows", file: file, line: line)
+        XCTAssertTrue(browse.appears(within: 30), "the document browser shows", file: file, line: line)
         browse.tap()
         let onMyIPhone = app.staticTexts["On My iPhone"].firstMatch
-        let up = app.buttons.matching(
+        for _ in 0..<6 where !onMyIPhone.isHittable {
+            guard backArrow.appears(within: 2) else { break }
+            // The arrow is named after the folder it leads to, so the next one has another name.
+            let arrow = app.buttons.matching(
+                NSPredicate(
+                    format: "identifier == %@ AND label == %@", SystemID.browserBackButton.rawValue, backArrow.label)
+            ).firstMatch
+            arrow.tap()
+            _ = arrow.disappears(within: 5)
+        }
+        XCTAssertTrue(onMyIPhone.appears(within: 5), "the browser lists On My iPhone", file: file, line: line)
+        // Its cell in the list of locations: once the browser is in that folder, its title reads the same.
+        enter(app.cells.containing(.staticText, identifier: "On My iPhone").firstMatch)
+        let folder = cell(name)
+        XCTAssertTrue(folder.appears(within: 30), "On My iPhone lists \(name)", file: file, line: line)
+        enter(folder)
+    }
+
+    /// Taps `folder`, a location or a folder the document browser lists, and returns once that list is gone. The browser
+    /// can drop a tap, as ``open(_:file:line:)`` says, so it taps up to three times.
+    private func enter(_ folder: XCUIElement) {
+        for _ in 1...3 where folder.exists {
+            folder.tap()
+            if folder.disappears(within: 10) { return }
+        }
+    }
+
+    /// The arrow at the top left of the document browser that leads back to the folder before, or to the list of
+    /// locations. The reader's own Back button, which has the same identifier, is there behind the browser too.
+    var backArrow: XCUIElement {
+        app.buttons.matching(
             NSPredicate(format: "identifier == %@ AND label != 'Back'", SystemID.browserBackButton.rawValue)
         ).firstMatch
-        for _ in 0..<6 where !onMyIPhone.isHittable {
-            guard up.waitForExistence(timeout: 2) else { break }
-            up.tap()
-        }
-        XCTAssertTrue(onMyIPhone.waitForExistence(timeout: 5), "the browser lists On My iPhone", file: file, line: line)
-        onMyIPhone.tap()
-        let folder = cell(name)
-        XCTAssertTrue(folder.waitForExistence(timeout: 30), "On My iPhone lists \(name)", file: file, line: line)
-        folder.tap()
+    }
+
+    /// Taps the middle of ``backArrow`` once, whatever lies there: XCUITest's own tap could look for a spot of the arrow
+    /// that nothing covers.
+    func tapBackArrow(file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertTrue(backArrow.appears(within: 10), "the browser has an arrow back", file: file, line: line)
+        let arrow = backArrow.frame
+        app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: arrow.midX, dy: arrow.midY)).tap()
+    }
+
+    /// Pulls the document browser up by its top edge to its full height, as the owner does. It opens as a sheet below
+    /// the app's name. A press on the title in its bar, below that edge, opens a menu on a slow machine instead.
+    func pullUp(file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertTrue(backArrow.appears(within: 10), "the browser has an arrow back", file: file, line: line)
+        let edge = app.coordinate(withNormalizedOffset: .zero)
+            .withOffset(CGVector(dx: app.frame.midX, dy: backArrow.frame.minY - 12))
+        edge.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.05)))
+        // The arrow can be gone while the browser moves. Asked for its frame then, it would fail the test (#128).
+        let bottom = { (try? backArrow.snapshot().frame.maxY) ?? .infinity }
+        let deadline = Date.now.addingTimeInterval(30)
+        while bottom() > 150, Date.now < deadline { Thread.sleep(forTimeInterval: 0.5) }
+        XCTAssertLessThan(bottom(), 150, "the browser is at its full height", file: file, line: line)
     }
 }

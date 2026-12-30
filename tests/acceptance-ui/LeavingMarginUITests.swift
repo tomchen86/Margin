@@ -127,7 +127,7 @@ final class LeavingMarginUITests: XCTestCase {
                     "Page.html",
                     #"<p>Kumquat orchard</p><p><a href="https://margin.invalid/page">the <b>web</b></a></p>"#
                         + #"<p><a href="Second.html">the second one</a></p>"# + Self.link(to: "again")
-                        + Self.click("again", every: 1000)
+                        + Self.clickEverySecond("again")
                 )
             ],
             with: [
@@ -142,7 +142,7 @@ final class LeavingMarginUITests: XCTestCase {
         assertStaysClosed(Self.browserApp, in: browser)
 
         let web = browser.app.webViews.links.matching(NSPredicate(format: "label BEGINSWITH 'the web'")).firstMatch
-        XCTAssertTrue(web.waitForExistence(timeout: 10), "the page has the link to the web")
+        XCTAssertTrue(web.appears(within: 10), "the page has the link to the web")
         web.tap()
         assertOpens(Self.browserApp, thenBackTo: browser)
         assertAsksNoMore(in: browser)
@@ -153,7 +153,7 @@ final class LeavingMarginUITests: XCTestCase {
         browser.tapInAlert("Cancel")
         XCTAssertTrue(browser.readerShows("Pomelo grove"), "the reader shows Second.html")
         let goBack = browser.app.buttons["Go Back"].firstMatch
-        XCTAssertTrue(goBack.waitForExistence(timeout: 10), "Go Back appears")
+        XCTAssertTrue(goBack.appears(within: 10), "Go Back appears")
         goBack.tap()
         assertAsks(about: "https://margin.invalid/again", in: browser)
         XCTAssertTrue(browser.readerShows("Kumquat orchard"), "back on Page.html")
@@ -197,7 +197,7 @@ final class LeavingMarginUITests: XCTestCase {
                 "Refresh.html": #"<!doctype html><meta http-equiv="refresh" content="1; url=Click.html">"#,
             ])
         let start = browser.app.webViews.links["start"].firstMatch
-        XCTAssertTrue(start.waitForExistence(timeout: 30), "the reader shows Start.html")
+        XCTAssertTrue(start.appears(within: 30), "the reader shows Start.html")
         start.tap()
         for address in ["reload", "history", "click"] {
             assertAsks(about: "https://margin.invalid/\(address)", in: browser)
@@ -213,7 +213,7 @@ final class LeavingMarginUITests: XCTestCase {
     func test_LINKS_20_1_asksNothingBesideOrAfterTheAlertOfALink() throws {
         quitAtTheEnd(Self.browserApp)
         let browser = try openPageLinkingOutOfReach(
-            extra: Self.link(to: "again") + Self.click("again", every: 1000))
+            extra: Self.link(to: "again") + Self.clickEverySecond("again"))
         assertAsks(about: "https://margin.invalid/again", in: browser)
         browser.tapInAlert("Cancel")
         assertAsksNoMore(in: browser)
@@ -250,7 +250,7 @@ final class LeavingMarginUITests: XCTestCase {
         browser.app.webViews.links["day one"].firstMatch.tap()
         let tapped = Date.now
         browser.tapInAlert("Choose Folder")
-        browser.assertPickerShows("Trips", listing: "Days")
+        browser.goInPicker(to: "Trips", listing: "Days")
         Thread.sleep(until: tapped.addingTimeInterval(20))
         assertStaysClosed(Self.browserApp, in: browser)
         XCTAssertEqual(browser.app.alerts.count, 0, "no alert shows over the folder picker")
@@ -273,7 +273,7 @@ final class LeavingMarginUITests: XCTestCase {
         let tapped = Date.now
         browser.app.buttons["More"].firstMatch.tap()
         let share = browser.app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Share'")).firstMatch
-        XCTAssertTrue(share.waitForExistence(timeout: 5), "the More menu offers Share")
+        XCTAssertTrue(share.appears(within: 5), "the More menu offers Share")
         share.tap()
         browser.assertShareSheetOpens()
         Thread.sleep(until: tapped.addingTimeInterval(20))
@@ -356,10 +356,24 @@ final class LeavingMarginUITests: XCTestCase {
         #"<p><a id="\#(path)" href="https://margin.invalid/\#(path)" target="\#(target)">a link</a></p>"#
     }
 
-    /// A script that clicks the element with `id` as the page loads, or every `interval` milliseconds.
-    private static func click(_ id: String, every interval: Int? = nil) -> String {
-        let click = #"document.getElementById("\#(id)").click()"#
-        return "<script>\(interval.map { "setInterval(() => \(click), \($0))" } ?? click)</script>"
+    /// A script that clicks the element with `id` as the page loads.
+    private static func click(_ id: String) -> String {
+        #"<script>document.getElementById("\#(id)").click()</script>"#
+    }
+
+    /// A script that clicks the element with `id` every second, but not in the 2 s after a tap on the page. WebKit
+    /// lets a page's next click stop what a tap on its link has begun, and Margin doesn't begin it again, so a click in
+    /// the first moments after the tap would leave the test without the page or the alert the tap leads to.
+    private static func clickEverySecond(_ id: String) -> String {
+        """
+        <script>
+        let tapped = -Infinity;
+        addEventListener("click", (event) => { if (event.isTrusted) tapped = performance.now() }, true);
+        setInterval(() => {
+          if (performance.now() - tapped > 2000) document.getElementById("\(id)").click();
+        }, 1000);
+        </script>
+        """
     }
 
     /// A link to `https://margin.invalid/late` that a script clicks `seconds` after a click on the
@@ -417,7 +431,7 @@ final class LeavingMarginUITests: XCTestCase {
     ) -> XCUIElement {
         let alert = browser.app.alerts["Open in another app?"].firstMatch
         XCTAssertTrue(
-            alert.waitForExistence(timeout: 30), "the app asks before the page opens \(address)", file: file,
+            alert.appears(within: 30), "the app asks before the page opens \(address)", file: file,
             line: line)
         let message = "This page wants to open “\(address)”."
         let texts = alert.staticTexts.allElementsBoundByIndex.map(\.label)
@@ -428,7 +442,7 @@ final class LeavingMarginUITests: XCTestCase {
     /// Checks that no alert shows for 5 s.
     private func assertAsksNoMore(in browser: DocumentBrowser, file: StaticString = #filePath, line: UInt = #line) {
         XCTAssertFalse(
-            browser.app.alerts.firstMatch.waitForExistence(timeout: 5), "no alert asks again", file: file, line: line)
+            browser.app.alerts.firstMatch.appears(within: 5), "no alert asks again", file: file, line: line)
     }
 
     /// Waits until the page says it has shown more than `times` times, checks that no alert shows
@@ -486,7 +500,7 @@ final class LeavingMarginUITests: XCTestCase {
         XCTAssertTrue(
             app.wait(for: .runningForeground, timeout: 30), "\(bundleIdentifier) opens", file: file, line: line)
         app.terminate()
-        browser.app.activate()
+        browser.app.comeBack(file: file, line: line)
     }
 
     /// Quits the app `bundleIdentifier` when the test ends, pass or fail, so that neither the next

@@ -64,9 +64,9 @@ extension DocumentBrowser {
     func revealViewInMargin(file: StaticString = #filePath, line: UInt = #line) -> Bool {
         let actions = shareSheet.cells.matching(identifier: SystemID.shareSheetAction.rawValue)
         XCTAssertTrue(
-            actions.firstMatch.waitForExistence(timeout: 30),
+            actions.firstMatch.appears(within: 30),
             SystemID.shareSheetAction.missing("the share sheet lists its actions", within: 30), file: file, line: line)
-        if viewInMarginAction.waitForExistence(timeout: 30) { return true }
+        if viewInMarginAction.appears(within: 30) { return true }
         // The row can still be filling on a fresh simulator: wait until its count holds for 2 s.
         var count = actions.count
         var steady = Date.now
@@ -81,7 +81,7 @@ extension DocumentBrowser {
         if viewInMarginAction.exists { return true }
         guard let last = actions.allElementsBoundByIndex.last else { return false }
         last.tap()
-        return viewInMarginAction.waitForExistence(timeout: 10)
+        return viewInMarginAction.appears(within: 10)
     }
 
     /// The Files app, in English, showing the test's folder with `files` (path in the folder →
@@ -104,10 +104,10 @@ extension DocumentBrowser {
     /// Long-presses the file whose name starts with `name` and chooses Share in its menu.
     func share(_ name: String, file: StaticString = #filePath, line: UInt = #line) {
         let cell = cell(name)
-        XCTAssertTrue(cell.waitForExistence(timeout: 30), "the browser lists \(name)", file: file, line: line)
+        XCTAssertTrue(cell.appears(within: 30), "the browser lists \(name)", file: file, line: line)
         cell.press(forDuration: 1.5)
         let share = app.buttons["Share"].firstMatch
-        XCTAssertTrue(share.waitForExistence(timeout: 10), "the menu of \(name) offers Share", file: file, line: line)
+        XCTAssertTrue(share.appears(within: 10), "the menu of \(name) offers Share", file: file, line: line)
         share.tap()
         assertShareSheetOpens(file: file, line: line)
     }
@@ -118,11 +118,14 @@ extension DocumentBrowser {
         let more = app.assertSystem(.filesMoreMenu, "Files has a More menu", timeout: 10, file: file, line: line)
         more.tap()
         let select = app.buttons["Select"].firstMatch
-        XCTAssertTrue(select.waitForExistence(timeout: 10), "Files offers Select", file: file, line: line)
+        XCTAssertTrue(select.appears(within: 10), "Files offers Select", file: file, line: line)
         select.tap()
+        // Files has the button only while it lets files be selected. Before, a tap on a file opens it.
+        let share = app.buttons.matching(NSPredicate(format: "label == 'Share'")).firstMatch
+        XCTAssertTrue(share.appears(within: 10), "Files offers Share", file: file, line: line)
         for name in names {
             let cell = cell(name)
-            XCTAssertTrue(cell.waitForExistence(timeout: 30), "Files lists \(name)", file: file, line: line)
+            XCTAssertTrue(cell.appears(within: 30), "Files lists \(name)", file: file, line: line)
             cell.tap()
             // A tap that comes too soon after the last can be lost, and then fewer files are shared.
             let selected = NSPredicate(format: "isSelected == true")
@@ -130,8 +133,6 @@ extension DocumentBrowser {
                 XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: selected, object: cell)], timeout: 10),
                 .completed, "Files selects \(name)", file: file, line: line)
         }
-        let share = app.buttons.matching(NSPredicate(format: "label == 'Share'")).firstMatch
-        XCTAssertTrue(share.waitForExistence(timeout: 10), "Files offers Share", file: file, line: line)
         share.tap()
         assertShareSheetOpens(file: file, line: line)
     }
@@ -141,8 +142,8 @@ extension DocumentBrowser {
     func offersViewInMargin(file: StaticString = #filePath, line: UInt = #line) -> Bool {
         let copy = shareSheet.cells.matching(NSPredicate(format: "label == 'Copy'")).firstMatch
         XCTAssertTrue(
-            copy.waitForExistence(timeout: 30), "the share sheet lists its actions", file: file, line: line)
-        return viewInMarginAction.waitForExistence(timeout: 10)
+            copy.appears(within: 30), "the share sheet lists its actions", file: file, line: line)
+        return viewInMarginAction.appears(within: 10)
     }
 
     /// Closes the open share sheet without choosing anything, by tapping beside it.
@@ -175,7 +176,7 @@ extension DocumentBrowser {
         viewInMarginAction.tap()
         let sheet = MarginSheet(app: app, title: title)
         XCTAssertTrue(
-            sheet.toolbar.waitForExistence(timeout: 30), "the sheet opens, titled \(title), with Done", file: file,
+            sheet.toolbar.appears(within: 30), "the sheet opens, titled \(title), with Done", file: file,
             line: line)
         return sheet
     }
@@ -204,16 +205,16 @@ struct MarginSheet {
     /// Whether the sheet's page shows text containing `text` within `timeout` seconds.
     func shows(_ text: String, timeout: TimeInterval = 30) -> Bool {
         app.webViews.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
-            .waitForExistence(timeout: timeout)
+            .appears(within: timeout)
     }
 
     /// Opens the toolbar's `More` menu and returns once it shows Find.
     func openMore(file: StaticString = #filePath, line: UInt = #line) {
         let more = button("More")
-        XCTAssertTrue(more.waitForExistence(timeout: 10), "the sheet's toolbar has a More menu", file: file, line: line)
+        XCTAssertTrue(more.appears(within: 10), "the sheet's toolbar has a More menu", file: file, line: line)
         more.tap()
         XCTAssertTrue(
-            app.buttons["Find"].firstMatch.waitForExistence(timeout: 5), "the More menu offers Find", file: file,
+            app.buttons["Find"].firstMatch.appears(within: 5), "the More menu offers Find", file: file,
             line: line)
     }
 
@@ -221,14 +222,14 @@ struct MarginSheet {
     func choose(_ item: String, file: StaticString = #filePath, line: UInt = #line) {
         openMore(file: file, line: line)
         let button = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", item)).firstMatch
-        XCTAssertTrue(button.waitForExistence(timeout: 5), "the More menu offers \(item)", file: file, line: line)
+        XCTAssertTrue(button.appears(within: 5), "the More menu offers \(item)", file: file, line: line)
         button.tap()
     }
 
     /// Taps `Done` and returns once the sheet has closed.
     func done(file: StaticString = #filePath, line: UInt = #line) {
         let done = button("Done")
-        XCTAssertTrue(done.waitForExistence(timeout: 10), "the sheet has Done", file: file, line: line)
+        XCTAssertTrue(done.appears(within: 10), "the sheet has Done", file: file, line: line)
         done.tap()
         let gone = NSPredicate(format: "exists == false")
         XCTAssertEqual(

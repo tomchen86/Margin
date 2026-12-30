@@ -36,8 +36,8 @@ extension DocumentBrowser {
             readerShows("Margin can’t open “\(name)”."), "the page says Margin can't open \(name)", file: file,
             line: line)
         XCTAssertTrue(
-            app.webViews.staticTexts[reason].firstMatch.waitForExistence(timeout: 5), "and why: \(reason)", file: file,
+            app.webViews.staticTexts[reason].firstMatch.appears(within: 5), "and why: \(reason)", file: file,
             line: line)
-        XCTAssertTrue(tryAgain.waitForExistence(timeout: 5), "and offers Try Again", file: file, line: line)
+        XCTAssertTrue(tryAgain.appears(within: 5), "and offers Try Again", file: file, line: line)
     }
 }

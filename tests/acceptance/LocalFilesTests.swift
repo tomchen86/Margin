@@ -132,13 +132,9 @@ struct LocalFilesTests {
 
         _ = try await shown.evaluate(#"document.querySelector('a').click(); return true"#)
         let message = "Margin can’t find “null”."
-        var text = ""
-        for _ in 0..<50 where !text.contains(message) {
-            try await Task.sleep(for: .milliseconds(200))
-            // The page is replaced while the link loads, and asking it then can fail.
-            text = (try? await shown.visibleText()) ?? ""
-        }
-        #expect(text.contains(message), "the link to /dev/null finds nothing: \(text)")
+        let lines = await shown.lines(once: message)
+        #expect(lines.contains(message), "the link to /dev/null finds nothing: \(lines)")
+        #expect(await shown.notes { $0.shownFile == nil }, "with no file to share")
         #expect(shown.reader.folderToOffer == nil, "and no folder is offered")
     }
 
@@ -164,13 +160,9 @@ struct LocalFilesTests {
 
         _ = try await shown.evaluate(#"document.querySelector('a[href="loop.md"]').click(); return true"#)
         let message = "Margin can’t find “loop.md”."
-        var text = ""
-        for _ in 0..<50 where !text.contains(message) {
-            try await Task.sleep(for: .milliseconds(200))
-            // The page is replaced while the link loads, and asking it then can fail.
-            text = (try? await shown.visibleText()) ?? ""
-        }
-        #expect(text.contains(message), "the link leads nowhere, as to a missing file: \(text)")
+        let lines = await shown.lines(once: message)
+        #expect(lines.contains(message), "the link leads nowhere, as to a missing file: \(lines)")
+        #expect(await shown.notes { $0.shownFile == nil }, "with no file to share")
         #expect(shown.reader.folderToOffer == nil, "and no folder is offered")
     }
 
@@ -215,6 +207,7 @@ struct LocalFilesTests {
         let message = "Margin can’t find “x.md”."
         let lines = await shown.lines(once: message)
         #expect(lines == [message], "the link finds nothing: \(lines)")
+        #expect(await shown.notes { $0.shownFile == nil }, "with no file to share")
         #expect(shown.reader.folderToOffer == nil, "and no folder is offered")
     }
 
@@ -344,6 +337,7 @@ struct LocalFilesTests {
         _ = try await shown.evaluate("document.querySelector('a').click(); return true")
         let lines = await shown.lines(once: "Mango orchard")
         #expect(lines.contains("Mango orchard"), "the link shows Plan.html: \(lines)")
+        #expect(await shown.notes { $0.shownName == "Plan" }, "under its title")
         #expect(try await shown.imageWidths() == ["photo": 0, "map": 0], "neither image shows")
         try await shown.settle()
         #expect(
@@ -357,6 +351,98 @@ struct LocalFilesTests {
         #expect(try await shown.imageWidths() == ["photo": 120, "map": 90], "both images show")
         try await shown.settle()
         #expect(shown.reader.folderToOffer == nil, "nothing more is offered")
+    }
+
+    @Test("[LOCALFILES-15.1] offers the folder that holds a document in another app's folder and a file beside its own")
+    func offersTheFolderInAnotherAppsFolder() async throws {
+        let trips = Self.newAppsStorage().appending(path: "Documents/Trips", directoryHint: .isDirectory)
+        _ = try ShownDocument.lockedFile(named: "photo.png", in: trips.appending(path: "Shared"))
+        let shown = try await ShownDocument.showing(
+            files: ["Notes/Trip.md": Data("![photo](../Shared/photo.png)\n".utf8)], opening: "Notes/Trip.md", in: trips)
+        defer { shown.close() }
+        #expect(try await shown.imageWidths() == ["photo": 0], "the image doesn't show")
+        #expect(
+            try await shown.folderOffered() == "Trips", "the folder that holds the document and the image is offered")
+    }
+
+    /// A page can guess where iOS keeps the app its document came from, and other apps, whose folders are named alike.
+    /// Of the folder of the document's app itself, the app can see here that it is no file, but not on a device, as
+    /// `LocalFilesUITests` has it.
+    @Test("[LOCALFILES-15.1] [LOCALFILES-8.1] offers nothing outside another app's folder, and says nothing is there")
+    func offersNothingOutsideAnotherAppsFolder() async throws {
+        let storage = Self.newAppsStorage()
+        let other = Self.newAppsStorage(beside: storage)
+        for folder in [
+            storage, storage.appending(path: "Library"), storage.appending(path: "Documents 2"),
+            other.appending(path: "Documents"), storage.deletingLastPathComponent(),
+        ] {
+            for name in ["photo.png", "Note.md"] { _ = try ShownDocument.lockedFile(named: name, in: folder) }
+        }
+        let notes = storage.appending(path: "Documents/Notes")
+        try Self.link(notes.appending(path: "photo.png"), to: "../../Library/photo.png")
+        try Self.link(notes.appending(path: "album"), to: "../../Library")
+        let addresses = [
+            "../../Library/photo.png", "..%2F..%2FLibrary%2Fphoto.png", "../../photo.png",
+            "../../Documents%202/photo.png",
+            "../../../\(other.lastPathComponent)/Documents/photo.png", "../../../photo.png", "photo.png",
+            "album/photo.png", "../../Documents",
+        ]
+        let images = addresses.map { "<img alt=\"\($0)\" src=\"\($0)\">\n" }.joined()
+        let page = "<!doctype html><title>Page</title><p>Kiwi grove</p>\n<a href=\"../../Library/Note.md\">a note</a>\n"
+        let shown = try await ShownDocument.showing(
+            files: ["Page.html": Data((page + images).utf8)], opening: "Page.html", in: notes)
+        defer { shown.close() }
+        #expect(
+            try await shown.imageWidths() == Dictionary(uniqueKeysWithValues: addresses.map { ($0, 0) }),
+            "no image shows")
+        try await shown.settle()
+        let files = shown.reader.filesOutOfReach.map(\.path)
+        #expect(files.isEmpty, "nothing counts as out of reach: \(files)")
+        #expect(shown.reader.folderToOffer == nil, "no folder is offered")
+
+        _ = try await shown.evaluate("document.querySelector('a').click(); return true")
+        let message = "Margin can’t find “Note.md”."
+        let lines = await shown.lines(once: message)
+        #expect(lines == [message], "the link finds nothing: \(lines)")
+        #expect(await shown.notes { $0.shownFile == nil }, "with no file to share")
+        #expect(shown.reader.folderToOffer == nil, "and no folder is offered")
+    }
+
+    @Test("[LOCALFILES-15.1] offers a folder in another app's folder for the files there alone")
+    func offersAFolderForTheFilesInAnotherAppsFolderAlone() async throws {
+        let storage = Self.newAppsStorage()
+        let trips = storage.appending(path: "Documents/Trips", directoryHint: .isDirectory)
+        _ = try ShownDocument.lockedFile(named: "photo.png", in: trips.appending(path: "Shared"))
+        _ = try ShownDocument.lockedFile(named: "private.png", in: storage.appending(path: "Library"))
+        let shown = try await ShownDocument.showing(
+            files: [
+                "Notes/Trip.md": Data(
+                    "![private](../../../Library/private.png)\n\n![top](../../../Documents)\n\n![photo](../Shared/photo.png)\n"
+                        .utf8)
+            ],
+            opening: "Notes/Trip.md", in: trips)
+        defer { shown.close() }
+        #expect(try await shown.imageWidths() == ["private": 0, "top": 0, "photo": 0], "none of them shows")
+        try await shown.settle()
+        #expect(
+            try await shown.folderOffered() == "Trips",
+            "the folder that holds the document and the photo is offered, not the one that holds Documents and Library")
+    }
+
+    /// iCloud Drive has a folder of that name on many devices, as a Mac keeps its Documents folder there.
+    @Test(
+        "[LOCALFILES-15.1] takes no folder the owner named Documents for another app's folder",
+        arguments: ["File Provider Storage", "Mobile Documents/com~apple~CloudDocs"])
+    func takesNoOtherDocumentsFolderForAnAppsFolder(location: String) async throws {
+        let trips = FileManager.default.temporaryDirectory.appending(
+            path: "\(UUID().uuidString)/\(location)/Trips", directoryHint: .isDirectory)
+        _ = try ShownDocument.lockedFile(named: "photo.png", in: trips.appending(path: "Shared"))
+        let shown = try await ShownDocument.showing(
+            files: ["Documents/Page.md": Data("![photo](../Shared/photo.png)\n".utf8)], opening: "Documents/Page.md",
+            in: trips)
+        defer { shown.close() }
+        #expect(try await shown.imageWidths() == ["photo": 0], "the image doesn't show")
+        #expect(try await shown.folderOffered() == "Trips", "the folder that holds Documents and Shared is offered")
     }
 
     @Test("[LOCALFILES-11.1] offers a folder for a script's link again only once the script clicks it again")
@@ -406,14 +492,10 @@ struct LocalFilesTests {
             try await shown.imageWidths() == ["secret": 0, "encoded": 0], "the image above the folder does not show")
         _ = try await shown.evaluate(#"document.querySelector('a[href="../Secret.md"]').click(); return true"#)
         let message = "Margin can’t find “Secret.md”."
-        var text = ""
-        for _ in 0..<50 where !text.contains(message) && !text.contains("Quince grove") {
-            try await Task.sleep(for: .milliseconds(200))
-            // The page is replaced while the link loads, and asking it then can fail.
-            text = (try? await shown.visibleText()) ?? ""
-        }
-        #expect(text.contains(message), "the link finds nothing: \(text)")
-        #expect(!text.contains("Quince grove"), "Secret.md does not show")
+        let lines = await shown.lines(once: message)
+        #expect(lines.contains(message), "the link finds nothing: \(lines)")
+        #expect(!lines.contains("Quince grove"), "Secret.md does not show")
+        #expect(await shown.notes { $0.shownFile == nil }, "with no file to share")
         #expect(shown.reader.folderToOffer == nil, "no folder is offered")
     }
 
@@ -446,13 +528,9 @@ struct LocalFilesTests {
             opening: "Notes/Trip.md", in: folder)
         defer { shown.close() }
         _ = try await shown.evaluate("document.querySelector('a').click(); return true")
-        var text = ""
-        for _ in 0..<50 where !text.contains("Mango orchard") && !text.contains("can’t find") {
-            try await Task.sleep(for: .milliseconds(200))
-            // The page is replaced while the link loads, and asking it then can fail.
-            text = (try? await shown.visibleText()) ?? ""
-        }
-        #expect(text.contains("Mango orchard"), "the link shows Day 1.md: \(text)")
+        let lines = await shown.lines(once: "Mango orchard")
+        #expect(lines.contains("Mango orchard"), "the link shows Day 1.md: \(lines)")
+        #expect(await shown.notes { $0.shownName == "Day 1" }, "under its title")
         #expect(shown.reader.folderToOffer == nil, "no folder is offered")
     }
 
@@ -543,6 +621,16 @@ struct LocalFilesTests {
     /// Margin's own folder, which Files shows as On My iPhone › Margin.
     private static var marginsOwnFolder: URL {
         FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+    }
+
+    /// Where iOS keeps another app's files, by an ID of the app's own: its `Documents` is the folder the owner sees in
+    /// On My iPhone under the app's name, and the rest is the app's alone. `beside` another app's, or apart from all.
+    private static func newAppsStorage(beside other: URL? = nil) -> URL {
+        let apps =
+            other?.deletingLastPathComponent()
+            ?? FileManager.default.temporaryDirectory.appending(
+                path: "\(UUID().uuidString)/Containers/Data/Application", directoryHint: .isDirectory)
+        return apps.appending(path: UUID().uuidString, directoryHint: .isDirectory)
     }
 
     /// Makes `link` a symbolic link that holds the path `target`, in a folder made if it isn't there.

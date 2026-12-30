@@ -1,3 +1,4 @@
+import Combine
 import MarginReader
 import SwiftUI
 import UniformTypeIdentifiers
@@ -10,7 +11,7 @@ import WebKit
 /// source; for a Markdown page with headings, `Contents` lists them and goes to the one tapped. Links to
 /// the web and other apps go to the system, and another alert asks first when a page goes there by itself;
 /// a link to a folder closes the document and shows it in the document browser; after a link to a file, the
-/// title names the page shown and `Go Back` returns to the page before.
+/// title names the page shown and `Go Back` returns to the page before. The page ends as the document closes.
 struct DocumentView: View {
     let fileURL: URL?
 
@@ -139,18 +140,35 @@ struct DocumentView: View {
             Task { try? await reader.reload(for: link) }
         }
         .fileDialogDefaultDirectory(folderRequest?.folder)
-        .onDisappear { closeQuestion() }
+        // This comes for none of what only covers the document: the share sheet, the folder picker, a video in full
+        // screen, the Home Screen.
+        .onDisappear { close() }
+        // It doesn't come for a window iOS closes either, as in the App Switcher of an iPad (DOCUMENTS-18.1).
+        .onReceive(NotificationCenter.default.publisher(for: UIScene.didDisconnectNotification)) {
+            guard let scene = $0.object as? UIScene, scene === place.scene else { return }
+            close()
+            place.leave(scene)
+        }
         .task {
             guard reader == nil, let fileURL else { return }
             let reader = Reader(documentURL: fileURL)
             reader.openExternally = { openURL($0) }
             reader.askToOpen = { ask(toOpen: $0) }
             reader.askForFolder = { ask(FolderRequest(folder: $0.folder, link: $0)) }
-            reader.showFolder = { await place.reveal($0) }
+            // iOS can take its time, and the document can close meanwhile.
+            reader.showFolder = { [place] in await place.reveal($0) }
             reader.closeDocument = { dismiss() }
             self.reader = reader
             try? await reader.load()
         }
+    }
+
+    /// Ends the page, as the document has closed for good (DOCUMENTS-17.1), and what the app shows with it.
+    private func close() {
+        reader?.close()
+        reader = nil
+        closeQuestion()
+        BrowserBar.of(place.window)?.isHidden = true
     }
 
     /// The button for the files the page shown can't load, but not while the find bar shows, which would
@@ -169,7 +187,14 @@ struct DocumentView: View {
     /// Asks the owner for a folder in an alert, whose `Choose Folder` opens the folder picker.
     private func ask(_ request: FolderRequest) {
         folderRequest = request
-        isAskingForFolder = true
+        // SwiftUI drops an alert that meets something else coming up, and shows none until this has been false again.
+        // After a tap on the button it sees that; after one on a link it mostly doesn't, and the alert still stays away.
+        if isAskingForFolder, !place.isCovered {
+            isAskingForFolder = false
+            Task { isAskingForFolder = true }
+        } else {
+            isAskingForFolder = true
+        }
     }
 
     /// Whether the alert for a folder shows. One asked for just as a page's question comes up waits for the
@@ -293,9 +318,14 @@ private struct NavigationItemTitle: UIViewControllerRepresentable {
 private final class DocumentPlace {
     /// One of the view controllers the document shows in.
     weak var controller: UIViewController?
+    weak var window: UIWindow?
+    weak var scene: UIScene?
 
     /// Whether the share sheet shows, or comes or goes, which `ShareLink` doesn't say.
     var isSharing: Bool { controller?.presentedViewController is UIActivityViewController }
+
+    /// Whether anything shows over the document in its window: an alert, a sheet, or a menu.
+    var isCovered: Bool { controller?.presentedViewController != nil }
 
     /// The window ``show(_:)`` shows an alert in.
     private var alertWindow: UIWindow?
@@ -319,31 +349,68 @@ private final class DocumentPlace {
         alertWindow = nil
     }
 
+    /// Lets go of the page in a window whose `scene` has ended. UIKit keeps the document's view then, and with it the
+    /// page, as SwiftUI updates no view in such a scene. It does in the scene of another window, where this one stays
+    /// hidden.
+    func leave(_ scene: UIScene) {
+        let window = window
+        window?.isHidden = true
+        window?.windowScene =
+            UIApplication.shared.connectedScenes.first { $0 !== scene && $0 is UIWindowScene } as? UIWindowScene
+        // Not before SwiftUI has taken note that the reader is gone.
+        DispatchQueue.main.async { window?.layoutIfNeeded() }
+    }
+
     /// Shows `folder`, in the folder that holds it, in the document browser behind the document, or answers false if
-    /// iOS can't (LINKS-23.1). SwiftUI shows a `DocumentGroup`'s document in UIKit's document view controller, which
-    /// knows its browser.
+    /// iOS can't (LINKS-23.1). Meanwhile this holds the browser alone, not the document, which can close.
     func reveal(_ folder: URL) async -> Bool {
-        var parent = controller
-        while let controller = parent, !(controller is UIDocumentViewController) { parent = controller.parent }
-        guard let document = parent as? UIDocumentViewController else { return false }
+        guard let browser else { return false }
         return await withCheckedContinuation { continuation in
             // Without importing, the browser copies nothing it shows (DOCUMENTS-4.1).
-            document.launchOptions.browserViewController.revealDocument(at: folder, importIfNeeded: false) {
+            browser.revealDocument(at: folder, importIfNeeded: false) {
                 @Sendable url, error in continuation.resume(returning: url != nil && error == nil)
             }
         }
     }
+
+    /// The document browser behind the document: SwiftUI shows a `DocumentGroup`'s document in UIKit's document view
+    /// controller, which knows its browser.
+    private var browser: UIDocumentBrowserViewController? {
+        var parent = controller
+        while let controller = parent, !(controller is UIDocumentViewController) { parent = controller.parent }
+        return (parent as? UIDocumentViewController)?.launchOptions.browserViewController
+    }
 }
 
-/// Tells `place` a view controller the document shows in.
+/// Tells `place` a view controller the document shows in, and its window, whose bar shows from then on
+/// (``BrowserBar``).
 private struct DocumentPlaceView: UIViewControllerRepresentable {
     let place: DocumentPlace
 
     func makeUIViewController(context: Context) -> UIViewController {
-        let controller = UIViewController()
+        let controller = Controller(place: place)
         place.controller = controller
         return controller
     }
 
     func updateUIViewController(_ controller: UIViewController, context: Context) {}
+
+    private final class Controller: UIViewController {
+        private let place: DocumentPlace
+
+        init(place: DocumentPlace) {
+            self.place = place
+            super.init(nibName: nil, bundle: nil)
+        }
+
+        @available(*, unavailable)
+        required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
+
+        override func viewIsAppearing(_ animated: Bool) {
+            super.viewIsAppearing(animated)
+            place.window = view.window
+            place.scene = view.window?.windowScene
+            BrowserBar.of(view.window)?.isHidden = false
+        }
+    }
 }

@@ -6,9 +6,9 @@ How the reader shows an HTML document: as its author wrote it, with its own styl
 
 ## Requirements
 
-### Requirement: HTML-1.1 As its author wrote it
+### Requirement: HTML-1.2 As its author wrote it
 
-WHEN the owner opens an HTML document, the reader SHALL show it as written, with its own stylesheets, scripts, and images, whether inline, in files next to it, or on the web, and with no styles or scripts of the reader's own.
+WHEN the owner opens an HTML document, the reader SHALL show it as written, with its own stylesheets, scripts, and images, whether inline, in files next to it, or on the web, and with no styles or scripts of the reader's own, but for one that answers a page that asks where the owner is (HTML-8.1).
 
 #### Scenario: inline styles and scripts
 
@@ -188,3 +188,22 @@ WHEN an HTML document without a byte-order mark starts, at its first byte, with 
 
 - **WHEN** a document starts with a blank line, then `<?xml version="1.0" encoding="koi8-r"?>`; or starts with `<?XML version="1.0" encoding="koi8-r"?>`, `<?xml version="1.0" encoding=koi8-r?>`, or `<?xml version="1.0" encoding="bogus"?>`; and holds `中文 café` in UTF-8
 - **THEN** the declaration counts as none: the reader shows `中文 café`, decoded as UTF-8 (DOCUMENTS-8.1), and so does each source
+
+### Requirement: HTML-8.1 Where the owner is
+
+WHEN a page, HTML or Markdown, or a frame on it asks where the owner is, with `getCurrentPosition` or `watchPosition` of `navigator.geolocation`, the reader SHALL ask the owner nothing and tell the page or the frame at once that it may not know, as if the owner had refused (`PERMISSION_DENIED`), in the app and in View in Margin's sheet, with a script of the reader's own if it takes one, as an exception to HTML-1.2; only a page that asks through a frame whose file hasn't come yet may hear nothing.
+
+#### Scenario: a page
+
+- **WHEN** the owner opens `Page.html`, whose script calls `getCurrentPosition` and `watchPosition`, each with a function for the position and one for an error
+- **THEN** each call gets an error at once whose `code` is `PERMISSION_DENIED`, and no position, and nothing asks the owner
+
+#### Scenario: a frame on a Markdown page
+
+- **WHEN** the owner opens `Notes.md`, which holds a frame from the web with `allow="geolocation"`, whose script does the same
+- **THEN** the frame's script gets the same two errors, and nothing asks the owner
+
+#### Scenario: in View in Margin's sheet
+
+- **WHEN** the owner views the same `Page.html` with `View in Margin`
+- **THEN** its script gets the same two errors, and nothing asks the owner

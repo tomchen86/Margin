@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # The one command agents run: lint, format check, the scripts' tests, typecheck, tests, then
-# the requirement trace. CI runs the same steps split over parallel jobs
-# (.github/workflows/ci.yml), and its `check` job runs the trace over all their results.
+# the requirement trace. CI runs the same steps, but the UI tests only after the merge (ADR-0008):
+# .github/workflows/ci.yml and ui.yml.
 # Contract for the block below: exit non-zero if anything fails, and have the tests write JUnit
 # XML into reports/junit/ so scripts/trace_check.py can see which requirements pass.
 set -euo pipefail

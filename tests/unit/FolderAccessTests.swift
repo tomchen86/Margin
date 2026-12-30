@@ -133,6 +133,42 @@ import WebKit
         #expect(reader.filesOutOfReach.isEmpty && reader.folderToOffer == nil)
     }
 
+    /// The same in another app's folder, where the link leads to that folder itself, which the document lies in. To
+    /// offer the one above it would be to offer all that the other app keeps.
+    @Test func aPageBroughtBackOffersNoFolderForALinkToItsAppsOwn() async throws {
+        let app = "Containers/Data/Application/\(UUID().uuidString)"
+        for (name, text) in [
+            "Notes/Page.html": #"<img src="../Shared/photo.svg"><a href="../Days/Day.md">one</a>"#,
+            "Days/Day.md": "# Day\n", "Shared/beside.txt": "Kiwi grove",
+        ] {
+            let file = notes.appending(path: "\(app)/Documents/Trips/\(name)")
+            try FileManager.default.createDirectory(
+                at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data(text.utf8).write(to: file)
+        }
+        let trips = notes.appending(path: "\(app)/Documents/Trips", directoryHint: .isDirectory)
+        try FileManager.default.createSymbolicLink(
+            atPath: trips.appending(path: "Shared/photo.svg").path, withDestinationPath: "../..")
+        func setReach(_ permissions: Int) throws {
+            for name in ["Shared", "Days"] { try setPermissions(permissions, of: "\(app)/Documents/Trips/\(name)") }
+        }
+        try setReach(0)
+        defer { try? setReach(0o755) }
+        let reader = Reader(documentURL: trips.appending(path: "Notes/Page.html"), grants: grants)
+        try await reader.load()
+        try await wait("the image is out of reach") { !reader.filesOutOfReach.isEmpty }
+        #expect(reader.folderToOffer?.lastPathComponent == "Trips", "for the link's own place")
+
+        // As once the owner has tapped the page's link and chosen its folder.
+        try setReach(0o755)
+        try grants.grant(trips)
+        try await click("../Days/Day.md", in: reader)
+        try await wait("the link opens") { reader.shownName == "Day" }
+        reader.goBack()
+        try await wait("the page is back") { reader.shownName == "Page" && !reader.page.isLoading }
+        #expect(reader.filesOutOfReach.isEmpty && reader.folderToOffer == nil)
+    }
+
     @Test func aPageOpenedAnewOffersOnlyWhatItStillNeeds() async throws {
         try setPermissions(0, of: "photo.svg")
         let reader = try await reader()

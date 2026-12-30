@@ -24,7 +24,7 @@ extension DocumentBrowser {
         let field = app.system(.findField)
         for _ in 1...Self.commandFPresses {
             app.typeKey("f", modifierFlags: .command)
-            if field.waitForExistence(timeout: Self.commandFWait) { return field }
+            if field.appears(within: Self.commandFWait) { return field }
         }
         XCTFail(
             SystemID.findField.missing(
@@ -37,10 +37,10 @@ extension DocumentBrowser {
     /// Chooses Find in the toolbar's `More` menu.
     func chooseFind(file: StaticString = #filePath, line: UInt = #line) {
         let more = app.buttons["More"].firstMatch
-        XCTAssertTrue(more.waitForExistence(timeout: 10), "the toolbar has a More menu", file: file, line: line)
+        XCTAssertTrue(more.appears(within: 10), "the toolbar has a More menu", file: file, line: line)
         more.tap()
         let find = app.buttons["Find"].firstMatch
-        XCTAssertTrue(find.waitForExistence(timeout: 5), "the More menu offers Find", file: file, line: line)
+        XCTAssertTrue(find.appears(within: 5), "the More menu offers Find", file: file, line: line)
         find.tap()
     }
 
@@ -48,7 +48,7 @@ extension DocumentBrowser {
     func closeFindBar(file: StaticString = #filePath, line: UInt = #line) {
         app.assertSystem(.findDone, "the find bar can be closed", timeout: 10, file: file, line: line).tap()
         XCTAssertTrue(
-            app.system(.findField).waitForNonExistence(timeout: 10), "the find bar closes", file: file, line: line)
+            app.system(.findField).disappears(within: 10), "the find bar closes", file: file, line: line)
     }
 
     /// Checks that the system find bar is open, types `text`, and waits for it to report `count`.

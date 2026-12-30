@@ -149,16 +149,30 @@ enum FileReading {
     /// iCloud folders.
     static let locationFolderNames: Set<String> = ["File Provider Storage", "Mobile Documents"]
 
-    /// Whether `file` lies in the document's location: the top folder the system folder picker
-    /// shows for the place the document is in (LOCALFILES-2.3). Found from the path: the nearest
-    /// folder above the document named in ``locationFolderNames``, or else the document's own
-    /// folder. The system's own answer, from the file provider, is left to a device check.
+    /// Whether `file` is one in the document's location (``location(ofDocumentIn:)``), and none of the folders the
+    /// document lies in: those are no files, and the folder that holds the location itself can hold all that another app
+    /// keeps (LOCALFILES-15.1).
     static func isInLocation(_ file: URL, of document: URL) -> Bool {
         guard let folder = FolderGrants.canonicalComponents(document.deletingLastPathComponent()),
             let file = FolderGrants.canonicalComponents(file)
         else { return false }
-        let top = folder.lastIndex(where: locationFolderNames.contains).map { Array(folder[...$0]) } ?? folder
-        return file.starts(with: top)
+        return file.starts(with: location(ofDocumentIn: folder)) && !folder.starts(with: file)
+    }
+
+    /// The location of a document in `folder`, both as the parts of a path: the top folder the system folder picker
+    /// shows for the place the document is in (LOCALFILES-2.3). Found from the path: the nearest
+    /// folder above the document named in ``locationFolderNames`` or ``isAppsFolder(_:in:)``, or else
+    /// the document's own folder. The system's own answer, from the file provider, is left to a device check.
+    static func location(ofDocumentIn folder: [String]) -> [String] {
+        let top = folder.indices.last { locationFolderNames.contains(folder[$0]) || isAppsFolder($0, in: folder) }
+        return top.map { Array(folder[...$0]) } ?? folder
+    }
+
+    /// Whether the folder at `index` of a path is an app's own folder, which the picker shows in On My iPhone under
+    /// the app's name (LOCALFILES-15.1): `Documents` in what iOS keeps for that app, by an ID, for no other to see.
+    private static func isAppsFolder(_ index: Int, in path: [String]) -> Bool {
+        index >= 4 && path[index] == "Documents" && UUID(uuidString: path[index - 1]) != nil
+            && path[(index - 4)..<(index - 1)] == ["Containers", "Data", "Application"]
     }
 
     /// Margin's own folder, the app's Documents folder, which Files shows as On My iPhone › Margin.

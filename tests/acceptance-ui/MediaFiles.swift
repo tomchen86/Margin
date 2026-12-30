@@ -3,7 +3,7 @@ import UniformTypeIdentifiers
 import XCTest
 
 /// Small audio and video files, made as a test runs, which WebKit shows in a player of its own
-/// (LINKS-5.1). By default they are the files the hosted `LinksTests` makes: the two test targets
+/// (LINKS-5.2). By default they are the files the hosted `LinksTests` makes: the two test targets
 /// share no source folder.
 extension DocumentBrowser {
     /// `seconds` of silence, by default a tenth of a second: WAV audio, 8-bit mono at 8 kHz.
@@ -29,23 +29,23 @@ extension DocumentBrowser {
         return data
     }
 
-    /// 64 × 64 H.264 video, by default in MP4, written by AVFoundation: a second of each of
-    /// `shades`, from 0 black to 255 white, by default a second of grey. The writer works on queues
-    /// of its own while the test waits: up to 5 s for each frame and 10 s to finish, so a writer
+    /// Square H.264 video, by default 64 pixels wide and in MP4, written by AVFoundation: a second of
+    /// each of `shades`, from 0 black to 255 white, by default a second of grey. The writer works on
+    /// queues of its own while the test waits: up to 5 s for each frame and 10 s to finish, so a writer
     /// that can't write fails the test rather than holding it up.
-    static func video(shades: [UInt8] = [128], fileType: AVFileType = .mp4) throws -> Data {
+    static func video(shades: [UInt8] = [128], side: Int = 64, fileType: AVFileType = .mp4) throws -> Data {
         let url = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
             .appendingPathExtension(UTType(fileType.rawValue)?.preferredFilenameExtension ?? "mp4")
         defer { try? FileManager.default.removeItem(at: url) }
         let writer = try AVAssetWriter(outputURL: url, fileType: fileType)
         let input = AVAssetWriterInput(
             mediaType: .video,
-            outputSettings: [AVVideoCodecKey: AVVideoCodecType.h264, AVVideoWidthKey: 64, AVVideoHeightKey: 64])
+            outputSettings: [AVVideoCodecKey: AVVideoCodecType.h264, AVVideoWidthKey: side, AVVideoHeightKey: side])
         let adaptor = AVAssetWriterInputPixelBufferAdaptor(
             assetWriterInput: input,
             sourcePixelBufferAttributes: [
                 kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
-                kCVPixelBufferWidthKey as String: 64, kCVPixelBufferHeightKey as String: 64,
+                kCVPixelBufferWidthKey as String: side, kCVPixelBufferHeightKey as String: side,
             ])
         writer.add(input)
         guard writer.startWriting() else { throw writer.error ?? CocoaError(.fileWriteUnknown) }
@@ -79,7 +79,7 @@ extension DocumentBrowser {
 
     /// Where an element of the page shown, below the web view itself, is as tall as it is wide, to
     /// half a point, and at least `side` points across, read from one snapshot of the page: the
-    /// page's `<video>` for a clip ``video(shades:)`` makes. Nil if there is none.
+    /// page's `<video>` for a clip ``video(shades:side:fileType:)`` makes. Nil if there is none.
     func pageSquare(atLeast side: CGFloat) -> CGRect? {
         guard let page = try? app.webViews.firstMatch.snapshot() else { return nil }
         var pending = page.children

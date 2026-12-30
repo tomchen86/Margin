@@ -7,8 +7,9 @@ import WebKit
 ///
 /// - `margin://file/<absolute path>`: the document's page, rendered Markdown, the HTML as written,
 ///   or the text as written; with the query `source`, its source; a file a link leads to, as a
-///   page of its own (LINKS-3.1, LINKS-5.1, LINKS-6.1); or a file next to it that the page loads,
-///   as it is on disk.
+///   page of its own (LINKS-3.1, LINKS-5.2, LINKS-6.1), or with the query `margin-cannot-show`, which
+///   nobody would write in a link, the page that says the reader can't show it; or a file next to it that
+///   the page loads, as it is on disk.
 /// - `margin://app/<name>`: a file bundled in `Web/`, such as a stylesheet or the Markdown renderer.
 enum ReaderScheme {
     static let name = "margin"
@@ -16,13 +17,18 @@ enum ReaderScheme {
     static let appHost = "app"
 
     static let sourceQuery = "source"
+    static let unshowableQuery = "margin-cannot-show"
 
     static func pageURL(for documentURL: URL, showingSource: Bool = false) -> URL {
+        pageURL(for: documentURL, query: showingSource ? sourceQuery : nil)
+    }
+
+    static func pageURL(for file: URL, query: String?) -> URL {
         var components = URLComponents()
         components.scheme = name
         components.host = fileHost
-        components.path = documentURL.standardizedFileURL.path(percentEncoded: false)
-        if showingSource { components.query = sourceQuery }
+        components.path = file.standardizedFileURL.path(percentEncoded: false)
+        components.query = query
         return components.url!
     }
 
@@ -71,6 +77,8 @@ struct ReaderSchemeHandler: URLSchemeHandler {
     let onlyTheDocument: Bool
     /// The pages served in place of a linked file, which show a message rather than a file.
     let messages: MessagePages
+    /// What every answer passes on its way to the page.
+    let gate: Gate
     /// Called with each file a page tried to load that iOS keeps out of the app's reach, the
     /// ``ReaderScheme/resourceKey(_:)`` of that page, and whether the file was to be the page itself, as
     /// for a link, so that the page before it still shows.
@@ -81,11 +89,13 @@ struct ReaderSchemeHandler: URLSchemeHandler {
         let grants = grants
         let onlyTheDocument = onlyTheDocument
         let messages = messages
+        let gate = gate
         let outOfReach = outOfReach
         let results = AsyncThrowingStream<URLSchemeTaskResult, any Error> { continuation in
             let task = Task.detached {
                 do {
                     guard let url = request.url else { throw URLError(.badURL) }
+                    if gate.isClosed { throw URLError(.cancelled) }
                     // A page load, as opposed to a file a page loads, such as an image: a missing
                     // image stays a broken image, a missing page gets a message.
                     let asPage = request.mainDocumentURL.map { ReaderScheme.sameResource($0, url) } ?? false
@@ -103,10 +113,7 @@ struct ReaderSchemeHandler: URLSchemeHandler {
                     if asPage, url.host() == ReaderScheme.fileHost {
                         messages.record(ReaderScheme.file(for: url), isMessage: resource.isMessage)
                     }
-                    let response = URLResponse(
-                        url: url, mimeType: resource.mimeType, expectedContentLength: resource.data.count,
-                        textEncodingName: resource.textEncoding)
-                    continuation.yield(.response(response))
+                    continuation.yield(.response(resource.response(for: url)))
                     continuation.yield(.data(resource.data))
                     continuation.finish()
                 } catch {
@@ -115,25 +122,30 @@ struct ReaderSchemeHandler: URLSchemeHandler {
             }
             continuation.onTermination = { _ in task.cancel() }
         }
-        return Replies(results: results)
+        return Replies(results: results, gate: gate)
     }
 
-    /// What WebKit reads of `results`: all of it, but no error once it has stopped the request, as when the
-    /// page goes elsewhere in that moment. WebKit would hand the error to the stopped request, which raises an
-    /// exception and ends the app.
+    /// What WebKit reads of `results`: all of it, unless the gate closes first, and no error once it has stopped
+    /// the request, as when the page goes elsewhere in that moment. WebKit would hand the error to the stopped
+    /// request, which raises an exception and ends the app.
     struct Replies: AsyncSequence {
         let results: AsyncThrowingStream<URLSchemeTaskResult, any Error>
+        let gate: Gate
 
-        func makeAsyncIterator() -> Iterator { Iterator(results: results.makeAsyncIterator()) }
+        func makeAsyncIterator() -> Iterator { Iterator(results: results.makeAsyncIterator(), gate: gate) }
 
+        // Both checks run where WebKit takes the result, on the main actor, where the document closes and WebKit
+        // stops the request, so nothing comes in between.
         struct Iterator: AsyncIteratorProtocol {
             var results: AsyncThrowingStream<URLSchemeTaskResult, any Error>.Iterator
+            let gate: Gate
 
             mutating func next(isolation actor: isolated (any Actor)?) async throws -> URLSchemeTaskResult? {
                 do {
-                    return try await results.next(isolation: actor)
+                    let result = try await results.next(isolation: actor)
+                    if gate.isClosed { throw URLError(.cancelled) }
+                    return result
                 } catch {
-                    // Checked where WebKit stops the request, on its actor, so nothing comes in between.
                     if Task.isCancelled { return nil }
                     throw error
                 }
@@ -149,6 +161,17 @@ struct ReaderSchemeHandler: URLSchemeHandler {
         let textEncoding: String?
         /// Whether this is a message in place of a linked file, rather than the file.
         var isMessage = false
+
+        /// The answer for `url`. WebKit keeps answers, and can show an older one again than the last for its page, so a
+        /// message says in the answer itself that it is one, by a length left unknown (`NSURLResponseUnknownLength`):
+        /// WebKit hands on no field of the reader's own.
+        func response(for url: URL) -> URLResponse {
+            URLResponse(
+                url: url, mimeType: mimeType, expectedContentLength: isMessage ? -1 : data.count,
+                textEncodingName: textEncoding)
+        }
+
+        static func isMessage(_ response: URLResponse) -> Bool { response.expectedContentLength < 0 }
     }
 
     /// What the handler answers for `url`. With `asPage`, a `margin://file/` URL for a file other
@@ -217,6 +240,8 @@ struct ReaderSchemeHandler: URLSchemeHandler {
         -> Resource
     {
         let name = file.lastPathComponent
+        // WebKit has looked at the file already (``LinkDecider``, ``Reader/mediaScript``).
+        if query == ReaderScheme.unshowableQuery { return message(MessagePage.cannotShow(name), title: name) }
         // Wherever it is, unlike anything else outside the folders a page may read (LINKS-24.1).
         if FileReading.isFolder(file, document: documentURL, grants: grants) {
             return message(MessagePage.cannotShow(name), title: name)
@@ -234,7 +259,7 @@ struct ReaderSchemeHandler: URLSchemeHandler {
             // A package, or a file of a kind the reader doesn't show, which reading it wouldn't change.
             return message(MessagePage.cannotShow(name), title: name)
         }
-        switch LinkedFile(file) {
+        switch LinkedFile(file, holding: data) {
         case .document(let kind):
             return page(for: data, kind: kind, title: name, showingSource: query == ReaderScheme.sourceQuery)
         case .media:
@@ -250,8 +275,12 @@ struct ReaderSchemeHandler: URLSchemeHandler {
     }
 
     private static func mimeType(of file: URL) -> String {
-        UTType(filenameExtension: file.pathExtension)?.preferredMIMEType ?? "application/octet-stream"
+        UTType(filenameExtension: file.pathExtension)?.preferredMIMEType
+            ?? audioTypes[file.pathExtension.lowercased()] ?? "application/octet-stream"
     }
+
+    /// The types of audio that iOS names none for and WebKit plays once it is told one it knows (LINKS-5.2).
+    private static let audioTypes = ["caf": "audio/x-caf", "aifc": "audio/aiff", "m4b": "audio/x-m4b"]
 
     /// A file directly in `Web/`, or in `Web/fonts/`, where KaTeX's stylesheet looks for its fonts;
     /// any other path, such as one with `..` or another folder, is not found.
@@ -270,6 +299,16 @@ struct ReaderSchemeHandler: URLSchemeHandler {
     }
 }
 
+/// The way of every file to the page, open until its document closes. From then on the page gets none, whoever still
+/// holds it (DOCUMENTS-17.1).
+final class Gate: Sendable {
+    private let closed = Mutex(false)
+
+    var isClosed: Bool { closed.withLock { $0 } }
+
+    func close() { closed.withLock { $0 = true } }
+}
+
 /// Whether the page of each file, the last time a link led to it, was a message in place of the file.
 final class MessagePages: Sendable {
     private let files = Mutex<[URL: Bool]>([:])
@@ -277,11 +316,6 @@ final class MessagePages: Sendable {
     func record(_ file: URL, isMessage: Bool) {
         let file = file.standardizedFileURL
         files.withLock { $0[file] = isMessage }
-    }
-
-    func contains(_ file: URL) -> Bool {
-        let file = file.standardizedFileURL
-        return files.withLock { $0[file] == true }
     }
 
     /// Whether the page of `file` was the file, and not a message or no page at all.

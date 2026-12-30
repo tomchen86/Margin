@@ -57,10 +57,31 @@ extension ShownDocument {
         var lines: [String] = []
         for _ in 0..<50 where !lines.contains(line) {
             // A page that is being replaced, or that never loaded, can fail to answer.
-            lines = ((try? await visibleText()) ?? "").components(separatedBy: .newlines).filter { !$0.isEmpty }
+            lines = (await textIfAnswered() ?? "").components(separatedBy: .newlines).filter { !$0.isEmpty }
             if !lines.contains(line) { try? await Task.sleep(for: .milliseconds(200)) }
         }
         return lines
+    }
+
+    /// The text the page shows, or nil if it can't say or hasn't within 2 s: WebKit may never answer a call whose page
+    /// goes away in that moment.
+    private func textIfAnswered() async -> String? {
+        let (answers, answer) = AsyncStream.makeStream(of: String?.self)
+        Task { answer.yield(try? await visibleText()) }
+        let limit = Task {
+            try await Task.sleep(for: .seconds(2))
+            answer.yield(nil)
+        }
+        defer { limit.cancel() }
+        for await text in answers { return text }
+        return nil
+    }
+
+    /// Whether `state` holds of the reader, once it does, or after 10 s. The reader takes note of a page only as its load
+    /// ends, a moment after the page's text shows, so a look at the reader right after `lines(once:)` can come too soon.
+    func notes(_ state: (Reader) -> Bool) async -> Bool {
+        for _ in 0..<50 where !state(reader) { try? await Task.sleep(for: .milliseconds(200)) }
+        return state(reader)
     }
 
     /// Runs `body` as a JavaScript function in the page and decodes the JSON it returns.

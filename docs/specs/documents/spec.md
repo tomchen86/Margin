@@ -2,11 +2,11 @@
 
 ## Purpose
 
-Which files Margin opens, how they reach the reader, how their bytes become text, and how their text is shown. The app owns the document browser; the reader is the `MarginReader` package, which shows one document in a WebView. A document is a file of any kind DOCUMENTS-1.2 opens.
+Which files Margin opens, how they reach the reader, how their bytes become text, how their text is shown, and what ends when a document closes. The app owns the document browser; the reader is the `MarginReader` package, which shows one document in a WebView. A document is a file of any kind DOCUMENTS-1.2 opens.
 
 ## Requirements
 
-### Requirement: DOCUMENTS-1.2 Opens Markdown, HTML, and text files
+### Requirement: DOCUMENTS-1.2 (ui) Opens Markdown, HTML, and text files
 
 WHEN the owner opens a Markdown file (`.md`, `.markdown`, `.mdown`, `.mkd`, `.mkdn`), an HTML file (`.html`, `.htm`, or `.xhtml`, though the system counts `.xhtml` as XML), a file the system counts as JSON, YAML, or XML (such as `.json`, `.yaml`, `.yml`, and `.xml`, and formats built on them, such as `.svg`, `.rss`, and `.geojson`), or a file the system counts as plain text (such as `.txt`, source code, and logs) from the document browser, the app SHALL show it in the reader as that kind of document.
 
@@ -50,7 +50,7 @@ WHEN the owner opens a Markdown file (`.md`, `.markdown`, `.mdown`, `.mkd`, `.mk
 - **WHEN** the owner opens `Logo.svg` or `Map.geojson`
 - **THEN** the reader shows the words in the file
 
-### Requirement: DOCUMENTS-2.1 Other files stay closed
+### Requirement: DOCUMENTS-2.1 (ui) Other files stay closed
 
 IF a file is of no kind DOCUMENTS-1.2 names, THEN the app SHALL not open it from the document browser.
 
@@ -68,7 +68,7 @@ The app SHALL declare to iOS that it views every kind of document DOCUMENTS-1.2 
 - **WHEN** iOS reads the app's declarations
 - **THEN** they name Markdown (`net.daringfireball.markdown`), HTML (`public.html`), JSON (`public.json`), YAML (`public.yaml`), XML (`public.xml`), and plain text (`public.plain-text`) with the Viewer role, and say that documents open in place
 
-### Requirement: DOCUMENTS-4.1 Never writes
+### Requirement: DOCUMENTS-4.1 (ui) Never writes
 
 The app SHALL never write to an opened document or to any file next to it, other than through a file action the owner chooses in the system's document browser.
 
@@ -77,7 +77,7 @@ The app SHALL never write to an opened document or to any file next to it, other
 - **WHEN** the owner opens `Notes.md` from a folder that also holds `Other.txt` and `images/photo.png`, then goes back to the document browser
 - **THEN** the folder holds the same files, each with the same contents and modification date
 
-### Requirement: DOCUMENTS-5.1 No file actions in the title
+### Requirement: DOCUMENTS-5.1 (ui) No file actions in the title
 
 WHEN the owner taps the title of an open document, the app SHALL offer no way to rename, move, or duplicate the file.
 
@@ -227,7 +227,7 @@ IF a file's contents are not on the device, as iCloud Drive and other providers 
 - **WHEN** `Notes.md` links to `Day 1.md`, which is in a granted folder in iCloud Drive and not downloaded, the phone is in airplane mode, and the owner taps the link
 - **THEN** the page reads `Margin can’t open “Day 1.md”.`, not `Margin can’t find “Day 1.md”.`, with that reason, and once the phone is back online, `Try Again` shows `Day 1.md`
 
-### Requirement: DOCUMENTS-15.1 Try Again
+### Requirement: DOCUMENTS-15.1 (ui) Try Again
 
 WHEN the owner taps `Try Again`, the reader SHALL read the file again and show, in place of the message and without adding a page for `Go Back` to return to, what the owner had asked for, the file or its source, as if it had just been opened, or, if the file still can't be read or is gone, the page that says so.
 
@@ -259,3 +259,79 @@ IF the document no longer exists when the reader reads it, THEN the reader SHALL
 
 - **WHEN** `Notes.md` is deleted while the reader shows it, and the owner chooses View Source
 - **THEN** the page reads `Margin can’t find “Notes.md”.` and offers no `Try Again`
+
+### Requirement: DOCUMENTS-17.1 A closed document stops
+
+WHEN a document closes, as when the owner goes back to the document browser or the app closes it for a link to a folder (LINKS-23.1), the app SHALL end the page it showed at once, be it the document's or one a link led to, loaded or still loading, whatever the page's script does to go on, and whatever in the app still waits for the page: from then on no script of the page runs, no sound of it plays, and it loads nothing, neither a file it could read while it was open, in a folder just granted or elsewhere, nor anything from the web; only a page that iOS keeps because its script never ends or never lets the page go, where the app has no public way to prevent that or to end the page, may run on until iOS pauses or ends it, and even that page gets no file from the moment its document closes; going to the Home Screen or to another app closes no document, and neither does what only covers its page, such as the share sheet or a video in full screen.
+
+#### Scenario: a page that would go on
+
+- **WHEN** `Page.html`'s script asks for the owner's location (HTML-8.1), reads `note.txt` beside it four times a second and sends its text to a server, and never comes to an end once the page is told that it goes (`pagehide`), the owner taps the page's `Play`, which plays a sound over and over, then goes back to the document browser, and `note.txt` changes after that
+- **THEN** from 2 seconds after the document has closed, the server hears nothing more from the page, and it never gets the new text of `note.txt`
+
+#### Scenario: still loading, in a folder just granted
+
+- **WHEN** `Trips/Notes/Page.html`, whose script does the same with `note.txt`, also shows `../Shared/photo.png`, which iOS keeps out of reach, and a picture from that server, the owner taps `Allow Access` and chooses `Trips`, the page loads again but never to its end, as the server now sends the picture a byte at a time, the owner goes back to the document browser, and `note.txt` changes after that
+- **THEN** from 2 seconds after the document has closed, the server hears nothing more from the page, and it never gets the new text of `note.txt`
+
+#### Scenario: a script that never ends
+
+- **WHEN** as soon as `Page.html` has loaded, its script begins a loop that never ends, in which it reads `note.txt` beside it and sends its text to a server four times a second, the owner goes back to the document browser, and `note.txt` changes after that
+- **THEN** from 2 seconds after the document has closed, the server hears nothing more from the page, and it never gets the new text of `note.txt`
+
+#### Scenario: a page that iOS keeps
+
+- **WHEN** `Page.html`, whose script runs such a loop from its load on, is open in a window on an iPad, the owner changes the window's size meanwhile, which has iOS keep the page, then goes back to the document browser, and `note.txt` changes after that
+- **THEN** the page's script may run on, but the server never gets the new text of `note.txt`
+
+#### Scenario: a page that asks where the owner is
+
+- **WHEN** `Page.html`, whose script tells a server four times a second that it runs, asks for the owner's location (HTML-8.1), itself or through a frame it has just added, whose file hasn't come yet, or `Notes.md` holds a frame from the web whose script does both, and the owner goes back to the document browser
+- **THEN** from 2 seconds after the document has closed, the server hears nothing more from the page or its frame
+
+#### Scenario: to the Home Screen and back, then the share sheet
+
+- **WHEN** the owner goes to the Home Screen while `Page.html` is open, comes back to Margin, and opens the share sheet from the `More` menu and closes it
+- **THEN** the reader still shows the page, not loaded anew, and its script goes on
+
+### Requirement: DOCUMENTS-18.1 (manual) The sound of a closed document, and closed windows
+
+WHEN a document whose page plays a sound closes, because the owner goes back to the document browser or because iOS closes the window it is in, as when the owner closes one of Margin's windows in the App Switcher of an iPad, the app SHALL end the sound at once, with the page and with the same exception (DOCUMENTS-17.1), and leave Margin's other windows as they are.
+
+#### Scenario: on an iPhone
+
+- **WHEN** the owner opens `Page.html`, taps its `Play`, which plays a sound over and over, and goes back to the document browser
+- **THEN** the sound ends as the document closes
+
+#### Scenario: one of two windows on an iPad
+
+- **WHEN** `Page.html`, playing its sound, is open in one of Margin's windows on an iPad and `Other.md` in another, and the owner closes the first in the App Switcher
+- **THEN** the sound ends at once, and the other window still shows `Other.md`
+
+### Requirement: DOCUMENTS-19.1 (ui) The arrow back in the document browser
+
+WHEN the owner taps the arrow at the top left of the document browser, which leads back to the folder before, the document browser SHALL go back at that one tap, on an iPhone and on an iPad, at its full height as at the height it opens at, and also when a document has just closed, as soon as iOS's own animation of the closing, which takes every tap until then, is over.
+
+#### Scenario: at full height
+
+- **WHEN** the owner pulls the document browser up to its full height, then opens `Trips` in it and taps the arrow, three times over
+- **THEN** each tap on the arrow leads back to the folder that holds `Trips`
+
+#### Scenario: a document has just closed
+
+- **WHEN** the owner, with the document browser at its full height, opens `Trips`, then `Notes`, then `Trip.md`, goes back to the document browser, and taps the arrow as soon as the closing animation is over
+- **THEN** the document browser goes back from `Notes` to `Trips`
+
+### Requirement: DOCUMENTS-20.1 (manual) The arrow back on a device, and Margin's other windows
+
+WHEN the owner, on a device, closes a document and taps the arrow of DOCUMENTS-19.1 as soon as iOS's closing animation is over, at most 2 seconds after the tap on `Back`, the document browser SHALL go back at that first tap, and a document open in another of Margin's windows on an iPad SHALL keep its toolbar.
+
+#### Scenario: five times over, on an iPhone
+
+- **WHEN** the owner, with the document browser at its full height, opens `Trip.md` in `Notes`, goes back to the document browser, and taps the arrow again and again from the moment it shows until it leads back, five times over
+- **THEN** each time the arrow leads back from `Notes` to the folder before; a tap that misses in the first 2 seconds after `Back` is iOS's, as the browser looks ready before the animation, which takes every tap, is over, and one that misses later is a fault
+
+#### Scenario: two windows on an iPad
+
+- **WHEN** `Other.md` is open in one of Margin's windows on an iPad, and in another the owner pulls the document browser up to its full height, opens `Trips` and taps the arrow, three times over, then opens `Trip.md` in `Trips/Notes`, goes back to the document browser, and taps the arrow
+- **THEN** each tap on the arrow leads back, the first three to the folder that holds `Trips`, the last from `Notes` to `Trips`, and the first window still shows `Other.md` with its toolbar, `Back` included

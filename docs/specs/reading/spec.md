@@ -57,7 +57,7 @@ The reader SHALL show Markdown documents and documents shown as their text with 
 - **WHEN** a Markdown document's quote and its inline `code` are shown in light mode, then in dark mode
 - **THEN** each takes another color in dark mode than in light mode, and in each mode contrasts with the background behind it at least 3 to 1
 
-### Requirement: READING-5.1 Find
+### Requirement: READING-5.1 (ui) Find
 
 WHEN the owner chooses Find in the `More` menu, or presses ⌘F on a hardware keyboard, the reader SHALL show the system find bar, which finds what the owner types on the page.
 
@@ -110,7 +110,7 @@ WHEN the owner chooses View Source in the `More` menu for a Markdown or HTML doc
 - **WHEN** the source of a document holding `**Lychee**` is shown and the owner finds `**`
 - **THEN** the find bar shows `1 of 2`, finding the source's characters
 
-### Requirement: READING-7.1 Share
+### Requirement: READING-7.1 (ui) Share
 
 WHEN the owner chooses Share in the `More` menu, the app SHALL open the system share sheet with the document's file itself, not a rendering of it.
 
@@ -129,7 +129,7 @@ WHEN the owner chooses Share in the `More` menu, the app SHALL open the system s
 - **WHEN** the owner shares `Notes.txt`, `Data.json`, `Config.yaml`, or `Feed.xml`
 - **THEN** the share sheet names `Notes`, `Data`, `Config`, or `Feed`, and shows the file's size in bytes
 
-### Requirement: READING-8.1 The page under the find bar
+### Requirement: READING-8.1 (ui) The page under the find bar
 
 WHILE the system find bar is shown, the reader SHALL run the page down to the bottom of the window, under the find bar and any on-screen keyboard, as it runs under the navigation bar, leaving no blank band above the find bar, and SHALL scroll the current match into view above the find bar.
 
@@ -148,7 +148,7 @@ WHILE the system find bar is shown, the reader SHALL run the page down to the bo
 - **WHEN** the long document is an HTML document, or its source shows (READING-6.1), or the phone is turned sideways, or the device is an iPad, and the owner finds `Mango`
 - **THEN** the page reaches the bottom of the window, and the last paragraph shows above the find bar
 
-### Requirement: READING-9.2 Table of contents
+### Requirement: READING-9.2 (ui) Table of contents
 
 WHEN the reader shows a Markdown document with headings, the app SHALL offer a `Contents` button in the toolbar that opens a list of the page's headings: every heading the page shows or can show, of every level and in page order, those inside a closed `<details>` included, but neither a heading with no text, such as an empty or image-only one, nor one the page never shows, with the `hidden` attribute or styled `display: none`; each by its text without formatting and without footnote marks, with a formula as its TeX source, and indented one step further for each level it is deeper than the shallowest level the document uses.
 
@@ -216,7 +216,7 @@ WHEN the owner taps a heading in the table of contents, the app SHALL close the 
 - **WHEN** a closed `<details>` summarized `Outer` holds a closed `<details>` whose `<summary>` is the heading `<h2>Loquats</h2>`, and the owner taps `Loquats`
 - **THEN** `Outer` is open and `Loquats` sits just below the toolbar, while its own `<details>`, which shows it without being open, stays closed
 
-### Requirement: READING-11.1 No table of contents without headings
+### Requirement: READING-11.1 (ui) No table of contents without headings
 
 WHILE the reader shows anything other than a Markdown document with headings, the app SHALL not offer the `Contents` button: not for a Markdown document without headings, an HTML document even with headings, a document shown as its text, the source of a document (READING-6.1), or a page reading `Margin can’t find “<name>”.` (LINKS-6.1).
 
@@ -228,12 +228,12 @@ WHILE the reader shows anything other than a Markdown document with headings, th
 #### Scenario: an image and a page that can't show a file
 
 - **WHEN** the owner opens a Markdown document with headings, follows its link to `photo.png`, goes back, then follows its link to `archive.zip`
-- **THEN** the photo's page and the page reading `Margin can’t show “archive.zip”.` (LINKS-5.1) offer no `Contents`, while the document does
+- **THEN** the photo's page and the page reading `Margin can’t show “archive.zip”.` (LINKS-5.2) offer no `Contents`, while the document does
 
 #### Scenario: an audio and a video file
 
 - **WHEN** the owner opens a Markdown document with headings, follows its link to `Birdsong.wav`, goes back, then follows its link to `Clip.mp4`
-- **THEN** neither file's page, which WebKit shows as a player (LINKS-5.1), offers `Contents`, while the document does
+- **THEN** neither file's page, which WebKit shows as a player (LINKS-5.2), offers `Contents`, while the document does
 
 #### Scenario: HTML and plain text
 
@@ -259,7 +259,7 @@ WHEN the owner taps `Contents`, the app SHALL show the table of contents as a sh
 - **WHEN** the owner taps `Contents` on an iPad in full screen, then again with Margin in a narrow Split View
 - **THEN** the list shows in a popover pointing at the button, then as a sheet
 
-### Requirement: READING-13.1 Heading levels for VoiceOver
+### Requirement: READING-13.1 (ui) Heading levels for VoiceOver
 
 The app SHALL give each entry in the table of contents the accessibility value `Heading level <n>`, where `<n>` is its heading's level, 1 to 6, so that VoiceOver says the level after the heading's text, as it says it for a heading on a web page.
 
@@ -282,7 +282,7 @@ WHILE the reader shows a document's source (READING-6.1), it SHALL show it light
 - **WHEN** the source of a document holding a 200-character line is shown on a page 1194 points wide
 - **THEN** the line wraps after 80 characters, with as much space left of the column as right of it
 
-### Requirement: READING-15.1 View Rendered in place of View Source
+### Requirement: READING-15.1 (ui) View Rendered in place of View Source
 
 WHILE the reader shows a document's source, the `More` menu SHALL offer View Rendered in place of View Source, and View Source again once the rendered page shows.
 
@@ -291,7 +291,7 @@ WHILE the reader shows a document's source, the `More` menu SHALL offer View Ren
 - **WHEN** the owner opens the `More` menu on a Markdown document, chooses View Source, opens it again, chooses View Rendered, and opens it once more
 - **THEN** the menu offers View Source and no View Rendered, then View Rendered and no View Source, then View Source again
 
-### Requirement: READING-16.1 Closing the table of contents
+### Requirement: READING-16.1 (ui) Closing the table of contents
 
 WHILE the table of contents shows, the app SHALL show it under its title, `Contents`, with no button but the headings, neither one of the app's own that closes it nor the system's `Back`, and SHALL close it, with the page where it was, when the owner swipes it down where it is a sheet (READING-12.1), or taps outside it where it is a popover.
 

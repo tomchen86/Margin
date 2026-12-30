@@ -63,7 +63,8 @@ final class ViewInMarginUITests: XCTestCase {
         XCTAssertTrue(sheet.shows("Pomelo"), "the page's script runs")
         let kumquats = browser.app.navigationBars.descendants(matching: .any)
             .matching(NSPredicate(format: "label == 'Kumquats'"))
-        XCTAssertEqual(kumquats.count, 0, "the title names the file, not the page's own <title>")
+        XCTAssertFalse(
+            kumquats.firstMatch.appears(within: 1), "the title names the file, not the page's own <title>")
     }
 
     func test_VIEW_4_1_showsPlainTextAsWritten() throws {
@@ -72,7 +73,7 @@ final class ViewInMarginUITests: XCTestCase {
         let browser = try DocumentBrowser.launch(with: ["Notes.txt": text])
         let sheet = browser.view("Notes", titled: "Notes")
         let exact = browser.app.webViews.staticTexts.matching(NSPredicate(format: "label == %@", text)).firstMatch
-        XCTAssertTrue(exact.waitForExistence(timeout: 30), "the sheet shows \(text) as typed")
+        XCTAssertTrue(exact.appears(within: 30), "the sheet shows \(text) as typed")
         XCTAssertTrue(sheet.toolbar.exists)
     }
 
@@ -102,9 +103,12 @@ final class ViewInMarginUITests: XCTestCase {
         let browser = try DocumentBrowser.launch(with: ["Notes.md": "# Lychee Title\n\nSome **bold** words.\n"])
         let sheet = browser.view("Notes", titled: "Notes")
         XCTAssertTrue(sheet.shows("Lychee Title"))
+        let contents = sheet.button("Contents")
+        XCTAssertTrue(contents.appears(within: 10), "with Contents for its heading")
         sheet.choose("View Source")
         XCTAssertTrue(sheet.shows("# Lychee Title"), "the source shows the heading as typed")
         XCTAssertTrue(sheet.shows("**bold**"), "and the bold text as typed")
+        XCTAssertTrue(contents.disappears(within: 10), "with no Contents")
         sheet.choose("View Rendered")
         let gone = NSPredicate(format: "count == 0")
         let source = browser.app.webViews.staticTexts.matching(NSPredicate(format: "label CONTAINS '**bold**'"))
@@ -122,11 +126,11 @@ final class ViewInMarginUITests: XCTestCase {
         let sheet = browser.view("Notes", titled: "Notes")
         XCTAssertTrue(sheet.shows("Paragraph 1 of"))
         let contents = sheet.button("Contents")
-        XCTAssertTrue(contents.waitForExistence(timeout: 10), "the sheet offers Contents")
+        XCTAssertTrue(contents.appears(within: 10), "the sheet offers Contents")
         contents.tap()
         let lychees = browser.app.buttons["Lychees"].firstMatch
         let limes = browser.app.buttons["Limes"].firstMatch
-        XCTAssertTrue(lychees.waitForExistence(timeout: 10), "the list shows Lychees")
+        XCTAssertTrue(lychees.appears(within: 10), "the list shows Lychees")
         XCTAssertTrue(limes.exists, "and Limes")
         limes.tap()
         let gone = NSPredicate(format: "exists == false")
@@ -145,12 +149,12 @@ final class ViewInMarginUITests: XCTestCase {
         let sheet = browser.view("Notes", titled: "Notes")
         XCTAssertTrue(sheet.shows("Paragraph 1 of"))
         let contents = sheet.button("Contents")
-        XCTAssertTrue(contents.waitForExistence(timeout: 10), "the sheet offers Contents")
+        XCTAssertTrue(contents.appears(within: 10), "the sheet offers Contents")
         contents.tap()
         let lemons = browser.app.buttons["Lemons inside"].firstMatch
-        XCTAssertTrue(lemons.waitForExistence(timeout: 10), "the list shows Lemons inside")
+        XCTAssertTrue(lemons.appears(within: 10), "the list shows Lemons inside")
         lemons.tap()
-        XCTAssertTrue(lemons.waitForNonExistence(timeout: 10), "the list closes")
+        XCTAssertTrue(lemons.disappears(within: 10), "the list closes")
         XCTAssertTrue(sheet.shows("Lemon grove.", timeout: 10), "the details the heading is in opens")
         assertBelowTheToolbar("Lemons inside", of: sheet)
     }
@@ -159,7 +163,7 @@ final class ViewInMarginUITests: XCTestCase {
         let browser = try DocumentBrowser.launch(with: ["Notes.txt": "# Not a heading\n\nLychee orchard\n"])
         let sheet = browser.view("Notes", titled: "Notes")
         XCTAssertTrue(sheet.shows("Lychee orchard"))
-        XCTAssertFalse(sheet.button("Contents").exists, "no Contents for plain text")
+        XCTAssertFalse(sheet.button("Contents").appears(within: 1), "no Contents for plain text")
     }
 
     func test_VIEW_10_1_offersFindAndSourceButNoShare() throws {
@@ -335,7 +339,7 @@ final class ViewInMarginUITests: XCTestCase {
         tapLink("Jump to later", in: browser)
         assertBelowTheToolbar("Later", of: sheet)
         // In the app such a link adds Go Back; the sheet has none (VIEW-10.1).
-        XCTAssertFalse(browser.app.buttons["Go Back"].waitForExistence(timeout: 5), "and there is no Go Back")
+        XCTAssertFalse(browser.app.buttons["Go Back"].appears(within: 5), "and there is no Go Back")
     }
 
     func test_VIEW_12_2_staysOnThePageForALinkToAFileOrAFolder() throws {
@@ -382,6 +386,76 @@ final class ViewInMarginUITests: XCTestCase {
         XCTAssertTrue(sheet.toolbar.exists, "still titled Page")
     }
 
+    // MARK: A closed sheet
+
+    func test_VIEW_20_1_endsThePageOnDone() throws {
+        let server = try PageServer()
+        defer { server.stop() }
+        try viewBusyPage(telling: server).done()
+        DocumentBrowser.assertPageEnded(server)
+    }
+
+    /// After `Try Again` the sheet waits for the page to load, and this one never finishes.
+    func test_VIEW_20_1_endsAPageStillLoadingAfterTryAgain() throws {
+        let server = try PageServer()
+        defer { server.stop() }
+        server.holdPictureBack()
+        let page = Data(DocumentBrowser.busyPage(telling: server, showing: [server.picture]).utf8)
+        let browser = try DocumentBrowser.files(["Page.html": page])
+        browser.launchSharingCopy(of: "Page.html")
+        XCTAssertTrue(browser.revealViewInMargin(), "the share sheet offers View in Margin")
+        // Margin, the app that shares it, reads the file when it is asked for it, and can't for now.
+        let file = browser.folder.appending(path: "Page.html")
+        try FileManager.default.removeItem(at: file)
+        browser.viewInMarginAction.tap()
+        let sheet = MarginSheet(app: browser.app, title: nil)
+        XCTAssertTrue(sheet.shows("Margin can’t open this file."), "the sheet gets no file")
+        try page.write(to: file)
+        browser.tryAgain.tap()
+        XCTAssertTrue(sheet.shows("Kumquat orchard"), "Try Again shows Page.html")
+        XCTAssertTrue(server.hears("/picture", within: 10, since: .distantPast), "which waits for its picture")
+        XCTAssertTrue(server.hears("/nothing/silent", within: 10), "while its script tells the server that it runs")
+        sheet.done()
+        DocumentBrowser.assertPageEnded(server)
+    }
+
+    /// The extension hears that it goes to the background both when the owner goes to the Home Screen and when iOS closes
+    /// the sheet, so that is no sign that it closes.
+    func test_VIEW_20_1_keepsThePageWhileTheOwnerIsOnTheHomeScreen() throws {
+        let server = try PageServer()
+        defer { server.stop() }
+        let app = try viewBusyPage(telling: server).app
+        let before = app.timeOfLoading.label
+        app.visitTheHomeScreen()
+        XCTAssertTrue(app.timeOfLoading.appears(within: 30), "back in Margin, the sheet shows the page")
+        app.assertNotLoadedAnew(before)
+        // Not whether its sound plays on, which is up to iOS.
+        XCTAssertTrue(server.hears("/running", within: 10), "and its script goes on")
+    }
+
+    func test_VIEW_20_1_endsThePageWhenTheIPadSheetClosesBesideIt() throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "on iPad only, where the sheet is a form sheet")
+        let server = try PageServer()
+        defer { server.stop() }
+        let sheet = try viewBusyPage(telling: server)
+        // Beside it, as test_VIEW_16_2_leavesTheCopyWhenTheIPadSheetClosesBesideIt checks.
+        sheet.app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.5)).tap()
+        XCTAssertTrue(sheet.toolbar.disappears(within: 10), "a tap beside the sheet closes it")
+        DocumentBrowser.assertPageEnded(server)
+    }
+
+    /// Views a page whose script tells `server` four times a second that it runs, and plays its sound.
+    private func viewBusyPage(telling server: PageServer) throws -> MarginSheet {
+        let browser = try DocumentBrowser.files(["Page.html": DocumentBrowser.busyPage(telling: server)])
+        browser.launchSharingCopy(of: "Page.html")
+        let sheet = browser.chooseViewInMarginForTheCopy(titled: "Page")
+        XCTAssertTrue(sheet.shows("Kumquat orchard"), "the sheet shows Page.html")
+        XCTAssertTrue(server.hears("/nothing/silent", within: 10), "its script tells the server that it runs")
+        browser.app.webViews.buttons["Play"].firstMatch.tap()
+        XCTAssertTrue(server.hears("/nothing/playing", within: 10), "its sound plays")
+        return sheet
+    }
+
     // MARK: A file gone
 
     func test_VIEW_13_2_saysWhenTheFileIsGone() throws {
@@ -407,7 +481,7 @@ final class ViewInMarginUITests: XCTestCase {
         try FileManager.default.removeItem(at: file)
         browser.viewInMarginAction.tap()
         let untitled = MarginSheet(app: browser.app, title: nil)
-        XCTAssertTrue(untitled.toolbar.waitForExistence(timeout: 30), "the sheet opens, with Done")
+        XCTAssertTrue(untitled.toolbar.appears(within: 30), "the sheet opens, with Done")
         // iOS's own words for a missing file, not the share sheet's, which name a type to load.
         let reason = CocoaError(.fileReadNoSuchFile, userInfo: [NSFilePathErrorKey: file.path]).localizedDescription
         assertCantOpenThisFile(because: reason, in: untitled)
@@ -418,7 +492,7 @@ final class ViewInMarginUITests: XCTestCase {
         XCTAssertFalse(browser.app.buttons["View Source"].exists, "the More menu offers no View Source")
         // A tap beside the menu closes it, below Try Again and above a keyboard iOS may show with the menu.
         browser.app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-        XCTAssertTrue(browser.app.buttons["Find"].firstMatch.waitForNonExistence(timeout: 5), "the menu closes")
+        XCTAssertTrue(browser.app.buttons["Find"].firstMatch.disappears(within: 5), "the menu closes")
 
         browser.tryAgain.tap()
         Thread.sleep(forTimeInterval: 3)
@@ -437,7 +511,7 @@ final class ViewInMarginUITests: XCTestCase {
         browser.tryAgain.tap()
         let sheet = MarginSheet(app: browser.app, title: name)
         XCTAssertTrue(sheet.shows("Lychee orchard"), "Try Again asks for the file again, which comes now")
-        XCTAssertTrue(sheet.toolbar.waitForExistence(timeout: 10), "and the sheet is titled \(name)")
+        XCTAssertTrue(sheet.toolbar.appears(within: 10), "and the sheet is titled \(name)")
         XCTAssertFalse(sheet.shows("can’t open", timeout: 1), "in place of the message")
         sheet.done()
         XCTAssertTrue(try ExtensionStorage.find().holdsNoCopy(of: contents), "and Done leaves no copy (VIEW-16.2)")
@@ -454,7 +528,7 @@ final class ViewInMarginUITests: XCTestCase {
         browser.tryAgain.tap()
         XCTAssertTrue(sheet.shows("Lychee orchard"), "Try Again shows the file, which can be read now")
         XCTAssertFalse(sheet.shows("can’t open", timeout: 1), "in place of the message")
-        XCTAssertTrue(sheet.button("Contents").waitForExistence(timeout: 10), "with its Contents")
+        XCTAssertTrue(sheet.button("Contents").appears(within: 10), "with its Contents")
         sheet.done()
     }
 
@@ -466,7 +540,8 @@ final class ViewInMarginUITests: XCTestCase {
         let message = "Margin can’t open this file."
         XCTAssertTrue(sheet.shows(message), "the sheet says it can't open the file", file: file, line: line)
         let tryAgain = sheet.app.buttons["Try Again"].firstMatch
-        XCTAssertTrue(tryAgain.waitForExistence(timeout: 5), "and offers Try Again", file: file, line: line)
+        XCTAssertTrue(tryAgain.appears(within: 5), "and offers Try Again", file: file, line: line)
+        XCTAssertTrue(sheet.shows(reason), "the sheet shows \(reason)", file: file, line: line)
         let others = sheet.app.webViews.staticTexts.allElementsBoundByIndex.map(\.label)
             .filter { !$0.isEmpty && $0 != message && $0 != "Try Again" }
         XCTAssertEqual(others, [reason], "and says why", file: file, line: line)
@@ -478,7 +553,7 @@ final class ViewInMarginUITests: XCTestCase {
         _ text: String, in browser: DocumentBrowser, file: StaticString = #filePath, line: UInt = #line
     ) {
         let link = browser.app.webViews.links[text].firstMatch
-        XCTAssertTrue(link.waitForExistence(timeout: 30), "the page has the link \(text)", file: file, line: line)
+        XCTAssertTrue(link.appears(within: 30), "the page has the link \(text)", file: file, line: line)
         link.tap()
     }
 
@@ -500,7 +575,7 @@ final class ViewInMarginUITests: XCTestCase {
         _ heading: String, of sheet: MarginSheet, file: StaticString = #filePath, line: UInt = #line
     ) {
         let element = sheet.app.webViews.staticTexts[heading].firstMatch
-        XCTAssertTrue(element.waitForExistence(timeout: 30), "the page shows \(heading)", file: file, line: line)
+        XCTAssertTrue(element.appears(within: 30), "the page shows \(heading)", file: file, line: line)
         // Polled, not waited for with an expectation: reading the frames of the sheet's elements,
         // which another process draws, fails when a waiter interrupts it.
         let toolbar = sheet.toolbar

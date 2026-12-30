@@ -1,6 +1,6 @@
 import Foundation
 
-/// The page that shows an HTML document as its author wrote it (HTML-1.1): the document itself,
+/// The page that shows an HTML document as its author wrote it (HTML-1.2): the document itself,
 /// with nothing of the reader's own, decoded as a browser would decode the file.
 enum HTMLPage {
     /// The bytes to serve for an HTML document and the text encoding to serve them in.

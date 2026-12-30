@@ -67,7 +67,7 @@ import WebKit
         let request = Task { @MainActor in
             while isStopped, !Task.isCancelled { await Task.yield() }
             do {
-                for try await _ in ReaderSchemeHandler.Replies(results: results) {}
+                for try await _ in ReaderSchemeHandler.Replies(results: results, gate: Gate()) {}
                 return "ended"
             } catch {
                 return "failed"

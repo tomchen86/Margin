@@ -1,0 +1,107 @@
+name: ui
+
+# The UI tests, after each merge to main and by hand (ADR-0008): on main's newest commit, or with
+# `gh workflow run ui.yml --ref <branch or tag>` on another. No pull request waits for them. A red
+# run on main is mended before the next merge, and no build goes to TestFlight or the App Store from
+# a commit without a green one (AGENTS.md, Workflow).
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A run that has begun ends, so that its commit gets its answer. Of the commits that wait meanwhile,
+# GitHub keeps the newest: run an older one by hand if it is to go out as a build.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  # The same in ci.yml.
+  XCODE_APP: /Applications/Xcode_26.6.app
+  SIMULATOR_DEVICE: iPhone 17 Pro
+  SIMULATOR_RUNTIME: com.apple.CoreSimulator.SimRuntime.iOS-26-5
+
+jobs:
+  # scripts/ui_test_split.py deals the UI tests out to the parts one test at a time, so they stay
+  # about equal as suites are added. Four parts, not more: the account runs 5 macOS jobs at a time,
+  # which leaves one for a pull request's run.
+  tests:
+    name: UI tests ${{ matrix.part }}
+    # A template repository has no project to check yet.
+    if: ${{ !github.event.repository.is_template }}
+    runs-on: macos-26
+    timeout-minutes: 60
+    strategy:
+      # Every part runs to the end, so one run reports every failure.
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v7
+      - name: Select Xcode
+        run: |
+          sudo xcode-select --switch "$XCODE_APP"
+          xcodebuild -version
+      # A simulator of the job's own, as on a shared machine (AGENTS.md, rule 8). It is booted, and
+      # the Files app opened once, before the tests: on a new simulator the system's document
+      # browser takes longer to show the first time than a UI test waits for it, and "On My
+      # iPhone", where the UI tests put their files, exists only once Files has run.
+      - name: Create the simulator
+        run: |
+          xcrun simctl list runtimes
+          udid=$(xcrun simctl create margin-ci "$SIMULATOR_DEVICE" "$SIMULATOR_RUNTIME")
+          echo "MARGIN_DESTINATION=id=$udid" >> "$GITHUB_ENV"
+          xcrun simctl bootstatus "$udid" -b
+          xcrun simctl launch "$udid" com.apple.DocumentsApp
+          sleep 30
+          # Files may have quit by itself already.
+          xcrun simctl terminate "$udid" com.apple.DocumentsApp || true
+      - name: UI tests
+        env:
+          PART: ${{ matrix.part }}
+          PARTS: ${{ strategy.job-total }}
+        run: |
+          split=$(python3 scripts/ui_test_split.py "$PART" "$PARTS")
+          echo "$split"
+          read -r -d '' -a tests <<< "$split" || true
+          bash scripts/test.sh "${tests[@]}"
+      # The JUnit results, for the `ui` job. A part with no report fails here, in its own job, as well.
+      - name: Keep the JUnit results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: junit-ui-${{ matrix.part }}
+          path: reports/junit/
+          if-no-files-found: error
+          retention-days: 7
+      - name: Keep the test results of a failed run
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: reports-ui-${{ matrix.part }}
+          path: reports/
+          retention-days: 7
+
+  ui:
+    # Passes only if every part passed, each UI test is in a report, and each requirement marked
+    # (ui) has a passing test (scripts/ci_gate.py). It runs even when the run is cancelled.
+    name: ui
+    needs: tests
+    if: ${{ always() && !github.event.repository.is_template }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      # Each part's results land in a folder of their own under reports/junit/.
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: junit-*
+          path: reports/junit/
+      - name: Test jobs, reports and requirement trace
+        if: ${{ always() }}
+        env:
+          RESULT: ${{ needs.tests.result }}
+        run: python3 scripts/ci_gate.py ui "$RESULT"

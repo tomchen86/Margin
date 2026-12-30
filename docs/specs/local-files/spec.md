@@ -2,7 +2,7 @@
 
 ## Purpose
 
-How a page loads the files next to its document, such as images, through `margin://file/` (ADR-0004), which files it may load at all, and how the reader asks for access to a folder when iOS keeps a file out of reach. A page's document is the one the owner opened, also after following links (LINKS-3.1), and its folder is the folder that holds it, with that folder's subfolders; for a document that is itself a symbolic link, the folder that holds the link, not the one that holds its target. Margin's own folder, the app's Documents folder that Files shows as On My iPhone › Margin, holds only the owner's files, so the reader serves it as it serves a granted folder. Whether a file is in a folder is decided by where both really are: their paths with percent-escapes decoded, `.` and `..` resolved, and symbolic links followed, so that two spellings of one place, such as `/var` and `/private/var` on a device, count as the same place. What a page tries to load at all is its own kind's rule: a Markdown page loads none of the document's scripts or frames (MARKDOWN-8.1), and an HTML page loads what its author wrote (HTML-1.1). Opening a document grants access to that one file; a folder the owner grants covers every file in it and its subfolders, for every document, until Margin is deleted.
+How a page loads the files next to its document, such as images, through `margin://file/` (ADR-0004), which files it may load at all, and how the reader asks for access to a folder when iOS keeps a file out of reach. A page's document is the one the owner opened, also after following links (LINKS-3.1), and its folder is the folder that holds it, with that folder's subfolders; for a document that is itself a symbolic link, the folder that holds the link, not the one that holds its target. Margin's own folder, the app's Documents folder that Files shows as On My iPhone › Margin, holds only the owner's files, so the reader serves it as it serves a granted folder. Whether a file is in a folder is decided by where both really are: their paths with percent-escapes decoded, `.` and `..` resolved, and symbolic links followed, so that two spellings of one place, such as `/var` and `/private/var` on a device, count as the same place. What a page tries to load at all is its own kind's rule: a Markdown page loads none of the document's scripts or frames (MARKDOWN-8.1), and an HTML page loads what its author wrote (HTML-1.2). Opening a document grants access to that one file; a folder the owner grants covers every file in it and its subfolders, for every document, until Margin is deleted.
 
 ## Requirements
 
@@ -42,7 +42,7 @@ WHEN a page shows an image that the app can read and that, where it really is, i
 
 ### Requirement: LOCALFILES-2.3 Offer access to the folder
 
-WHEN a page tries to load, other than through a link the owner taps (LINKS-7.3), a regular file that iOS keeps out of the app's reach and that lies in the document's location, the top folder the system folder picker shows for the place the document is in, such as On My iPhone, iCloud Drive, or a provider's folder, a symbolic link, be it the file or a folder on the way to it, counting as the place it leads to, as far as iOS lets the app follow it, and otherwise as its own place, the app SHALL show a button at the bottom of the page that reads `Allow Access` and names no folder, and SHALL show no alert until the owner taps it.
+WHEN a page tries to load, other than through a link the owner taps (LINKS-7.3), a regular file that iOS keeps out of the app's reach and that lies in the document's location, the top folder the system folder picker shows for the place the document is in, such as On My iPhone, iCloud Drive, or a provider's folder (for a document in another app's folder, LOCALFILES-15.1), a symbolic link, be it the file or a folder on the way to it, counting as the place it leads to, as far as iOS lets the app follow it, and otherwise as its own place, the app SHALL show a button at the bottom of the page that reads `Allow Access` and names no folder, and SHALL show no alert until the owner taps it.
 
 #### Scenario: an image beside the document
 
@@ -74,7 +74,7 @@ WHEN a page tries to load, other than through a link the owner taps (LINKS-7.3),
 - **WHEN** `Notes/Page.md` shows `private/photo.png`, a symbolic link to a file outside the document's location, and iOS keeps the app from seeing where the link leads
 - **THEN** the button's alert names `Notes`, for the link's own place; once the owner has chosen `Notes` and the app can follow the link, the image is missing and the button is gone
 
-### Requirement: LOCALFILES-3.1 Granted folders
+### Requirement: LOCALFILES-3.1 (ui) Granted folders
 
 WHEN the owner chooses a folder in the folder picker, the reader SHALL reload the page, and the app SHALL keep the grant for that folder and its subfolders across launches.
 
@@ -93,7 +93,7 @@ WHEN the owner chooses a folder in the folder picker, the reader SHALL reload th
 - **WHEN** the owner has granted `Notes` and opens `Notes/Days/Day 1.md`, which shows `../images/photo.png`
 - **THEN** the reader shows the image without an offer
 
-### Requirement: LOCALFILES-4.1 No offer without a blocked file
+### Requirement: LOCALFILES-4.1 (ui) No offer without a blocked file
 
 WHILE nothing a page tries to load is out of the app's reach, the app SHALL not offer folder access.
 
@@ -230,7 +230,7 @@ WHEN the owner, asked for a folder by the button's alert (LOCALFILES-10.1), choo
 - **WHEN** a script in `Trips/Notes/Page.html` clicks the page's link to `../Days/Day 1.md`, which iOS keeps out of reach, the button's alert names `Trips`, and the owner chooses `Notes`; then the script clicks the link again
 - **THEN** after `Notes` the reader still shows `Page.html`, without the button; after the second click the button is back, and its alert names `Trips` again
 
-### Requirement: LOCALFILES-12.1 No button while finding
+### Requirement: LOCALFILES-12.1 (ui) No button while finding
 
 WHILE the system find bar is shown (READING-5.1), the app SHALL hide the `Allow Access` button, and SHALL show it again once the find bar closes, if a file is still out of reach.
 
@@ -248,7 +248,7 @@ The app SHALL draw the `Allow Access` button in Liquid Glass, the system's style
 - **WHEN** the owner scrolls a long document that shows `Allow Access`, in light mode and in dark mode
 - **THEN** the page's text shows through the button's glass as it passes under it, and `Allow Access` stays readable
 
-### Requirement: LOCALFILES-14.1 The page's last line clears the button
+### Requirement: LOCALFILES-14.1 (ui) The page's last line clears the button
 
 WHILE a page shows the `Allow Access` button, the app SHALL let the owner scroll the page far enough that its last line stands clear of the button, above it.
 
@@ -256,3 +256,41 @@ WHILE a page shows the `Allow Access` button, the app SHALL let the owner scroll
 
 - **WHEN** a page longer than the screen shows `Allow Access`, and the owner scrolls to its end
 - **THEN** the page comes to rest with its last line above the button, also after the owner has opened and closed the find bar
+
+### Requirement: LOCALFILES-15.1 A document in another app's folder
+
+WHILE the document is in another app's folder, one of those that Files and the folder picker list in On My iPhone under an app's name, the document's location (LOCALFILES-2.3) SHALL be that folder, wherever iOS keeps it: the app offers access for a file anywhere in it, as in iCloud Drive, and neither for the folder itself, which is no file, nor for a file outside it that iOS keeps out of the app's reach, be it in the rest of what that app keeps, in another app's folder, or in a folder that holds both, and the reader answers for each of these as if it did not exist (LOCALFILES-8.1), but for a link to the folder itself, which leads where any link to a folder does (LINKS-23.1, LINKS-24.1).
+
+#### Scenario: a sibling folder
+
+- **WHEN** `Trips/Notes/Trip.md` in another app's folder, which iOS keeps as `Documents` beside that app's `Library`, shows `../Shared/photo.png` and links to `../Days/Day 1.md`, iOS keeps both out of reach, and the owner taps `Allow Access`, then `Cancel`, then the link
+- **THEN** the button's alert (LOCALFILES-10.1) names `Trips`, and the link's asks `Allow access to “Day 1.md”?` (LINKS-7.3), naming `Trips` too
+
+#### Scenario: what the app keeps for itself, and another app's folder
+
+- **WHEN** `Notes/Page.html` in another app's folder shows `../../Library/photo.png`, from that app's own storage, as such, spelled `..%2F..%2FLibrary%2Fphoto.png`, and through symbolic links in `Notes` that the app can follow, an image from another app's folder, one from the folder that holds both apps' storage, and `../../Documents`, the folder of the document's app itself, and links to `../../Library/Note.md`
+- **THEN** no image shows, the page has no `Allow Access` button, and the link leads to a page reading `Margin can’t find “Note.md”.` (LINKS-6.1)
+
+#### Scenario: beside a file it can offer
+
+- **WHEN** `Trips/Notes/Trip.md` in another app's folder shows `../Shared/photo.png` and also `../../../Library/private.png`, from that app's own storage, and `../../../Documents`, that app's folder itself
+- **THEN** the button's alert names `Trips`, not the folder that holds both `Documents` and `Library`
+
+#### Scenario: a folder the owner named Documents
+
+- **WHEN** `Trips/Documents/Page.md`, in On My iPhone or in iCloud Drive, not in another app's folder, shows `../Shared/photo.png`, which iOS keeps out of reach
+- **THEN** the button's alert names `Trips`: a folder is not another app's for being called `Documents`
+
+### Requirement: LOCALFILES-16.1 (manual) Offers on a device, wherever the document is
+
+WHEN the owner, on a device, opens a document that shows an image iOS keeps out of the app's reach, from a folder beside its own, be it in On My iPhone, in another app's folder there, in iCloud Drive, or in another provider's folder, the app SHALL offer access to the folder that holds both and, once the owner has chosen it, or one that contains it (LOCALFILES-10.1), SHALL show the image, also after Margin is closed and opened again.
+
+#### Scenario: a sibling folder in each place
+
+- **WHEN** `Trips/Notes/Trip.md`, showing `../Shared/photo.png`, is opened from each of On My iPhone, another app's folder there, iCloud Drive, and a provider such as Google Drive, and the owner taps `Allow Access`, `Choose Folder`, and chooses `Trips`
+- **THEN** each time the alert names `Trips`, the folder picker lets the owner choose it, and the image shows; opened again after Margin was closed, `Trip.md` shows it with no `Allow Access`
+
+#### Scenario: On My iPhone itself, for another app's folder
+
+- **WHEN** `Trip.md` is in another app's folder of which nothing is granted yet, and the owner chooses On My iPhone itself, which the folder picker shows above that folder, in place of `Trips`
+- **THEN** the image shows as well; where it doesn't, the check notes that, and the owner decides what the alert says for such a document in place of `A folder that contains it works as well.` (LOCALFILES-10.1)
