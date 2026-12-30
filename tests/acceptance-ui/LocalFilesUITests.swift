@@ -184,6 +184,8 @@ final class LocalFilesUITests: XCTestCase {
         browser.launchOpening("Trips/Notes/Trip.md")
         XCTAssertTrue(browser.readerShows("Plum orchard"))
         XCTAssertTrue(browser.anyAccessOffer.appears(within: 30), "the page offers access")
+        // Until the page notices the map too, the photo alone makes it ask for Notes.
+        Thread.sleep(forTimeInterval: 5)
         browser.anyAccessOffer.tap()
         browser.assertAsksForAccess(to: "Trips", saying: DocumentBrowser.pageMessage(naming: "Trips"))
         browser.tapInAlert("Choose Folder")

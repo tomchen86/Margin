@@ -33,7 +33,7 @@ final class SourceUITests: XCTestCase {
         try choose("View Source", in: browser)
         XCTAssertTrue(browser.readerShows("<p>Kumquat</p>"), "the source shows the markup as typed")
         XCTAssertTrue(browser.readerShows(#""Pom" + "elo""#), "and the script as typed")
-        XCTAssertFalse(browser.app.webViews.staticTexts["Pomelo"].exists, "the script does not run")
+        XCTAssertFalse(browser.app.webViews.staticTexts["Pomelo"].appears(within: 1), "the script does not run")
     }
 
     func test_READING_6_1_offersNoSourceForPlainText() throws {

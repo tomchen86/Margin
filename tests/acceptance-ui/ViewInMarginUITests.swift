@@ -541,6 +541,7 @@ final class ViewInMarginUITests: XCTestCase {
         XCTAssertTrue(sheet.shows(message), "the sheet says it can't open the file", file: file, line: line)
         let tryAgain = sheet.app.buttons["Try Again"].firstMatch
         XCTAssertTrue(tryAgain.appears(within: 5), "and offers Try Again", file: file, line: line)
+        XCTAssertTrue(sheet.shows(reason), "the sheet shows \(reason)", file: file, line: line)
         let others = sheet.app.webViews.staticTexts.allElementsBoundByIndex.map(\.label)
             .filter { !$0.isEmpty && $0 != message && $0 != "Try Again" }
         XCTAssertEqual(others, [reason], "and says why", file: file, line: line)

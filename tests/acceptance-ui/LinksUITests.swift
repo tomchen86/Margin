@@ -323,7 +323,7 @@ final class LinksUITests: XCTestCase {
         assertStaysOnTrip(in: browser)
         tapLink("day one", in: browser)
         XCTAssertTrue(browser.readerShows("Mango orchard"), "the next tap opens Day 1.md, as Trips holds that too")
-        XCTAssertFalse(browser.app.alerts.firstMatch.exists, "with nothing more to ask for")
+        XCTAssertFalse(browser.app.alerts.firstMatch.appears(within: 1), "with nothing more to ask for")
     }
 
     func test_LINKS_15_1_saysWhyALinkedFileCantBeReadAndTriesAgain() throws {
@@ -352,6 +352,7 @@ final class LinksUITests: XCTestCase {
         // The reader runs no page scripts for a text file, and Try Again works for it all the same.
         tapLink("the list", in: browser)
         browser.assertCantOpen("Packing.txt", because: DocumentBrowser.noPermission)
+        assertTitle("Packing", in: browser)
         try browser.unlock("Trips/Days/Packing.txt")
         browser.tryAgain.tap()
         XCTAssertTrue(browser.readerShows("Papaya orchard"), "Try Again shows Packing.txt, which can be read now")
