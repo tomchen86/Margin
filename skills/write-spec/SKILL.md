@@ -11,7 +11,7 @@ Format, IDs, EARS sentences, and how tests cite requirements: `docs/specs/README
 
 1. If `gh issue view <N> --json blockedBy` lists an open issue, stop and tell the owner. Otherwise: `gh issue develop <N> --checkout`. Then confirm that no `spec/<branch>` is left over from an earlier PR with the same branch name: `git ls-remote --exit-code origin refs/heads/spec/<branch>` must exit with 2 (no such branch). If it finds one, stop and tell the owner: the implementer would take it as this PR's approved spec.
 2. Once you have read the issue and the baseline, ask the owner, in one message with your recommendations, every choice a user would notice that the issue leaves open. Then edit every capability the issue touches (`docs/specs/<capability>/spec.md`):
-   - New behavior: a new requirement with the next unused number. One that only UI tests will prove is marked `(ui)` (`docs/specs/README.md`).
+   - New behavior: a new requirement with the next unused number. One that only UI tests will prove is marked `(ui)` (`docs/specs/README.md`). Take the mark away when you add another kind of test.
    - Changed meaning: bump the version (`LEDGER-2.1` → `LEDGER-2.2`) and update every test that cites it.
    - Removed behavior: delete the requirement and every test that cites it.
    - Bug (the code breaks a requirement that already exists): leave the spec as is, and add a failing test that cites the existing ID and reproduces the bug. If the bug shows the spec itself is wrong, it is changed meaning instead.

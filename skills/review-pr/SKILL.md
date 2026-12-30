@@ -32,6 +32,8 @@ On a draft PR with no `spec/<branch>`, review once, without running tests or wai
 
 ## Merge
 
+Before you give the owner the commands, look at main's newest finished `ui` run (`gh run list --workflow ui.yml --branch main`): while it is red, only a PR that mends it may be merged (`AGENTS.md`, Workflow).
+
 Only the owner merges, by running the commands from your report in this repository:
 
 ```bash
@@ -47,7 +49,7 @@ git log --no-merges --oneline <reviewed SHA>..HEAD ^FETCH_HEAD
 git log --first-parent --merges --remerge-diff --format= <reviewed SHA>..HEAD
 ```
 
-Afterwards, look at main's `ui` run: while it is red, merge only what mends it (`AGENTS.md`, Workflow). Remove the review worktree: `git worktree remove ../review-<N>`. When a PR is closed without merging, give the owner the second line for its spec branch.
+Afterwards, wait for the `ui` run on main to end, and tell the owner if it is red. Remove the review worktree: `git worktree remove ../review-<N>`. When a PR is closed without merging, give the owner the second line for its spec branch.
 
 ## Dependabot's PRs
 
